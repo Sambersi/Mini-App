@@ -15,6 +15,7 @@ const {
   getUserById,
   getPhysicsPlayers,
   awardPrizeToUser,
+  fortuneAvailable,
   getFinanceLogPage,
   resolveLogSearchIds,
   getDoubleRoundsPage,
@@ -136,6 +137,7 @@ function selectWeightedPrize() {
 
 
 app.post('/api/fortune/spin', async (req, res) => {
+  if(fortuneAvailable===false)return res.status(503).json({error:'FORTUNE_TEMPORARILY_UNAVAILABLE'});
   const userId = req.auth.userId;
   if(req.body.userId!==undefined&&String(req.body.userId)!==userId)return res.status(403).json({error:'FORBIDDEN'});
   if (!userId) return res.status(400).json({ error: 'userId required' });

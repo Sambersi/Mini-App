@@ -80,10 +80,14 @@ function getApiCoverage(api){
     missingConstants:contract.constants.filter(key=>!Object.hasOwn(api,key)),
   };
 }
-function assertApiComplete(api){
+function assertApiComplete(api,{deferOptionalFeatures=false}={}){
   const report=getApiCoverage(api);
-  if(report.missingRuntime.length||report.missingConstants.length){
-    const missing=[...report.missingRuntime,...report.missingConstants];
+  const optional=['awardPrizeToUser','deleteUserAccount'];
+  const missing=[
+    ...report.missingRuntime.filter(key=>!deferOptionalFeatures||!optional.includes(key)),
+    ...report.missingConstants,
+  ];
+  if(missing.length){
     throw Object.assign(new Error('MariaDB API migration is incomplete: '+missing.join(', ')),{code:'MYSQL_API_INCOMPLETE',missing});
   }
 }
