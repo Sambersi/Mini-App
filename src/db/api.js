@@ -70,10 +70,21 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random}={}){
   return {...reads,...createSessionsRepository(executor,{now}),...balances,...createReports(runtime,{balances,statistics,runTransaction,now}),...doubleStatistics,...bank,...createDoubleSettlement(runtime,{runTransaction,inventory,bank,views:profileViews,doubleStatistics,now,random}),...createDoubleRounds(runtime,{now}),...createDoubleLogViews(runtime),placeDoubleBet:createDoubleBet(runtime,{runTransaction,now}),...bossState,...createBossCombat(runtime,bossState,equipment,{runTransaction,settleBossRewards,now}),settleBossRewards,distributePrizesToTopPlayers:createBossRewardDistribution({settle:settleBossRewards}),purchaseWeapon:createWeaponPurchase(runtime,equipment,{runTransaction,now}),purchaseAttackUpgrade:createAttackUpgrade(runtime,bossState,{runTransaction,now}),...inventory,openContainersAtomic:createContainerOpening(runtime,{inventory,runTransaction}),...createPartnerPromos(runtime,{now}),...promoRedemption,...createAccessControl(runtime,reads,{now}),...operational,...createFinanceLogs(runtime,{now,cleanupOldMessageLogs:operational.cleanupOldMessageLogs}),...equipment,...profileViews,...statistics,...createPlayerSettings(runtime),...playerState,resetAccount:createAccountReset(runtime,{inventory,playerState,runTransaction}),...catalogs,...gameRecords,...dice,...createChatModes(runtime),...registration,...payments,decidePartnerRequest:createPartnerDecision(runtime,{runTransaction,now}),purchaseCandy:createCandyPurchase(runtime,{inventory,equipment,runTransaction}),purchaseContainers:createContainerPurchase(runtime,inventory,{runTransaction}),performCardFinance:createCardFinance(executor,{runTransaction,now,mainAdmin:process.env.MAIN_ADMIN||''}),purchaseSkin:createSkinPurchase(executor,{runTransaction}),transaction:work=>runtime.transaction(work)};
 }
 function getApiCoverage(api){
-  return {implemented:contract.functions.filter(key=>typeof api[key]==='function'),missing:contract.functions.filter(key=>typeof api[key]!=='function'),missingConstants:contract.constants.filter(key=>!Object.hasOwn(api,key))};
+  const missing=contract.functions.filter(key=>typeof api[key]!=='function');
+  return {
+    implemented:contract.functions.filter(key=>typeof api[key]==='function'),
+    missing,
+    sqliteOnly:missing.filter(key=>contract.sqliteOnly.includes(key)),
+    missingRuntime:missing.filter(key=>!contract.sqliteOnly.includes(key))
+      .concat(contract.mariaDbReplacements.filter(key=>typeof api[key]!=='function')),
+    missingConstants:contract.constants.filter(key=>!Object.hasOwn(api,key)),
+  };
 }
 function assertApiComplete(api){
   const report=getApiCoverage(api);
-  if(report.missing.length||report.missingConstants.length)throw Object.assign(new Error('MariaDB API migration is incomplete'),{code:'MYSQL_API_INCOMPLETE'});
+  if(report.missingRuntime.length||report.missingConstants.length){
+    const missing=[...report.missingRuntime,...report.missingConstants];
+    throw Object.assign(new Error('MariaDB API migration is incomplete: '+missing.join(', ')),{code:'MYSQL_API_INCOMPLETE',missing});
+  }
 }
 module.exports={createMysqlApi,getApiCoverage,assertApiComplete};

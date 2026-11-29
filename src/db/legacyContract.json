@@ -312,6 +312,26 @@
     "updateWinStreak",
     "withdrawReferrerBank"
   ],
+  "sqliteOnly": [
+    "beginTransaction",
+    "commitTransaction",
+    "rollbackTransaction",
+    "markDoubleBetPayoutFailed",
+    "markRoundBetsFailed",
+    "refundBetsForRound",
+    "updateDoubleBetOutcome",
+    "updateDoubleBetPayoutByGroup",
+    "saveCardDetails"
+  ],
+  "mariaDbReplacements": [
+    "transaction",
+    "openContainersAtomic",
+    "settleDoubleRound",
+    "refundDoubleRound",
+    "openDoubleRound",
+    "updateOpenDoubleRoundState",
+    "recordDoubleGameChoice"
+  ],
   "constants": [
     "FINANCE_LOG_CATEGORIES",
     "PM_EDITABLE_FIELDS"
