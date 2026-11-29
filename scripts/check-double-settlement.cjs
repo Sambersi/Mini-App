@@ -132,6 +132,12 @@ async function runDoubleSettlementChecks({pool,runtime,now}){
     const groupPage=await api.getAdminDoubleBetsView({hash:rounds[0]});
     assert.equal(groupPage.total,1);
     assert.equal(groupPage.rows[0].bets[0].payout_status,'paid');
+    const roundsPage=await api.getDoubleRoundsPage({hash:rounds[0],limit:1});
+    assert.equal(roundsPage.total,1);
+    assert.equal(roundsPage.rows[0].round_id,rounds[0]);
+    const betsPage=await api.getDoubleBetsPage({hash:rounds[0],targetTs:clock,limit:1});
+    assert.equal(betsPage.offset,0);
+    assert.equal(betsPage.rows[0].bets[0].win_amount,200);
     const eventPage=await api.getAdminLogsDouble({searchIds:[id],limit:1});
     assert.equal(eventPage.rows.length,1);
     assert.ok(eventPage.total>1);

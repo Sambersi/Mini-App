@@ -14,6 +14,7 @@ const paging=(limit,offset=0)=>{
 };
 const cleanHash=value=>String(value??'').replace(/[%_]/g,'');
 const roundSort=(a,b)=>Number(b.start_ts)-Number(a.start_ts);
+const pageOffset=(newer,total,limit)=>Math.min(Math.floor(newer/limit)*limit,Math.max(0,total-limit));
 
 function createDoubleLogViews(runtime){
   const many=async(sql,params)=>(await runtime.many(sql,params)).map(adapt);
@@ -31,8 +32,26 @@ function createDoubleLogViews(runtime){
     return {rows,total:rows.length};
   }
 
-  async function getAdminDoubleBetsView({targetTs=null,searchIds=null,hash=null,limit=30,offset=0}={}){
+  async function getDoubleRoundsPage({targetTs=null,hash=null,limit=50,offset=0}={}){
     paging(limit,offset);
+    if(!limit)throw new TypeError('Invalid page size');
+    const safe=cleanHash(hash);
+    const where=safe?' WHERE round_id LIKE ?':' WHERE 1=1',params=safe?['%'+safe+'%']:[];
+    return runtime.transaction(async()=>{
+      const count='SELECT COUNT(*) AS n FROM double_rounds'+where;
+      const total=Number((await runtime.one(count,params)).n);
+      if(targetTs!==null){
+        const newer=Number((await runtime.one(count+' AND start_ts>?',[...params,targetTs])).n);
+        offset=pageOffset(newer,total,limit);
+      }
+      const rows=await many('SELECT * FROM double_rounds'+where+' ORDER BY start_ts DESC,round_id LIMIT '+limit+' OFFSET '+offset,params);
+      return {rows,total,offset};
+    });
+  }
+
+  async function getAdminDoubleBetsView({targetTs=null,searchIds=null,hash=null,limit=30,offset=0,offsetPage=false}={}){
+    paging(limit,offset);
+    if(offsetPage&&!limit)throw new TypeError('Invalid page size');
     const search=[],params=[];
     if(searchIds?.length){
       search.push('b.user_id IN ('+slots(searchIds)+')');
@@ -49,7 +68,13 @@ function createDoubleLogViews(runtime){
     const page=(extra,order,size,skip,args)=>many(select+from+extra+group+
       ' ORDER BY ts '+order+',b.round_id,b.user_id,b.chat_id LIMIT '+size+' OFFSET '+skip,args);
     return runtime.transaction(async()=>{
-      const window=typeof targetTs==='number'&&Number.isFinite(targetTs);
+      const window=!offsetPage&&typeof targetTs==='number'&&Number.isFinite(targetTs);
+      const count='SELECT COUNT(*) AS c FROM (SELECT 1'+from+group;
+      const total=window?null:Number((await runtime.one(count+') grouped',params)).c);
+      if(offsetPage&&targetTs!==null){
+        const newer=Number((await runtime.one(count+' HAVING MIN(b.ts)>?) grouped',[...params,targetTs])).c);
+        offset=pageOffset(newer,total,limit);
+      }
       const half=Math.max(1,Math.ceil(limit/2));
       const rows=window
         ?[...(await page(' AND r.start_ts>?','ASC',half,0,[...params,targetTs])).reverse(),...await page(' AND r.start_ts<=?','DESC',half,0,[...params,targetTs])]
@@ -58,8 +83,7 @@ function createDoubleLogViews(runtime){
         row.bets=await many('SELECT multiplier,amount,is_win,win_amount,game_choice,payout_status FROM double_bets_log WHERE round_id=? AND user_id=? AND chat_id <=> ? ORDER BY ts,id',
           [row.round_id,row.user_id,row.chat_id]);
       }
-      const total=window?rows.length:Number((await runtime.one('SELECT COUNT(*) AS c FROM (SELECT 1'+from+group+') grouped',params)).c);
-      return {rows,total,window};
+      return offsetPage?{rows,total,offset}:{rows,total:window?rows.length:total,window};
     });
   }
 
@@ -112,7 +136,10 @@ function createDoubleLogViews(runtime){
       return {rows:rows.sort((a,b)=>Number(b.ts)-Number(a.ts)).slice(offset,offset+limit),total:Number(betCount.n)+Number(roundCount)};
     });
   }
-  return {getAdminDoubleRoundsView,getAdminDoubleBetsView,getDoubleRoundDetails,getAdminLogsDouble};
+  return {
+    getAdminDoubleRoundsView,getAdminDoubleBetsView,getDoubleRoundDetails,getAdminLogsDouble,getDoubleRoundsPage,
+    getDoubleBetsPage:options=>getAdminDoubleBetsView({...options,offsetPage:true}),
+  };
 }
 
 module.exports={createDoubleLogViews};

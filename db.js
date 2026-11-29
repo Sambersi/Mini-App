@@ -72,6 +72,7 @@ const newColumns = [
   { name: 'empire_is_hidden', type: 'INTEGER DEFAULT 0' }, // Скрыть ли из топа империй
   { name: 'tickets', type: 'INTEGER DEFAULT 0' },  
   { name: 'secret_gifts', type: 'INTEGER DEFAULT 0' },
+  { name: 'web_bonus_spins', type: 'INTEGER DEFAULT 0' },
   
   { name: 'last_message_ts', type: 'INTEGER DEFAULT 0' }, // Время (мс) последнего сообщения в боте
   { name: 'last_app_ts', type: 'INTEGER DEFAULT 0' }, // Время (мс) последнего пинга из Mini App
@@ -6739,9 +6740,10 @@ function getLatestReportRecords() {
   return db.prepare('SELECT * FROM reports ORDER BY created_at DESC,id DESC LIMIT 20').all();
 }
 function getReportRecord(id) {return db.prepare('SELECT * FROM reports WHERE id=?').get(id);}
-function answerReportRecord(id,text,adminId,adminName) {
+function answerReportRecord(id,text,adminId,adminName,{allowAnswered=false}={}) {
   return transaction(()=>{
-    const report=db.prepare("SELECT * FROM reports WHERE id=? AND status='not_answered'").get(id);
+    const condition=allowAnswered?'':" AND status='not_answered'";
+    const report=db.prepare('SELECT * FROM reports WHERE id=?'+condition).get(id);
     if(!report)return null;
     db.prepare("UPDATE reports SET status='answered',admin_response=?,admin_id=?,admin_username=? WHERE id=?")
       .run(text,String(adminId),adminName,id);
@@ -6770,7 +6772,68 @@ function rateReportRecord(id,userId,feedback) {
   });
 }
 
+function clampOffset(offset, total, limit) {
+  return Math.max(0, Math.min(offset, Math.max(0, total - limit)));
+}
+
+
+
+function getDoubleRoundsPage({ targetTs = null, hash = null, limit = 50, offset = 0 }) {
+  const where = [];
+  const params = [];
+  if (hash) {
+    const safe = String(hash).replace(/[%_]/g, '');
+    if (safe) { where.push('round_id LIKE ?'); params.push('%' + safe + '%'); }
+  }
+  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM double_rounds ${whereSql}`).get(...params).c;
+  let off = offset;
+  if (targetTs != null) {
+    const cond = whereSql ? 'AND' : 'WHERE';
+    const newer = db.prepare(`SELECT COUNT(*) AS c FROM double_rounds ${whereSql} ${cond} start_ts > ?`).get(...params, targetTs).c;
+    off = clampOffset(Math.floor(newer / limit) * limit, total, limit);
+  }
+  const rows = db.prepare(`SELECT * FROM double_rounds ${whereSql} ORDER BY start_ts DESC LIMIT ? OFFSET ?`).all(...params, limit, off);
+  return { rows, total, offset: off };
+}
+
+function getDoubleBetsPage({ targetTs = null, searchIds = null, hash = null, limit = 50, offset = 0 }) {
+  let searchSql = '';
+  const searchParams = [];
+  const hasIds = searchIds && searchIds.length > 0;
+  const safeHash = hash ? String(hash).replace(/[%_]/g, '') : '';
+  const useHash = safeHash.length >= 8 && /^[0-9a-f]+$/i.test(safeHash);
+  if (hasIds || useHash) {
+    const parts = [];
+    if (hasIds) {
+      const ph = searchIds.map(() => '?').join(',');
+      parts.push(`(b.user_id IN (${ph}) OR u.numeric_id IN (${ph}))`);
+      searchParams.push(...searchIds, ...searchIds);
+    }
+    if (useHash) {
+      parts.push('r.round_id LIKE ?');
+      searchParams.push('%' + safeHash + '%');
+    }
+    searchSql = ' AND (' + parts.join(' OR ') + ')';
+  }
+  const baseFrom = `FROM double_bets_log b JOIN double_rounds r ON r.round_id = b.round_id LEFT JOIN users u ON u.id = b.user_id`;
+  const groupCols = `b.round_id, b.user_id, b.chat_id`;
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM (SELECT 1 ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols})`).get(...searchParams).c;
+  let off = offset;
+  if (targetTs != null) {
+    const newer = db.prepare(`SELECT COUNT(*) AS c FROM (SELECT 1 ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols} HAVING MIN(b.ts) > ?)`).get(...searchParams, targetTs).c;
+    off = clampOffset(Math.floor(newer / limit) * limit, total, limit);
+  }
+  const selectCols = `b.round_id, b.user_id, b.chat_id, MIN(b.ts) as ts, u.username as user_name, u.numeric_id as user_num, r.start_ts as round_start_ts, r.end_ts as round_end_ts, r.result_multiplier, r.salt, r.status as round_status, MAX(b.chat_title) as chat_title`;
+  const groups = db.prepare(`SELECT ${selectCols} ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols} ORDER BY ts DESC LIMIT ? OFFSET ?`).all(...searchParams, limit, off);
+  const betsStmt = db.prepare(`SELECT multiplier, amount, is_win, win_amount, game_choice, payout_status FROM double_bets_log WHERE round_id = ? AND user_id = ? AND chat_id = ? ORDER BY ts ASC`);
+  const rows = groups.map(g => ({ ...g, bets: betsStmt.all(g.round_id, g.user_id, g.chat_id) }));
+  return { rows, total, offset: off };
+}
+
+
 module.exports = {
+  getDoubleRoundsPage,getDoubleBetsPage,
   createReportRecord,getUnansweredReportRecords,getLatestReportRecords,getReportRecord,getPhysicsPlayers,
   answerReportRecord,deleteReportRecord,clearReportRecords,setReportBlocked,rateReportRecord,
   getUserById,

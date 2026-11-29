@@ -4,7 +4,6 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const sqlite3 = require('better-sqlite3');
 const { getRuntimeInfo } = require('../../src/runtimeInfo');
 const { createPlainFrontendRouter } = require('../../src/http/plainFrontend');
 const runtimeInfo = getRuntimeInfo(path.join(__dirname, '../..'));
@@ -18,27 +17,14 @@ const {
   awardPrizeToUser,
   getFinanceLogPage,
   resolveLogSearchIds,
-  getAdminDoubleRoundsView,
-  getAdminDoubleBetsView,
+  getDoubleRoundsPage,
+  getDoubleBetsPage,
   getDoubleRoundDetails,
   getUserStatuses
 } = require('../../db');
 const {telegramAuth,ownPlayer,adminOnly}=require('../../src/api/telegramAuth');
 
 // === 2. Настройка путей и инициализация БД ===
-const dbPath = path.join(__dirname, '../../database.sqlite');
-console.log(`[BACKEND] Путь к базе данных: ${dbPath}`);
-
-let db;
-try {
-  db = new sqlite3(dbPath);
-  console.log('[BACKEND] Подключение к базе данных успешно.');
-} catch (err) {
-  console.error('[BACKEND] Ошибка подключения к базе данных:', err.message);
-  process.exit(1);
-}
-
-// === ПРАВИЛЬНЫЙ ПУТЬ К ФРОНТЕНДУ ===
 const frontendBuildPath = path.join(__dirname, '../frontend/react/dist');
 
 if (!fs.existsSync(frontendBuildPath)) {
@@ -177,65 +163,6 @@ async function parseLogsQuery(req) {
   };
 }
 
-function clampOffset(offset, total, limit) {
-  return Math.max(0, Math.min(offset, Math.max(0, total - limit)));
-}
-
-
-
-function getRoundsPage({ targetTs = null, hash = null, limit = 50, offset = 0 }) {
-  const where = [];
-  const params = [];
-  if (hash) {
-    const safe = String(hash).replace(/[%_]/g, '');
-    if (safe) { where.push('round_id LIKE ?'); params.push('%' + safe + '%'); }
-  }
-  const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM double_rounds ${whereSql}`).get(...params).c;
-  let off = offset;
-  if (targetTs != null) {
-    const cond = whereSql ? 'AND' : 'WHERE';
-    const newer = db.prepare(`SELECT COUNT(*) AS c FROM double_rounds ${whereSql} ${cond} start_ts > ?`).get(...params, targetTs).c;
-    off = clampOffset(Math.floor(newer / limit) * limit, total, limit);
-  }
-  const rows = db.prepare(`SELECT * FROM double_rounds ${whereSql} ORDER BY start_ts DESC LIMIT ? OFFSET ?`).all(...params, limit, off);
-  return { rows, total, offset: off };
-}
-
-function getBetsPage({ targetTs = null, searchIds = null, hash = null, limit = 50, offset = 0 }) {
-  let searchSql = '';
-  const searchParams = [];
-  const hasIds = searchIds && searchIds.length > 0;
-  const safeHash = hash ? String(hash).replace(/[%_]/g, '') : '';
-  const useHash = safeHash.length >= 8 && /^[0-9a-f]+$/i.test(safeHash);
-  if (hasIds || useHash) {
-    const parts = [];
-    if (hasIds) {
-      const ph = searchIds.map(() => '?').join(',');
-      parts.push(`(b.user_id IN (${ph}) OR u.numeric_id IN (${ph}))`);
-      searchParams.push(...searchIds, ...searchIds);
-    }
-    if (useHash) {
-      parts.push('r.round_id LIKE ?');
-      searchParams.push('%' + safeHash + '%');
-    }
-    searchSql = ' AND (' + parts.join(' OR ') + ')';
-  }
-  const baseFrom = `FROM double_bets_log b JOIN double_rounds r ON r.round_id = b.round_id LEFT JOIN users u ON u.id = b.user_id`;
-  const groupCols = `b.round_id, b.user_id, b.chat_id`;
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM (SELECT 1 ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols})`).get(...searchParams).c;
-  let off = offset;
-  if (targetTs != null) {
-    const newer = db.prepare(`SELECT COUNT(*) AS c FROM (SELECT 1 ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols} HAVING MIN(b.ts) > ?)`).get(...searchParams, targetTs).c;
-    off = clampOffset(Math.floor(newer / limit) * limit, total, limit);
-  }
-  const selectCols = `b.round_id, b.user_id, b.chat_id, MIN(b.ts) as ts, u.username as user_name, u.numeric_id as user_num, r.start_ts as round_start_ts, r.end_ts as round_end_ts, r.result_multiplier, r.salt, r.status as round_status, MAX(b.chat_title) as chat_title`;
-  const groups = db.prepare(`SELECT ${selectCols} ${baseFrom} WHERE 1=1${searchSql} GROUP BY ${groupCols} ORDER BY ts DESC LIMIT ? OFFSET ?`).all(...searchParams, limit, off);
-  const betsStmt = db.prepare(`SELECT multiplier, amount, is_win, win_amount, game_choice, payout_status FROM double_bets_log WHERE round_id = ? AND user_id = ? AND chat_id = ? ORDER BY ts ASC`);
-  const rows = groups.map(g => ({ ...g, bets: betsStmt.all(g.round_id, g.user_id, g.chat_id) }));
-  return { rows, total, offset: off };
-}
-
 app.get('/api/admin/logs/finance', async (req, res) => {
   try {
     const { targetTs, searchIds, page } = (await parseLogsQuery(req));
@@ -267,7 +194,7 @@ app.get('/api/admin/logs/double', async (req, res) => {
     const searchRaw = String(req.query.search || '').trim();
     let result;
     if (view === 'bets') {
-      result = getBetsPage({
+      result = await getDoubleBetsPage({
         targetTs,
         searchIds,
         hash: searchRaw || null,
@@ -275,7 +202,7 @@ app.get('/api/admin/logs/double', async (req, res) => {
         offset: (page - 1) * LOGS_PAGE_SIZE,
       });
     } else {
-      result = getRoundsPage({
+      result = await getDoubleRoundsPage({
         targetTs,
         hash: searchRaw || null,
         limit: LOGS_PAGE_SIZE,

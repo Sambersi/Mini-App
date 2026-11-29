@@ -1,7 +1,5 @@
 // app/backend/plainApi.js — API под новый фронтенд (дизайн RODI.DSGN)
 const express = require('express');
-const path = require('path');
-const sqlite3 = require('better-sqlite3');
 const {
   getUserById,
   getUserStatuses, // Используем готовую функцию из db.js для получения списка имен
@@ -20,17 +18,6 @@ const MEGA_EVERY = 6;
 const MEGA_MULTIPLIER = 2;
 const WEB_BONUS_PF_MIN = 1000;
 const WEB_BONUS_PF_MAX = 5000;
-
-// Подключаемся к БД для миграции и прямых запросов, если нужно
-const dbPath = path.join(__dirname, '../../database.sqlite');
-const db = sqlite3(dbPath);
-
-// Миграция: счётчик веб-прокрутов
-try {
-  db.exec('ALTER TABLE users ADD COLUMN web_bonus_spins INTEGER DEFAULT 0');
-} catch (e) {
-  /* колонка уже есть */
-}
 
 // Функция получения статуса с максимальным приоритетом
 // Мы не можем сделать это одним SQL-запросом легко из-за JSON в status_ids,

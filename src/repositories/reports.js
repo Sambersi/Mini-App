@@ -22,9 +22,10 @@ function createReports(runtime,{balances,statistics,runTransaction,now=()=>Date.
       return (await runtime.many('SELECT * FROM reports ORDER BY created_at DESC,id DESC LIMIT 20')).map(adapt);
     },
     async getReportRecord(id){return adapt(await runtime.one('SELECT * FROM reports WHERE id=?',[id]));},
-    async answerReportRecord(id,text,adminId,adminName){
+    async answerReportRecord(id,text,adminId,adminName,{allowAnswered=false}={}){
       return runTransaction(async()=>{
-        const report=await runtime.one("SELECT * FROM reports WHERE id=? AND status='not_answered' FOR UPDATE",[id]);
+        const condition=allowAnswered?'':" AND status='not_answered'";
+        const report=await runtime.one('SELECT * FROM reports WHERE id=?'+condition+' FOR UPDATE',[id]);
         if(!report)return null;
         await runtime.execute("UPDATE reports SET status='answered',admin_response=?,admin_id=?,admin_username=? WHERE id=?",
           [text,String(adminId),adminName,id]);

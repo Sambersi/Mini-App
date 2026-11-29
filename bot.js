@@ -52,10 +52,7 @@ const { getRegistrationSession, saveRegistrationSession } = require('./sessions/
 
 
 // Импортируем db
-const sqlite3 = require('better-sqlite3');
-const path = require('path');
-const dbPath = path.join(__dirname, 'database.sqlite');
-const db = new sqlite3(dbPath);
+const db = require('./db');
 
 // Импортируем обработчики как объекты
 const { registerHandler, handleCaptchaWrong, handleCaptchaCorrect, handlePrivacyPolicyAcceptance } = require('./handlers/registration');

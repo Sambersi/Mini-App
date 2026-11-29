@@ -13,9 +13,7 @@ async function createReport(ctx, db, reportText) {
             return ctx.reply('❌ Вам заблокирована возможность отправлять репорты.');
         }
 
-        const stmt = db.prepare('INSERT INTO reports (user_id, username, report_text) VALUES (?, ?, ?)');
-        const result = stmt.run(userId, username, reportText);
-        const reportId = result.lastInsertRowid;
+        const reportId=await db.createReportRecord(userId,username,reportText);
 
         // Получаем numeric_id из базы данных для пробива
         const numericId = user ? user.numeric_id : 'Не найден';
@@ -37,8 +35,7 @@ async function answerReport(ctx, db, parts) {
             return ctx.reply('❌ Использование: ответить [номер_репорта] [текст_ответа]');
         }
 
-        const stmt = db.prepare('SELECT * FROM reports WHERE id = ?');
-        const report = stmt.get(reportId);
+        const report=await db.getReportRecord(reportId);
 
         if (!report) {
             return ctx.reply('❌ Репорт не найден.');
@@ -47,8 +44,7 @@ async function answerReport(ctx, db, parts) {
         const adminId = ctx.from.id.toString();
         const adminUsername = ctx.from.username || ctx.from.first_name || 'Неизвестный';
 
-        const updateStmt = db.prepare('UPDATE reports SET status = ?, admin_response = ?, admin_id = ?, admin_username = ? WHERE id = ?');
-        updateStmt.run('answered', responseText, adminId, adminUsername, reportId);
+        await db.answerReportRecord(reportId,responseText,adminId,adminUsername,{allowAnswered:true});
 
         await ctx.reply(`✅ Ответ на репорт №${reportId} успешно отправлен.`);
 
@@ -69,8 +65,7 @@ ${responseText}
 // Получение списка репортов (с выводом Numeric ID)
 async function getReports(ctx, db) {
     try {
-        const stmt = db.prepare('SELECT * FROM reports ORDER BY created_at DESC LIMIT 20');
-        const reports = stmt.all();
+        const reports=await db.getLatestReportRecords();
 
         if (!reports || reports.length === 0) {
             return ctx.reply('📭 Список репортов пуст.');
@@ -101,8 +96,7 @@ async function getReports(ctx, db) {
 // Удаление репорта по ID
 async function deleteReportById(ctx, db, reportId) {
     try {
-        const stmt = db.prepare('DELETE FROM reports WHERE id = ?');
-        const result = stmt.run(reportId);
+        const result=await db.deleteReportRecord(reportId);
 
         if (result.changes > 0) {
             await ctx.reply(`✅ Репорт №${reportId} успешно удален.`);
@@ -118,8 +112,7 @@ async function deleteReportById(ctx, db, reportId) {
 // Очистка всех репортов
 async function clearAllReports(ctx, db) {
     try {
-        const stmt = db.prepare('DELETE FROM reports');
-        const result = stmt.run();
+        const result=await db.clearReportRecords();
         await ctx.reply(`✅ Список репортов успешно очищен. Удалено записей: ${result.changes}.`);
     } catch (error) {
         console.error('Ошибка при очистке репортов:', error);
@@ -135,8 +128,7 @@ async function blockUserReports(ctx, db, numericId) {
             return ctx.reply('❌ Пользователь не найден.');
         }
         
-        const stmt = db.prepare('UPDATE users SET report_blocked = 1 WHERE id = ?');
-        stmt.run(user.id);
+        await db.setReportBlocked(user.id,true);
         await ctx.reply(`✅ Возможность отправлять репорты заблокирована для пользователя ${user.username} (NumID: ${numericId}).`);
     } catch (error) {
         console.error('Ошибка при блокировке репортов:', error);
@@ -152,8 +144,7 @@ async function unblockUserReports(ctx, db, numericId) {
             return ctx.reply('❌ Пользователь не найден.');
         }
         
-        const stmt = db.prepare('UPDATE users SET report_blocked = 0 WHERE id = ?');
-        stmt.run(user.id);
+        await db.setReportBlocked(user.id,false);
         await ctx.reply(`✅ Возможность отправлять репорты разблокирована для пользователя ${user.username} (NumID: ${numericId}).`);
     } catch (error) {
         console.error('Ошибка при разблокировке репортов:', error);
