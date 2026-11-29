@@ -11,6 +11,7 @@ const {projectPlayerCollections}=require('./projectPlayerCollections');
 const {verifyLegacyProfiles}=require('./verifyLegacyProfiles');
 const {projectPlayerIdentity}=require('./projectPlayerIdentity');
 const {verifyProfileViews}=require('./verifyProfileViews');
+const {verifySkinOwnership}=require('./verifySkinOwnership');
 const {assertInactiveProjection}=require('./importGuard');
 async function runFinanceImport({rootDir,env=process.env,log=console.log}) {
   const runId=validateRunId(env.MYSQL_IMPORT_RUN_ID);
@@ -44,6 +45,7 @@ async function runFinanceImport({rootDir,env=process.env,log=console.log}) {
     result.profileReadback=await verifyLegacyProfiles(source.db,createLegacyReads(createDatabaseRuntime(readbackPool)));
     const now=Date.now();
     result.profileViews=await verifyProfileViews(source.db,require('../db/api').createMysqlApi(createDatabaseRuntime(readbackPool),{now:()=>now}),{now});
+    result.skinOwnership=await verifySkinOwnership(source.db,connection);
     fs.writeFileSync(path.join(snapshot.folder,'finance-report.json'),JSON.stringify(result,null,2));
     log('[FINANCE IMPORT] VERIFIED '+JSON.stringify({...result,domains:{tables:result.domains.tables,rows:result.domains.rows}}));
     return result;
