@@ -142,6 +142,18 @@ async function runDoubleSettlementChecks({pool,runtime,now}){
     assert.equal(eventPage.rows.length,1);
     assert.ok(eventPage.total>1);
     checks++;
+    const legacy='fixture_expired_double_archive';
+    rounds.push(legacy);
+    await pool.execute("INSERT INTO double_rounds(round_id,start_ts,status) VALUES (?,1,'finished')",[legacy]);
+    await api.logDoubleBet({roundId:legacy,userId:id,chatId:chat,amount:100,multiplier:'x2',ts:1});
+    const cleaner=createMysqlApi(runtime,{now:()=>clock+1});
+    await cleaner.cleanupDoubleRounds(0);
+    await cleaner.cleanupDoubleBetsLog(0);
+    assert.equal(await cleaner.getDoubleRoundByHash(legacy),undefined);
+    assert.deepEqual(await cleaner.getDoubleBetsByRound(legacy),[]);
+    assert.equal((await cleaner.getDoubleBetsByRound(rounds[0]))[0].payout_status,'paid');
+    assert.equal((await cleaner.settleDoubleRound(rounds[0])).replayed,true);
+    checks++;
     return checks;
   }catch(error){
     failure=error;

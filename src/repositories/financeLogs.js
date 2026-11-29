@@ -144,8 +144,16 @@ async function logPromoActivation({ userId, promoName, prizeType = null, prizeAm
   function retentionCutoff(days){if(typeof days!=='number'||!Number.isFinite(days)||days<0)throw new TypeError('Invalid retention');return now()-days*86400000;}
   async function removeOlder(table,column,days){return (await runtime.execute('DELETE FROM '+table+' WHERE '+column+'<?',[retentionCutoff(days)])).changes;}
   async function cleanupFinanceLog(days=365){return {success:true,deletedCount:await removeOlder('finance_log','ts',days)};}
-  async function cleanupDoubleRounds(days=3){return removeOlder('double_rounds','start_ts',days);}
-  async function cleanupDoubleBetsLog(days=30){return removeOlder('double_bets_log','ts',days);}
+  async function cleanupDoubleRounds(days=3){
+    return (await runtime.execute(
+      'DELETE FROM double_rounds WHERE start_ts<? AND NOT EXISTS (SELECT 1 FROM double_runtime_rounds r WHERE r.round_id=double_rounds.round_id)',
+      [retentionCutoff(days)])).changes;
+  }
+  async function cleanupDoubleBetsLog(days=30){
+    return (await runtime.execute(
+      'DELETE FROM double_bets_log WHERE ts<? AND NOT EXISTS (SELECT 1 FROM double_bet_operations o WHERE o.bet_id=double_bets_log.id)',
+      [retentionCutoff(days)])).changes;
+  }
   async function cleanupDiceLogs(days=90){
     const cutoff=retentionCutoff(days);
     await runtime.transaction(async()=>{
