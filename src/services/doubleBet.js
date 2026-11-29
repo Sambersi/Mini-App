@@ -12,6 +12,7 @@ function createDoubleBet(runtime,{runTransaction,now=()=>Date.now()}){return asy
     const [[state]]=await connection.execute('SELECT state,hash,result,end_time FROM double_round_state WHERE id=1 FOR UPDATE');
     if(!state||state.hash!==roundId)fail('DOUBLE_ROUND_CHANGED');if(state.state!=='ACCEPTING'||now()>=Number(state.end_time)-(state.result==='GAME'?20000:5000))fail('DOUBLE_BETS_CLOSED');
     const [[round]]=await connection.execute('SELECT status FROM double_rounds WHERE round_id=? FOR UPDATE',[roundId]);if(!round||round.status!=='active')fail('DOUBLE_BETS_CLOSED');
+    const [[native]]=await connection.execute('SELECT round_id FROM double_runtime_rounds WHERE round_id=? FOR UPDATE',[roundId]);if(!native)fail('DOUBLE_LEGACY_ROUND');
     const [[player]]=await connection.execute('SELECT display_name FROM players WHERE telegram_id=? FOR UPDATE',[playerId]);if(!player)fail('PLAYER_MISSING');
     const [[ban]]=await connection.execute('SELECT banned_until FROM player_bans WHERE player_id=? FOR UPDATE',[playerId]);if(ban&&(!Number(ban.banned_until)||Math.floor(now()/1000)<=Number(ban.banned_until)))fail('PLAYER_BANNED');
     const [[chat]]=await connection.execute('SELECT is_double_chat FROM chats WHERE chat_id=?',[chatId]);if(Number(chat?.is_double_chat)!==1)fail('DOUBLE_CHAT_DISABLED');
