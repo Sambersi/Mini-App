@@ -1,3 +1,7 @@
+if(process.env.DB_BACKEND==='mysql'){
+  const {loadMysqlFacade}=require('./src/db/mysqlFacade');
+  module.exports=loadMysqlFacade();
+}else{
 //db.js
 const sqlite3 = require('better-sqlite3');
 const path = require('path');
@@ -7132,3 +7136,4 @@ module.exports = {
   PM_EDITABLE_FIELDS,
 
 };
+}
