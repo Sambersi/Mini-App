@@ -464,8 +464,7 @@ ${list.join('\n') || 'Никто не сделал ставку на GAME'}
     try {
       resolution = await settleDoubleRound(round.hash);
     } catch (error) {
-      if (error.code !== 'DOUBLE_ROUND_REFUNDED' &&
-          !(error.code === 'DOUBLE_LEGACY_ROUND' && round.state === 'FINISHED')) throw error;
+      if (error.code !== 'DOUBLE_ROUND_REFUNDED' && error.code !== 'DOUBLE_LEGACY_ROUND') throw error;
     }
     if (resolution) {
       for (const delivery of buildDoubleResults(resolution)) {

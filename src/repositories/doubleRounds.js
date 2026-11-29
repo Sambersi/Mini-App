@@ -16,10 +16,18 @@ function createDoubleRounds(runtime,{now=()=>Date.now()}={}){
   async function setDoubleRoundState(state){await runtime.execute('INSERT INTO double_round_state(id,state,hash,result,salt,end_time,cell_contents,final_multipliers,game_button_active,processed_chats,game_choices,global_choices,notifications,updated_at) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE state=VALUES(state),hash=VALUES(hash),result=VALUES(result),salt=VALUES(salt),end_time=VALUES(end_time),cell_contents=VALUES(cell_contents),final_multipliers=VALUES(final_multipliers),game_button_active=VALUES(game_button_active),processed_chats=VALUES(processed_chats),game_choices=VALUES(game_choices),global_choices=VALUES(global_choices),notifications=VALUES(notifications),updated_at=VALUES(updated_at)',[state.state||'ACCEPTING',state.hash||null,state.result||null,state.salt||null,state.endTime||null,state.cellContents?JSON.stringify(state.cellContents):null,state.finalMultipliers?JSON.stringify(state.finalMultipliers):null,state.gameButtonActive?1:0,JSON.stringify(state.processedChats||[]),JSON.stringify(state.gameChoices||{}),JSON.stringify(state.globalChoices||{}),JSON.stringify(state.notifications||{}),now()]);}
   async function openDoubleRound({previousHash=null,round,start=now()}){
     return runtime.transaction(async()=>{
-      const current=await runtime.one('SELECT hash,state FROM double_round_state WHERE id=1 FOR UPDATE');
+      const current=await runtime.one('SELECT hash,state,end_time FROM double_round_state WHERE id=1 FOR UPDATE');
       if((current?.hash??null)!==previousHash)return {created:false,round:await getDoubleRoundState()};
-      if(current?.hash&&current.state!=='FINISHED'){
-        throw Object.assign(new Error('Current Double round is still open'),{code:'DOUBLE_ROUND_OPEN'});
+      if(current?.hash){
+        const native=await runtime.one('SELECT payout_json,refund_json FROM double_runtime_rounds WHERE round_id=?',[current.hash]);
+        const finished=current.state==='FINISHED';
+        const unresolved=native?!(finished&&(native.payout_json||native.refund_json)):Boolean(await runtime.one(
+          "SELECT id FROM double_bets_log WHERE round_id=? AND status='accepted'"+(finished?" AND (payout_status IS NULL OR payout_status='pending')":'')+' LIMIT 1',
+          [current.hash]));
+        const unexpired=!finished&&(current.end_time==null||Number(current.end_time)>now());
+        if(unresolved||unexpired){
+          throw Object.assign(new Error('Current Double round is still open'),{code:'DOUBLE_ROUND_OPEN'});
+        }
       }
       await runtime.execute("INSERT INTO double_rounds(round_id,start_ts,status) VALUES (?,?,'active')",[round.hash,start]);
       await runtime.execute('INSERT INTO double_runtime_rounds(round_id) VALUES (?)',[round.hash]);
