@@ -17,7 +17,7 @@ function createInventoryAdjustment(runtime,{reads,runTransaction=work=>runtime.t
       const [[previous]]=await connection.execute('SELECT request_hash,result_json FROM inventory_operations WHERE operation_key=? FOR UPDATE',[operationKey]);
       if(previous.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');
       if(previous.result_json)return JSON.parse(previous.result_json);
-      const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]);if(!player)fail('PLAYER_MISSING');
+      const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]);if(!player)fail('PLAYER_MISSING');
       const [[row]]=await connection.execute('SELECT quantity FROM inventory_balances WHERE player_id=? AND item_code=? FOR UPDATE',[playerId,item]);if(!row)fail('INVENTORY_MISSING');
       const before=BigInt(row.quantity),after=setting?amount:before+amount;
       const delta=after-before;
@@ -49,7 +49,7 @@ function createInventoryAdjustment(runtime,{reads,runTransaction=work=>runtime.t
     async updateContainerCount(id,type,delta){
       if(![1,2,3].includes(Number(type)))fail('INVENTORY_ITEM_INVALID');
       return runtime.transaction(async()=>{
-        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден'};
+        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден'};
         const roles=await reads.getUserStatuses(id);
         let limit=150;
         for(const [name,value]of [['GOLD',200],['PLATINUM',250],['DIAMOND',300],['Администратор',500],['Тех администратор',1000000]])if(roles.includes(name))limit=value;

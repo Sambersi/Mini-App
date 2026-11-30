@@ -37,7 +37,7 @@ async function setReferral(connection,id,code){
   await connection.execute('DELETE FROM player_referral_intents WHERE player_id=?',[id]);
   if(!code)return;
   const text=String(code);
-  const [[target]]=text!==id&&/^[\x21-\x7e]{1,32}$/.test(text)?await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=?',[text]):[[]];
+  const [[target]]=text!==id&&/^[\x21-\x7e]{1,32}$/.test(text)?await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL',[text]):[[]];
   if(target)await connection.execute('INSERT INTO player_referrals(player_id,referrer_id) VALUES (?,?)',[id,text]);
   else await connection.execute('INSERT INTO player_referral_intents(player_id,referral_code) VALUES (?,?)',[id,text]);
 }
@@ -63,8 +63,9 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
         // Numeric ID assignment and every administrative numeric_id mutation
         // take this same mutex before locking any player row.
         await connection.execute('SELECT id FROM player_id_allocator WHERE id=1 FOR UPDATE');
-        const [[existing]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]);
+        const [[existing]]=await connection.execute('SELECT archived_at_ms FROM players WHERE telegram_id=? FOR UPDATE',[id]);
         if(existing){
+          if(existing.archived_at_ms!==null)fail('PLAYER_ARCHIVED');
           await connection.execute('UPDATE players SET display_name=? WHERE telegram_id=?',[name,id]);
           await setReferral(connection,id,user.referrer_id);
           await connection.execute('UPDATE player_referral_state SET referral_join_date=? WHERE player_id=?',[user.referral_join_date||Math.floor(now()/1000),id]);
@@ -96,7 +97,7 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
         const possibleReferrer=code&&code!==id&&/^[\x21-\x7e]{1,32}$/.test(code)?code:null;
         const players=new Map();
         for(const key of [...new Set([id,...(possibleReferrer?[possibleReferrer]:[])])].sort()){
-          const [[row]]=await connection.execute('SELECT telegram_id,registered FROM players WHERE telegram_id=? FOR UPDATE',[key]);
+          const [[row]]=await connection.execute('SELECT telegram_id,registered FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[key]);
           if(row)players.set(key,row);
         }
         const player=players.get(id);if(!player)fail('PLAYER_MISSING');

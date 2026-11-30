@@ -18,7 +18,16 @@ async function runDoubleSettlementChecks({pool,runtime,now}){
     }
     referralChanged=true;
     await pool.execute('UPDATE player_referral_state SET referrer_bank=0 WHERE player_id=?',['900000101']);await pool.execute("UPDATE wallets SET balance=1000000 WHERE player_id=? AND asset='PF' AND bucket='main'",[id]);
-    let round=await start();await stake(round);await assert.rejects(api.prepareDoubleSettlement(round),{code:'DOUBLE_NOT_ENDED'});clock+=60000;const before=await balance(),result=await Promise.all(Array.from({length:20},()=>api.settleDoubleRound(round)));assert.equal(result.filter(row=>!row.replayed).length,1);assert.equal(await balance(),before+200n);assert.equal(Number((await one('SELECT COUNT(*) AS n FROM double_statistics_batches WHERE round_id=?',[round])).n),1);checks++;
+    let round=await start();
+    await stake(round);
+    assert.match((await api.deleteUserAccount(id)).message,/незавершённые ставки/);
+    await assert.rejects(api.prepareDoubleSettlement(round),{code:'DOUBLE_NOT_ENDED'});
+    clock+=60000;
+    const before=await balance(),result=await Promise.all(Array.from({length:20},()=>api.settleDoubleRound(round)));
+    assert.equal(result.filter(row=>!row.replayed).length,1);
+    assert.equal(await balance(),before+200n);
+    assert.equal(Number((await one('SELECT COUNT(*) AS n FROM double_statistics_batches WHERE round_id=?',[round])).n),1);
+    checks++;
     round=await start();await stake(round,'x3');clock+=60000;const loss=await balance();await api.settleDoubleRound(round);assert.equal(await balance(),loss);assert.equal((await api.getDoubleBetsByRound(round))[0].payout_status,'lost');checks++;
     round=await start('GAME');await stake(round,'GAME',100000);clock+=60000;const planned=await api.prepareDoubleSettlement(round);assert.equal(planned.outcomes[0].candy,1);const plannedText=JSON.stringify(planned),beforeFailure=await balance(),statsBefore=(await one('SELECT total_rounds FROM player_statistics WHERE player_id=?',[id])).total_rounds;
     const brokenPool={getConnection:async()=>{const c=await pool.getConnection();return new Proxy(c,{get(target,key){if(key==='execute')return(sql,args)=>sql.startsWith('INSERT INTO double_statistics_batches')?target.execute('SELECT missing_double_settle_fixture_column'):target.execute(sql,args);const value=target[key];return typeof value==='function'?value.bind(target):value;}});}};

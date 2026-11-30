@@ -3,7 +3,6 @@
 const {createMysqlApi,assertApiComplete}=require('./api');
 const {openDatabaseRuntime}=require('./runtime');
 const {readBoolean}=require('./mysql');
-const deferredResult=()=>Promise.resolve({success:false,message:'Удаление аккаунта временно недоступно.'});
 
 function loadMysqlFacade(env=process.env){
   const deferOptionalFeatures=readBoolean(env.MYSQL_DEFER_OPTIONAL_FEATURES,'MYSQL_DEFER_OPTIONAL_FEATURES');
@@ -26,7 +25,6 @@ function loadMysqlFacade(env=process.env){
     },
   };
   const api=createMysqlApi(guarded);
-  if(deferOptionalFeatures&&!api.deleteUserAccount)api.deleteUserAccount=deferredResult;
   return {
     ...api,fortuneAvailable:typeof api.awardPrizeToUser==='function',
     initializeMysqlRuntime:ready,closeMysqlRuntime:runtime.close,

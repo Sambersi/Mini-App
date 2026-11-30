@@ -13,7 +13,7 @@ function restoredEnergy({energy,lastRestore,maxEnergy,nowSeconds}){
 function createBossState(runtime,{now=()=>Date.now()}={}){
   async function getMaxEnergyByStatus(id){const roles=await runtime.many('SELECT c.name FROM role_catalog c JOIN player_roles r ON r.role_id=c.id WHERE r.player_id=?',[String(id)]);return roles.reduce((max,row)=>Math.max(max,energyByRole[row.name]||10),10);}
   async function readRestoredEnergy(id){
-    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]))return null;
+    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return null;
     const row=await runtime.one('SELECT energy,last_energy_restore FROM player_boss_state WHERE player_id=? FOR UPDATE',[String(id)]);if(!row)return null;
     const restored=restoredEnergy({energy:row.energy,lastRestore:row.last_energy_restore,maxEnergy:await getMaxEnergyByStatus(id),nowSeconds:Math.floor(now()/1000)});
     if(restored.changed)await runtime.execute('UPDATE player_boss_state SET energy=?,last_energy_restore=? WHERE player_id=?',[String(restored.energy),restored.lastRestore,String(id)]);
@@ -22,7 +22,7 @@ function createBossState(runtime,{now=()=>Date.now()}={}){
   async function restoreEnergy(id){await runtime.transaction(()=>readRestoredEnergy(id));}
   async function getCurrentEnergy(id){return runtime.transaction(async()=>compatibleNumber(String((await readRestoredEnergy(id))?.energy??0n)));}
   async function reduceUserEnergy(id){return runtime.transaction(async()=>{
-    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]))return {changes:0,lastInsertRowid:0};
+    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return {changes:0,lastInsertRowid:0};
     // A duplicate or concurrent debit must not create negative energy.
     return runtime.execute('UPDATE player_boss_state SET energy=energy-1 WHERE player_id=? AND energy>0',[String(id)]);
   });}

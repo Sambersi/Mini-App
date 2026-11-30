@@ -5,7 +5,7 @@ const {serialNumber}=require('../services/skinPurchase');
 const fields={prefix_ids:{table:'player_prefix_ownership',kind:'regular',catalog:'prefixes',column:'regular_prefix_id'},special_prefix_ids:{table:'player_prefix_ownership',kind:'special',catalog:'special_prefixes',column:'special_prefix_id'},owned_weapons:{table:'player_weapon_ownership',catalog:'weapons',column:'weapon_id'}};
 function createPlayerEquipment(runtime,reads,catalogs){
   async function mutate(id,field,value,remove=false){return runtime.transaction(async()=>{
-    id=String(id);if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]))return false;
+    id=String(id);if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[id]))return false;
     if(await runtime.one('SELECT field_name FROM player_invalid_lists WHERE player_id=? AND field_name=?',[id,field]))throw Object.assign(new Error('Invalid legacy collection requires review'),{code:'PLAYER_LIST_INVALID'});
     const spec=fields[field],where='player_id=?'+(spec.kind?' AND kind=?':''),args=spec.kind?[id,spec.kind]:[id];
     const rows=await runtime.many('SELECT ordinal,value_json FROM '+spec.table+' WHERE '+where+' ORDER BY ordinal',args);
@@ -21,7 +21,7 @@ function createPlayerEquipment(runtime,reads,catalogs){
       try{
         return await runtime.transaction(async()=>{
           const playerId=String(id);
-          if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]))return {success:false,message:'Пользователь не найден.'};
+          if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))return {success:false,message:'Пользователь не найден.'};
           const skin=await runtime.one('SELECT total_serials FROM skins WHERE id=? FOR UPDATE',[skinId]);
           if(!skin)return {success:false,message:'Скин не найден.'};
           if(await runtime.one('SELECT id FROM user_skins WHERE user_id=? AND skin_id=? LIMIT 1 FOR UPDATE',[playerId,skinId]))return {success:false,message:'Скин уже принадлежит пользователю',alreadyOwned:true};
@@ -42,7 +42,7 @@ function createPlayerEquipment(runtime,reads,catalogs){
       if(!player)return {success:false,message:'Пользователь не найден.'};
       try{
         const changes=await runtime.transaction(async()=>{
-          await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[player.id]);
+          if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[player.id]))return 0;
           return (await runtime.execute('DELETE FROM user_skins WHERE user_id=? AND skin_id=?',[player.id,skinId])).changes;
         });
         return changes?{success:true,message:'Скин успешно забран.'}:{success:false,message:'У пользователя нет такого скина.'};
@@ -61,11 +61,16 @@ function createPlayerEquipment(runtime,reads,catalogs){
     async getCurrentWeaponDurability(id,weapon){const row=await runtime.one('SELECT current_durability FROM user_weapon_durability WHERE user_id=? AND weapon_id=?',[String(id),weapon]);return row?compatibleNumber(row.current_durability):(await catalogs.getWeaponById(weapon))?.durability??0;},
     async reduceWeaponDurability(id,weapon,amount=1){return runtime.transaction(async()=>{
       if(!Number.isSafeInteger(amount)||amount<0)throw new TypeError('Invalid durability decrement');
-      await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]);
+      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return false;
       await runtime.execute('INSERT INTO user_weapon_durability(user_id,weapon_id,current_durability) VALUES (?,?,(SELECT durability FROM weapons WHERE id=?)) ON DUPLICATE KEY UPDATE current_durability=GREATEST(current_durability-?,0)',[String(id),weapon,weapon,amount]);
       return BigInt((await runtime.one('SELECT current_durability FROM user_weapon_durability WHERE user_id=? AND weapon_id=?',[String(id),weapon])).current_durability)===0n;
     });},
-    async removeBrokenWeapon(id,weapon){await runtime.transaction(async()=>{await mutate(id,'owned_weapons',weapon,true);await runtime.execute('DELETE FROM user_weapon_durability WHERE user_id=? AND weapon_id=?',[String(id),weapon]);});},
+    async removeBrokenWeapon(id,weapon){await runtime.transaction(async()=>{
+      id=String(id);
+      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[id]))return;
+      await mutate(id,'owned_weapons',weapon,true);
+      await runtime.execute('DELETE FROM user_weapon_durability WHERE user_id=? AND weapon_id=?',[id,weapon]);
+    });},
     async getUserPrefixesDetailedPm(id){const player=await reads.getUserById(id);if(!player)return {regular:[],special:[],activeId:null};const result={regular:[],special:[],activeId:player.active_prefix_id};for(const [field,key,get]of [['prefix_ids','regular',catalogs.getPrefixById],['special_prefix_ids','special',catalogs.getSpecialPrefixById]]){let values=[];try{values=JSON.parse(player[field]||'[]');}catch{}for(const value of values){const row=await get(value);result[key].push(row?{id:row.id,name:row.prefix}:{id:value,name:`[ID:${value}]`});}}return result;},
     async getUserPrefixNamesPm(id){const data=await api.getUserPrefixesDetailedPm(id);return {regular:data.regular.map(row=>row.name),special:data.special.map(row=>row.name),activeId:data.activeId};},
   };

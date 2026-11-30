@@ -30,9 +30,9 @@ function createTelegramPayments(pool,{referralPercent=10,now=()=>Date.now(),runT
       if(previous.request_hash!==requestHash)fail('PAYMENT_CHARGE_CONFLICT');
       if(previous.result_json)return {...JSON.parse(previous.result_json),replayed:true};
       const [[referral]]=await connection.execute('SELECT referrer_id FROM player_referrals WHERE player_id=? FOR UPDATE',[request.playerId]);
-      const referrer=referral?.referrer_id;
+      let referrer=referral?.referrer_id;
       const ids=[...new Set([request.playerId,...(referrer?[referrer]:[])])].sort();
-      for(const id of ids){const [[row]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]);if(!row)fail('PAYMENT_PLAYER_MISSING');}
+      for(const id of ids){const [[row]]=await connection.execute('SELECT archived_at_ms FROM players WHERE telegram_id=? FOR UPDATE',[id]);if(!row)fail('PAYMENT_PLAYER_MISSING');if(id===referrer&&row.archived_at_ms!==null)referrer=null;}
       const reward=BigInt(request.stars)*10n;
       let bonus=0n,partner=false;
       if(referrer){
@@ -42,10 +42,10 @@ function createTelegramPayments(pool,{referralPercent=10,now=()=>Date.now(),runT
         bonus=reward*rate.numerator/rate.denominator;
       }
       for(const id of ids){
-        const amount=id===request.playerId?reward:bonus;
+        const amount=id===request.playerId?reward:id===referrer?bonus:0n;
         if(!amount)continue;
         const wallet={playerId:id,asset:'DF',bucket:'main'};
-        const before=await lockWallet(connection,wallet);
+        const before=await lockWallet(connection,wallet,{allowArchived:id===request.playerId});
         if(before+amount>9223372036854775807n)fail('WALLET_OVERFLOW');
         await saveWallet(connection,wallet,before+amount,amount,'payment:'+key+':'+(id===request.playerId?'payer':'referral'),'payment_credit');
       }

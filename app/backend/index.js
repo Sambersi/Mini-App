@@ -13,6 +13,7 @@ const {
   getTickets,
   takeTickets,
   getUserById,
+  isAccountArchived,
   getPhysicsPlayers,
   awardPrizeToUser,
   fortuneAvailable,
@@ -41,6 +42,14 @@ app.use(cors());
 app.use(express.json());
 const authenticate=telegramAuth({botToken:process.env.BOT_TOKEN});
 app.use('/api',(req,res,next)=>req.path==='/health'?next():authenticate(req,res,next));
+if(isAccountArchived){
+  app.use('/api',async (req,res,next)=>{
+    try{
+      if(req.path==='/health'||!await isAccountArchived(req.auth.userId))return next();
+      return res.status(403).json({error:'Account archived'});
+    }catch(error){next(error);}
+  });
+}
 app.use('/api/admin/logs',adminOnly(async id=>{
   if(id===process.env.MAIN_ADMIN||(process.env.ADMIN_IDS||'').split(',').map(s=>s.trim()).includes(id))return true;
   return (await getUserStatuses(id)).some(name=>['Тех администратор','Администратор'].includes(name));

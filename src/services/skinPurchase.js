@@ -17,7 +17,7 @@ function createSkinPurchase(pool,{runTransaction=work=>withDeadlockRetry(()=>wit
     const [[operation]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[operationKey]);
     if(operation.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');
     if(operation.result_json)return JSON.parse(operation.result_json);
-    const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]);
+    const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]);
     if(!player)fail('PLAYER_MISSING');
     const [[skin]]=await connection.execute('SELECT id,name,price,currency_type,stock,total_serials,is_visible_in_shop FROM skins WHERE id=? FOR UPDATE',[id]);
     if(!skin||Number(skin.is_visible_in_shop)!==1)fail('SKIN_UNAVAILABLE');

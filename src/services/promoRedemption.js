@@ -18,7 +18,7 @@ function createPromoRedemption(runtime,inventory,{runTransaction,now=()=>Date.no
       if(receipt.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');if(receipt.result_json)return {...JSON.parse(receipt.result_json),replayed:true};
       const [[promo]]=await connection.execute('SELECT * FROM promos WHERE '+(name===undefined?'id':'name')+'=? FOR UPDATE',[name===undefined?promoId:name]);
       if(!promo)fail('PROMO_NOT_FOUND');
-      const [[player]]=await connection.execute('SELECT telegram_id,display_name FROM players WHERE telegram_id=? FOR UPDATE',[playerId]);if(!player)fail('PLAYER_MISSING');
+      const [[player]]=await connection.execute('SELECT telegram_id,display_name FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]);if(!player)fail('PLAYER_MISSING');
       const expiry=promo.expires_at===null?null:Number(promo.expires_at);
       if(expiry&&Math.floor(now()/1000)>expiry)fail('PROMO_EXPIRED');
       const remaining=BigInt(promo.activations_left);if(remaining!==-1n&&remaining<=0n)fail('PROMO_EXHAUSTED');

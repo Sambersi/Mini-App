@@ -1,14 +1,15 @@
 'use strict';
+const {numericIdentifier}=require('./players');
 const {cardLimit}=require('../services/financePolicy');
 const {RESERVED_NUMERIC_IDS}=require('../services/playerRegistration');
 const {REFERRAL_BONUS_REFERRER_PF}=require('../../config');
 function createPlayerSettings(runtime){
-  const byNumeric=' FROM player_cards c JOIN players p ON p.telegram_id=c.player_id WHERE p.numeric_id=?';
+  const byNumeric=' FROM player_cards c JOIN players p ON p.telegram_id=c.player_id WHERE p.numeric_id=? AND p.archived_at_ms IS NULL';
   const setTransferBlock=(id,value)=>runtime.execute(
-    'UPDATE player_cards c JOIN players p ON p.telegram_id=c.player_id SET c.transfers_blocked=? WHERE p.numeric_id=?',[value,id]);
+    'UPDATE player_cards c JOIN players p ON p.telegram_id=c.player_id SET c.transfers_blocked=? WHERE p.numeric_id=? AND p.archived_at_ms IS NULL',[value,id]);
   const updateForms=(id,work)=>runtime.transaction(async()=>{
     id=String(id);
-    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]))return;
+    if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[id]))return;
     if(await runtime.one("SELECT field_name FROM player_invalid_lists WHERE player_id=? AND field_name='form_ids'",[id])){
       throw Object.assign(new Error('Invalid legacy form list'),{code:'PLAYER_LIST_INVALID'});
     }
@@ -31,7 +32,7 @@ function createPlayerSettings(runtime){
       const level=parseInt(newLevel,10);
       if(!Number.isInteger(level)||level<1||level>20)return {success:false,message:'Некорректный уровень. Допустимые значения: 1-20.'};
       try{
-        const result=await runtime.execute('UPDATE player_cards c JOIN players p ON p.telegram_id=c.player_id SET c.account_level=? WHERE p.numeric_id=?',[level,id]);
+        const result=await runtime.execute('UPDATE player_cards c JOIN players p ON p.telegram_id=c.player_id SET c.account_level=? WHERE p.numeric_id=? AND p.archived_at_ms IS NULL',[level,id]);
         return result.changes?{success:true,message:`Уровень  успешно установлен на ${level}.`}:{success:false,message:'Пользователь с указанным NUMERIC_ID не найден.'};
       }catch{return {success:false,message:'Произошла ошибка при обновлении уровня.'};}
     },
@@ -47,7 +48,7 @@ function createPlayerSettings(runtime){
     },
     async updateReferralBonusAmount(id){
       try{
-        const result=await runtime.execute('UPDATE player_referral_state s JOIN players p ON p.telegram_id=s.player_id SET s.referral_bonus_amount=? WHERE p.numeric_id=?',[REFERRAL_BONUS_REFERRER_PF,id]);
+        const result=await runtime.execute('UPDATE player_referral_state s JOIN players p ON p.telegram_id=s.player_id SET s.referral_bonus_amount=? WHERE p.numeric_id=? AND p.archived_at_ms IS NULL',[REFERRAL_BONUS_REFERRER_PF,id]);
         return result.changes?{success:true}:{success:false,message:'Пользователь с указанным numeric_id не найден.'};
       }catch{return {success:false,message:'Произошла ошибка при обновлении суммы бонуса.'};}
     },
@@ -71,8 +72,8 @@ function createPlayerSettings(runtime){
     getTargetUserId(ctx){
       const reply=ctx.message?.reply_to_message?.from;
       if(reply)return {type:'telegramId',value:String(reply.id)};
-      const id=parseInt(ctx.message?.text?.split(/\s+/)[1],10);
-      return Number.isNaN(id)?null:{type:'numericId',value:String(id)};
+      const id=numericIdentifier(ctx.message?.text?.split(/\s+/)[1]);
+      return id===null?null:{type:'numericId',value:id};
     },
   };
 }

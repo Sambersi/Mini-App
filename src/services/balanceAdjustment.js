@@ -31,7 +31,7 @@ function createBalanceAdjustment(pool,{runTransaction=work=>withDeadlockRetry(()
     const [[previous]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
     if(previous.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');
     if(previous.result_json)return JSON.parse(previous.result_json);
-    const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[input.playerId]);
+    const [[player]]=await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[input.playerId]);
     if(!player)fail('PLAYER_MISSING');
     let limit=null;
     if(mode!=='none'){

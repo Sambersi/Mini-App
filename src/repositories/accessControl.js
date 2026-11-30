@@ -26,23 +26,23 @@ function createAccessControl(runtime,reads,{now=()=>Date.now()}={}){
       await runtime.execute('INSERT INTO role_catalog(id,name,priority) VALUES (?,?,?)',[String(row.next_id),name,priority]);return {success:true};
     });},
     async updateUserStatus(id,statusId){return runtime.transaction(async()=>{
-      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден.'};
+      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден.'};
       if(await runtime.one('SELECT role_id FROM player_roles WHERE player_id=? AND role_id=?',[String(id),statusId]))return {success:true,message:'Статус уже назначен пользователю.'};
       if(!await runtime.one('SELECT id FROM role_catalog WHERE id=?',[statusId]))return {success:false,message:'Статус не существует.'};
       const last=await runtime.one('SELECT COALESCE(MAX(role_order),-1)+1 AS n FROM player_roles WHERE player_id=?',[String(id)]);
       await runtime.execute('INSERT INTO player_roles(player_id,role_id,role_order,original_value_json) VALUES (?,?,?,?)',[String(id),statusId,String(last.n),JSON.stringify(statusId)]);return {success:true};
     });},
     async removeUserStatus(id,statusId){return runtime.transaction(async()=>{
-      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден.'};
+      if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]))return {success:false,message:'Пользователь не найден.'};
       const result=await runtime.execute('DELETE FROM player_roles WHERE player_id=? AND role_id=?',[String(id),statusId]);
       return result.changes?{success:true}:{success:false,message:'Указанный статус не найден у пользователя.'};
     });},
     async awardStatusToUser(id,name){const role=await reads.getStatusByName(name);if(!role)return {success:false,message:`Статус "${name}" не существует.`};const result=await api.updateUserStatus(id,role.id);if(!result.success)return result;return {success:true,message:result.message?`Статус "${name}" уже назначен пользователю.`:`Статус "${name}" успешно назначен.`};},
     async updateStatusPriority(name,priority){return {success:true,changes:(await runtime.execute('UPDATE role_catalog SET priority=? WHERE name=?',[priority,name])).changes};},
-    async getUsersByStatus(name){return (await runtime.many('SELECT p.telegram_id,p.numeric_id,p.display_name AS username FROM players p JOIN player_roles r ON r.player_id=p.telegram_id JOIN role_catalog c ON c.id=r.role_id WHERE c.name=? ORDER BY p.legacy_rowid',[name])).map(adapt);},
+    async getUsersByStatus(name){return (await runtime.many('SELECT p.telegram_id,p.numeric_id,p.display_name AS username FROM players p JOIN player_roles r ON r.player_id=p.telegram_id JOIN role_catalog c ON c.id=r.role_id WHERE p.archived_at_ms IS NULL AND c.name=? ORDER BY p.legacy_rowid',[name])).map(adapt);},
     async getUsersByStatuses(names){
       if(!Array.isArray(names)||!names.length)return [];
-      const rows=await runtime.many("SELECT p.telegram_id,GROUP_CONCAT(c.name ORDER BY c.id SEPARATOR ', ') AS status_names FROM players p JOIN player_roles r ON r.player_id=p.telegram_id JOIN role_catalog c ON c.id=r.role_id WHERE c.name IN ("+names.map(()=>'?').join(',')+') GROUP BY p.telegram_id ORDER BY MIN(c.priority),p.telegram_id',names);
+      const rows=await runtime.many("SELECT p.telegram_id,GROUP_CONCAT(c.name ORDER BY c.id SEPARATOR ', ') AS status_names FROM players p JOIN player_roles r ON r.player_id=p.telegram_id JOIN role_catalog c ON c.id=r.role_id WHERE p.archived_at_ms IS NULL AND c.name IN ("+names.map(()=>'?').join(',')+') GROUP BY p.telegram_id ORDER BY MIN(c.priority),p.telegram_id',names);
       const result=[];for(const row of rows)result.push({...await reads.getUserById(row.telegram_id),status_names:row.status_names});return result;
     },
   };

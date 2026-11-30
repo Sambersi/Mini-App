@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {testConfig}=require('./check-wallets.cjs');
-const {applyFoundation}=require('../src/db/migrate');
+const {applyFoundation,applyAccountArchiveMigration}=require('../src/db/migrate');
 const {createPlayerRegistration,RESERVED_NUMERIC_IDS}=require('../src/services/playerRegistration');
 const {createSessionsRepository}=require('../src/repositories/sessions');
 const {createDatabaseRuntime}=require('../src/db/runtime');
@@ -24,6 +24,23 @@ async function runRegistrationChecks(env=process.env){
   try{
     const connection=await pool.getConnection();try{await applyFoundation(connection);}finally{connection.release();}
     assert.equal(Number((await one('SELECT COUNT(*) AS n FROM players')).n),0,'Checks database must have no players');
+    const upgrade=await pool.getConnection();
+    try{
+      await upgrade.query('DELETE FROM schema_migrations WHERE version=30');
+      await upgrade.query('ALTER TABLE players DROP COLUMN archived_at_ms');
+      await assert.rejects(applyAccountArchiveMigration(upgrade),{code:'RUNTIME_NOT_ACTIVE'});
+      await upgrade.query('UPDATE runtime_control SET runtime_active=1 WHERE id=1');
+      try{
+        await assert.rejects(applyFoundation(upgrade),{code:'MIGRATION_RUNTIME_ACTIVE'});
+        await assert.rejects(runtime.initialize(),{code:'RUNTIME_SCHEMA_VERSION'});
+        assert.deepEqual(await applyAccountArchiveMigration(upgrade),{version:30,alreadyApplied:false});
+        await runtime.initialize();
+        await upgrade.query('DELETE FROM schema_migrations WHERE version=30');
+        assert.deepEqual(await applyAccountArchiveMigration(upgrade),{version:30,alreadyApplied:false});
+        assert.deepEqual(await applyAccountArchiveMigration(upgrade),{version:30,alreadyApplied:true});
+      }finally{await upgrade.query('UPDATE runtime_control SET runtime_active=0 WHERE id=1');}
+    }finally{upgrade.release();}
+    checks++;
     seeded=true;
     await create(referrer);
     await pool.execute('UPDATE runtime_control SET projection_run_id=? WHERE id=1',['fixture_projection']);
@@ -269,6 +286,7 @@ async function runRegistrationChecks(env=process.env){
       assert.ok(repeats.every(result=>result.betId===repeats[0].betId&&result.logId===repeats[0].logId));
       assert.equal(await diceBalance(dicePlayers[0]),900n);
       assert.equal((await service.resetAccount(dicePlayers[0],'fixture_pending_reset')).success,false);
+      assert.match((await service.deleteUserAccount(dicePlayers[0])).message,/незавершённые ставки/);
       await assert.rejects(placeDice(dicePlayers[0],{operationKey:'fixture_dice_duplicate'}),{code:'DICE_ALREADY_JOINED'});
       await assert.rejects(placeDice(dicePlayers[0],{extend:true}),{code:'OPERATION_KEY_CONFLICT'});
       checks++;
@@ -504,6 +522,46 @@ async function runRegistrationChecks(env=process.env){
     const physicsPlayer=(await service.getPhysicsPlayers()).find(player=>player.id===settingsId);
     assert.equal(physicsPlayer.numeric_id,666);
     assert.equal(physicsPlayer.balance,0);
+    checks++;
+    const archiveId=settingsId;
+    const currencyRows=()=>one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main'",[archiveId]);
+    const archivedSkin=await service.addSkinToUser(archiveId,1001);
+    assert.equal(archivedSkin.success,true);
+    assert.equal((await service.setPlayerBalanceByNumericId(666,'51','fixture_archive_balance')).success,true);
+    await service.saveRegistrationSession(archiveId,{step:'fixture archive'});
+    await assert.rejects(service.transaction(async()=>{
+      assert.equal((await service.deleteUserAccount(archiveId)).success,true);
+      throw new Error('Fixture archive rollback');
+    }),/Fixture archive rollback/);
+    assert.equal(await service.isAccountArchived(archiveId),false);
+    assert.deepEqual(await service.getRegistrationSession(archiveId),{step:'fixture archive'});
+    checks++;
+    const [credit,...archives]=await Promise.all([
+      service.updateMainBalance(archiveId,5,'fixture_archive_concurrent_credit'),
+      ...Array.from({length:20},()=>service.deleteUserAccount(archiveId)),
+    ]);
+    assert.ok(archives.every(result=>result.success));
+    assert.equal(archives.filter(result=>!result.alreadyArchived).length,1);
+    assert.equal(BigInt((await currencyRows()).balance),credit?56n:51n);
+    assert.equal(await service.isAccountArchived(archiveId),true);
+    assert.equal(await service.getUserById(archiveId),null);
+    assert.equal(await service.getUserByNumericId(666),null);
+    assert.ok(!(await service.getPhysicsPlayers()).some(row=>row.id===archiveId));
+    assert.equal((await service.getUserStatuses(archiveId)).length,0);
+    assert.deepEqual(await service.getRegistrationSession(archiveId),{});
+    assert.equal((await service.resetAccount(archiveId,'fixture_after_archive_reset')).success,false);
+    assert.equal((await service.updateNumericId(666,1234,archiveId)).success,false);
+    assert.equal((await service.takeSkinFromUser(archiveId,1001)).success,false);
+    assert.equal((await one('SELECT serial_number FROM user_skins WHERE user_id=? AND skin_id=1001',[archiveId])).serial_number,archivedSkin.serial);
+    assert.equal(await service.updateMainBalance(archiveId,1,'fixture_after_archive_credit'),false);
+    await assert.rejects(service.adjustInventory({playerId:archiveId,item:'candy',delta:1,operationKey:'fixture_archived_candy'}),{code:'PLAYER_MISSING'});
+    await assert.rejects(service.createUserOrUpdate({id:archiveId,first_name:'Fixture'}),{code:'PLAYER_ARCHIVED'});
+    assert.equal(BigInt((await currencyRows()).balance),credit?56n:51n);
+    checks++;
+    const archivedDonation={playerId:archiveId,chargeId:'fixture_charge_after_archive',stars:1,currency:'XTR',invoicePayload:'fixture'};
+    assert.equal((await service.processTelegramPayment(archivedDonation)).reward,'10');
+    assert.equal((await service.processTelegramPayment(archivedDonation)).replayed,true);
+    assert.equal(Number((await one("SELECT balance FROM wallets WHERE player_id=? AND asset='DF' AND bucket='main'",[archiveId])).balance),10);
     checks++;
     return {checks,concurrentRequests:20,isolatedDatabase:true};
   }finally{

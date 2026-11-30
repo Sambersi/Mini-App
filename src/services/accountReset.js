@@ -3,6 +3,14 @@
 const {createHash,randomUUID}=require('node:crypto');
 const {createBalanceAdjustment}=require('./balanceAdjustment');
 
+async function hasPendingBets(runtime,id){
+  const activeDouble=await runtime.one(
+    "SELECT b.id FROM double_bet_operations o JOIN double_bets_log b ON b.id=o.bet_id WHERE b.user_id=? AND b.payout_status='pending' LIMIT 1",[id]);
+  const activeDice=await runtime.one(
+    'SELECT o.bet_id FROM dice_bet_operations o JOIN dice_runtime_rounds r USING (round_id) WHERE o.player_id=? AND r.result_json IS NULL LIMIT 1',[id]);
+  return Boolean(activeDouble||activeDice);
+}
+
 function createAccountReset(runtime,{inventory,playerState,runTransaction}){
   const adjust=createBalanceAdjustment(null,{runTransaction});
   return async function resetAccount(id,operationId=randomUUID()){
@@ -18,14 +26,10 @@ function createAccountReset(runtime,{inventory,playerState,runTransaction}){
         const receipt=await runtime.one('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
         if(receipt.request_hash!==hash)throw Object.assign(new Error('Reset operation conflict'),{code:'OPERATION_KEY_CONFLICT'});
         if(receipt.result_json)return JSON.parse(receipt.result_json);
-        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id])){
+        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[id])){
           throw Object.assign(new Error('Player missing'),{code:'PLAYER_MISSING'});
         }
-        const activeDouble=await runtime.one(
-          "SELECT b.id FROM double_bet_operations o JOIN double_bets_log b ON b.id=o.bet_id WHERE b.user_id=? AND b.payout_status='pending' LIMIT 1",[id]);
-        const activeDice=await runtime.one(
-          'SELECT o.bet_id FROM dice_bet_operations o JOIN dice_runtime_rounds r USING (round_id) WHERE o.player_id=? AND r.result_json IS NULL LIMIT 1',[id]);
-        if(activeDouble||activeDice)throw Object.assign(new Error('Pending stakes'),{code:'ACCOUNT_HAS_PENDING_BETS'});
+        if(await hasPendingBets(runtime,id))throw Object.assign(new Error('Pending stakes'),{code:'ACCOUNT_HAS_PENDING_BETS'});
 
         for(const [asset,bucket] of [['PF','main'],['PF','card'],['DF','main']]){
           await adjust({playerId:id,asset,bucket,balance:0,operationKey:key+':'+asset+':'+bucket});
@@ -58,4 +62,4 @@ function createAccountReset(runtime,{inventory,playerState,runTransaction}){
   };
 }
 
-module.exports={createAccountReset};
+module.exports={createAccountReset,hasPendingBets};

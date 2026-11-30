@@ -23,7 +23,7 @@ function createPlayerStatistics(runtime,reads,{now=()=>Date.now()}={}){
     async addDonationToHistory(id,amount){
       id=String(id);
       await runtime.transaction(async()=>{
-        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]))return;
+        if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[id]))return;
         if(await runtime.one("SELECT field_name FROM player_invalid_lists WHERE player_id=? AND field_name='donations_history'",[id])){
           throw Object.assign(new Error('Invalid legacy donation history'),{code:'PLAYER_LIST_INVALID'});
         }

@@ -12,7 +12,7 @@ function createWeaponPurchase(runtime,equipment,{runTransaction,now=()=>Date.now
     await connection.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)',[key,hash]);
     const [[receipt]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
     if(receipt.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');if(receipt.result_json)return {...JSON.parse(receipt.result_json),replayed:true};
-    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
+    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
     const [[weapon]]=await connection.execute('SELECT * FROM weapons WHERE id=? FOR UPDATE',[id]);if(!weapon)fail('WEAPON_UNAVAILABLE');
     // The existing weapon shop charges PF. Do not silently charge a different
     // asset if a future catalog entry declares an unsupported currency.

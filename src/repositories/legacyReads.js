@@ -17,6 +17,7 @@ function createLegacyReads(runtime){
   const playerAdapter=row=>{if(!row)return row;for(const key of scalarFields)if(Object.hasOwn(row,key))row[key]=compatibleNumber(row[key]);return row;};
   const catalogAdapter=row=>{if(!row)return row;for(const key of ['id','priority','price','stock','max_stock','total_serials','glow_id','is_visible_in_shop','base_damage','durability','width','height','x_position','y_position','current_durability'])if(Object.hasOwn(row,key))row[key]=compatibleNumber(row[key]);return row;};
   const api={
+    async isAccountArchived(id){return !!(await runtime.one('SELECT 1 AS found FROM players WHERE telegram_id=? AND archived_at_ms IS NOT NULL',[String(id)]));},
     async getUserById(id){return playerAdapter(await players.getById(String(id)));},
     async getUserByNumericId(id){return playerAdapter(await players.findByNumericId(String(id)));},
     async getAllUsers(){return (await players.getAll()).map(playerAdapter);},
@@ -24,12 +25,12 @@ function createLegacyReads(runtime){
     async getUserByCardNumber(number){return playerAdapter(await players.findByCardNumber(String(number)));},
     async getUserByAnyId(id){return await api.getUserByNumericId(id)||await api.getUserById(id);},
     async getPlayerByAnyIdPm(identifier){
-      const value=String(identifier).trim(),numeric=parseInt(value,10);
-      return (!Number.isNaN(numeric)&&await api.getUserByNumericId(numeric))||await api.getUserById(value)||null;
+      const value=String(identifier).trim();
+      return await api.getUserByNumericId(value)||await api.getUserById(value)||null;
     },
-    async getUserStatuses(id){return (await runtime.many('SELECT c.name FROM role_catalog c JOIN player_roles r ON r.role_id=c.id WHERE r.player_id=? ORDER BY r.role_order',[String(id)])).map(r=>r.name);},
-    async getUserStatusIds(id){return (await runtime.many('SELECT role_id,original_value_json FROM player_roles WHERE player_id=? ORDER BY role_order',[String(id)])).map(r=>r.original_value_json===null?compatibleNumber(r.role_id):JSON.parse(r.original_value_json));},
-    async getUserMaxPriority(id){const row=await runtime.one('SELECT GREATEST(COALESCE(MAX(c.priority),0),0) AS priority FROM role_catalog c JOIN player_roles r ON r.role_id=c.id WHERE r.player_id=?',[String(id)]);return compatibleNumber(row.priority);},
+    async getUserStatuses(id){return (await runtime.many('SELECT c.name FROM role_catalog c JOIN player_roles r ON r.role_id=c.id JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.player_id=? ORDER BY r.role_order',[String(id)])).map(r=>r.name);},
+    async getUserStatusIds(id){return (await runtime.many('SELECT r.role_id,r.original_value_json FROM player_roles r JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.player_id=? ORDER BY role_order',[String(id)])).map(r=>r.original_value_json===null?compatibleNumber(r.role_id):JSON.parse(r.original_value_json));},
+    async getUserMaxPriority(id){const row=await runtime.one('SELECT GREATEST(COALESCE(MAX(c.priority),0),0) AS priority FROM role_catalog c JOIN player_roles r ON r.role_id=c.id JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.player_id=?',[String(id)]);return compatibleNumber(row.priority);},
     async getAllStatuses(){return (await runtime.many('SELECT * FROM role_catalog ORDER BY id')).map(catalogAdapter);},
     async getStatusById(id){return catalogAdapter(await runtime.one('SELECT * FROM role_catalog WHERE id=?',[id]));},
     async getStatusByName(name){return catalogAdapter(await runtime.one('SELECT * FROM role_catalog WHERE name=?',[name]));},

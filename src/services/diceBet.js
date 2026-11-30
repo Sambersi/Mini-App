@@ -77,7 +77,7 @@ function createDiceBet(runtime,{records,runTransaction,now=()=>Date.now()}) {
       if(participants.some(row=>row.player_id===playerId))fail('DICE_ALREADY_JOINED');
       if(participants.length>=5)fail('DICE_ROUND_FULL');
       if(withBot&&participants.length)fail('DICE_BETS_CLOSED');
-      const player=await runtime.one('SELECT display_name FROM players WHERE telegram_id=? FOR UPDATE',[playerId]);
+      const player=await runtime.one('SELECT display_name FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]);
       if(!player)fail('PLAYER_MISSING');
       const ban=await runtime.one('SELECT banned_until FROM player_bans WHERE player_id=? FOR UPDATE',[playerId]);
       if(ban&&(!Number(ban.banned_until)||Math.floor(now()/1000)<=Number(ban.banned_until)))fail('PLAYER_BANNED');

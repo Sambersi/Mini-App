@@ -43,7 +43,7 @@ function createReports(runtime,{balances,statistics,runTransaction,now=()=>Date.
         const report=await runtime.one("SELECT user_id,admin_id,user_feedback FROM reports WHERE id=? AND status='answered' FOR UPDATE",[id]);
         if(!report||report.user_id!==String(userId))return {accepted:false};
         if(report.user_feedback)return {accepted:false,alreadyRated:true};
-        const admin=report.admin_id&&await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[report.admin_id]);
+        const admin=report.admin_id&&await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[report.admin_id]);
         if(admin){
           if(feedback==='like'){
             await statistics.incrementLikesReceived(admin.telegram_id);

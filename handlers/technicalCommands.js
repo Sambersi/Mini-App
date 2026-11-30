@@ -326,10 +326,9 @@ async function deleteHandler(ctx) {
       return ctx.reply('✖️ Пользователь не найден.');
     }
 
-    // Полностью удаляем аккаунт пользователя
     const deleteResult = (await deleteUserAccount(user.id));
     if (!deleteResult.success) {
-      return ctx.reply('✖️ Произошла ошибка при удалении аккаунта.');
+      return ctx.reply(`✖️ ${deleteResult.message || 'Не удалось удалить аккаунт.'}`);
     }
 
     // Создаем гиперссылку на пользователя
@@ -367,10 +366,10 @@ async function changeIdHandler(ctx) {
       return ctx.reply('✖️ Неверный формат команды. Использование: /changeid <старый_numeric_id> <новый_numeric_id>.');
     }
 
-    const oldNumericId = parseInt(parts[1], 10);
-    const newNumericId = parseInt(parts[2], 10);
+    const oldNumericId = parts[1];
+    const newNumericId = parts[2];
 
-    if (isNaN(oldNumericId) || isNaN(newNumericId)) {
+    if (![oldNumericId, newNumericId].every(value => /^-?\d{1,19}$/.test(value))) {
       return ctx.reply('✖️ Некорректные значения numeric_id. Использование: /changeid <старый_numeric_id> <новый_numeric_id>.');
     }
 
@@ -381,7 +380,7 @@ async function changeIdHandler(ctx) {
     }
 
     // Обновляем numeric_id
-    const updateResult = (await updateNumericId(oldNumericId, newNumericId));
+    const updateResult = (await updateNumericId(oldNumericId, newNumericId, user.id));
     if (!updateResult.success) {
       return ctx.reply(`✖️ ${updateResult.message}`);
     }
@@ -1025,7 +1024,7 @@ async function resetHandler(ctx) {
       // Выполняем обнуление аккаунта
       const resetResult = (await resetAccount(user.id, `telegram:${ctx.update.update_id}`));
       if (!resetResult.success) {
-          return ctx.reply('✖️ Произошла ошибка при обнулении аккаунта.');
+          return ctx.reply(`✖️ ${resetResult.message || 'Не удалось обнулить аккаунт.'}`);
       }
       
       const userLink = createUserLink(user.id, 'Press Эфыч');
@@ -1946,14 +1945,14 @@ async function setBalanceHandler(ctx) {
           return ctx.reply('❌ Неверный формат команды. Использование: /set_balance [NUMERIC_ID] [NEW_BALANCE]');
       }
 
-      const numericId = parseInt(parts[1], 10); // Преобразуем в числовой ID
-      const newBalance = parseInt(parts[2], 10); // Преобразуем новое значение баланса
+      const numericId = parts[1];
+      const newBalance = parts[2];
 
       // Валидация ввода
-      if (isNaN(numericId)) {
+      if (!/^-?\d{1,19}$/.test(numericId)) {
           return ctx.reply('❌ Некорректный NUMERIC_ID. Убедитесь, что вы ввели число.');
       }
-      if (isNaN(newBalance) || newBalance < 0) { // Предполагаем, что баланс не может быть отрицательным
+      if (!/^\d{1,19}$/.test(newBalance) || BigInt(newBalance) > 9223372036854775807n) {
            return ctx.reply('❌ Некорректный новый баланс. Убедитесь, что вы ввели неотрицательное число.');
       }
 
@@ -2138,4 +2137,4 @@ module.exports = {
   takeTicketsHandler,
   logsHandler
 
-};                   
+};

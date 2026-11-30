@@ -25,7 +25,7 @@ function createPlayersRepository(pool,{readTransaction=work=>withTransaction(poo
   async function load(connection,ids){
     if(!ids.length)return [];
     const placeholders=ids.map(()=>'?').join(','),filter='player_id IN ('+placeholders+')';
-    const [rows]=await connection.execute(base+' WHERE p.telegram_id IN ('+placeholders+') ORDER BY p.legacy_rowid IS NULL,p.legacy_rowid,p.telegram_id',ids);
+    const [rows]=await connection.execute(base+' WHERE p.archived_at_ms IS NULL AND p.telegram_id IN ('+placeholders+') ORDER BY p.legacy_rowid IS NULL,p.legacy_rowid,p.telegram_id',ids);
     const players=new Map(rows.map(row=>[row.id,row]));
     if(!rows.length)return [];
     for(const player of rows){
@@ -48,13 +48,13 @@ function createPlayersRepository(pool,{readTransaction=work=>withTransaction(poo
   const repository={
     async getById(id){return readTransaction(async connection=>(await load(connection,[String(id)]))[0]||null);},
     async getAll(){return readTransaction(async connection=>{
-      const [ids]=await connection.execute('SELECT telegram_id FROM players ORDER BY legacy_rowid IS NULL,legacy_rowid,telegram_id');const result=[];
+      const [ids]=await connection.execute('SELECT telegram_id FROM players WHERE archived_at_ms IS NULL ORDER BY legacy_rowid IS NULL,legacy_rowid,telegram_id');const result=[];
       for(let i=0;i<ids.length;i+=200)result.push(...await load(connection,ids.slice(i,i+200).map(row=>row.telegram_id)));
       return result;
     });},
-    async findByNumericId(value){const id=numericIdentifier(value);if(id===null)return null;const [[row]]=await pool.execute('SELECT telegram_id FROM players WHERE numeric_id=?',[id]);return row?repository.getById(row.telegram_id):null;},
-    async findByUsername(name){const [[row]]=await pool.execute('SELECT telegram_id FROM players WHERE display_name=? LIMIT 1',[name]);return row?repository.getById(row.telegram_id):null;},
-    async findByCardNumber(number){const [rows]=await pool.execute("SELECT player_id FROM player_cards WHERE REPLACE(card_number,' ','')=?",[number.replaceAll(' ','')]);if(rows.length>1)throw Object.assign(new Error('Ambiguous card number'),{code:'CARD_NUMBER_AMBIGUOUS'});return rows[0]?repository.getById(rows[0].player_id):null;},
+    async findByNumericId(value){const id=numericIdentifier(value);if(id===null)return null;const [[row]]=await pool.execute('SELECT telegram_id FROM players WHERE numeric_id=? AND archived_at_ms IS NULL',[id]);return row?repository.getById(row.telegram_id):null;},
+    async findByUsername(name){const [[row]]=await pool.execute('SELECT telegram_id FROM players WHERE display_name=? AND archived_at_ms IS NULL LIMIT 1',[name]);return row?repository.getById(row.telegram_id):null;},
+    async findByCardNumber(number){const [rows]=await pool.execute("SELECT c.player_id FROM player_cards c JOIN players p ON p.telegram_id=c.player_id WHERE p.archived_at_ms IS NULL AND REPLACE(c.card_number,' ','')=?",[number.replaceAll(' ','')]);if(rows.length>1)throw Object.assign(new Error('Ambiguous card number'),{code:'CARD_NUMBER_AMBIGUOUS'});return rows[0]?repository.getById(rows[0].player_id):null;},
   };
   return repository;
 }

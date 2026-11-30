@@ -15,7 +15,7 @@ function createContainerPurchase(runtime,inventory,{runTransaction=work=>runtime
     await connection.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)',[key,hash]);
     const [[operation]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
     if(operation.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');if(operation.result_json)return JSON.parse(operation.result_json);
-    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
+    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
     const wallet={playerId,asset:product.currency,bucket:'main'},before=await lockWallet(connection,wallet);if(before<price)fail('INSUFFICIENT_FUNDS');
     await saveWallet(connection,wallet,before-price,-price,'purchase:'+key,'container_purchase');
     const granted=await inventory.updateContainerCount(playerId,type,String(count));if(!granted.success)fail('INVENTORY_LIMIT');

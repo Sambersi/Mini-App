@@ -199,8 +199,15 @@ if (agent) {
 
 const bot = new Telegraf(process.env.BOT_TOKEN, botOptions);
 const {installStarsHandlers}=require('./src/telegram/starsHandlers');
-const {processTelegramPayment,recoverTelegramPayments}=require('./db');
+const {processTelegramPayment,recoverTelegramPayments,isAccountArchived}=require('./db');
 installStarsHandlers(bot,{processPayment:processTelegramPayment,findPlayer:getUserById,notifyDonation:sendDonationNotification});
+if(isAccountArchived){
+  bot.use(async (ctx,next)=>{
+    if(!ctx.from||!await isAccountArchived(ctx.from.id))return next();
+    if(ctx.callbackQuery)return ctx.answerCbQuery('Аккаунт архивирован.',{show_alert:true});
+    if(ctx.chat?.type==='private'&&ctx.message)return ctx.reply('Аккаунт архивирован.');
+  });
+}
 
 
 
@@ -4922,8 +4929,8 @@ bot.action(/^tech_/, async (ctx) => {
   await handleTechAdminCallback(ctx);
 });
 bot.action(/^pm_/, async (ctx) => {
-  const { handlePlayerManagementCallback } = require('./admin/playerManagement');
-  await handlePlayerManagementCallback(ctx);
+  const { handleTechAdminCallback } = require('./admin/techAdminPanel');
+  await handleTechAdminCallback(ctx);
 });
 
 bot.action(/^tech_post_/, async (ctx) => {

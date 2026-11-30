@@ -9,7 +9,7 @@ function createAttackUpgrade(runtime,bossState,{runTransaction,now=()=>Date.now(
     await connection.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)',[key,hash]);
     const [[receipt]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
     if(receipt.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');if(receipt.result_json)return {...JSON.parse(receipt.result_json),replayed:true};
-    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
+    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
     const [[state]]=await connection.execute('SELECT attack_power FROM player_boss_state WHERE player_id=? FOR UPDATE',[playerId]);if(!state)fail('PLAYER_STATE_MISSING');
     const power=state.attack_power===null||BigInt(state.attack_power)===0n?1n:BigInt(state.attack_power),price=power*100n;
     if(power<1n||price>9223372036854775807n)fail('ATTACK_POWER_INVALID');

@@ -1,6 +1,11 @@
 'use strict';
 
-async function lockWallet(connection, wallet) {
+async function lockWallet(connection, wallet, { allowArchived = false } = {}) {
+  const [[player]] = await connection.execute(
+    'SELECT archived_at_ms FROM players WHERE telegram_id=? FOR UPDATE', [wallet.playerId]);
+  if (player?.archived_at_ms != null && !allowArchived) {
+    throw Object.assign(new Error('Player is archived'), { code: 'PLAYER_ARCHIVED' });
+  }
   const [[row]] = await connection.execute(
     'SELECT balance FROM wallets WHERE player_id=? AND asset=? AND bucket=? FOR UPDATE',
     [wallet.playerId, wallet.asset, wallet.bucket]);

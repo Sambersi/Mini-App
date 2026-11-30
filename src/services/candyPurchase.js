@@ -14,7 +14,7 @@ function createCandyPurchase(runtime,{inventory,equipment,runTransaction}){retur
     await connection.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)',[key,hash]);
     const [[previous]]=await connection.execute('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
     if(previous.request_hash!==hash)fail('OPERATION_KEY_CONFLICT');if(previous.result_json)return {...JSON.parse(previous.result_json),replayed:true};
-    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
+    if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))[0][0])fail('PLAYER_MISSING');
     await inventory.adjustInventory({playerId,item:'candy',delta:-prices[sku],operationKey:key+':debit'});
     let reward;
     if(sku==='pf'){

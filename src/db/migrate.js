@@ -3,14 +3,24 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-async function applyFoundation(connection) {
+function readMigrations() {
   const directory = path.join(__dirname, 'migrations');
-  const migrations = fs.readdirSync(directory).filter(name => /^\d+-.*\.sql$/.test(name)).sort().map(name => {
+  return fs.readdirSync(directory).filter(name => /^\d+-.*\.sql$/.test(name)).sort().map(name => {
     const sql = fs.readFileSync(path.join(directory, name), 'utf8').replace(/\r\n/g, '\n');
     return { version: Number(name.match(/^\d+/)[0]), sql,
       checksum: crypto.createHash('sha256').update(sql).digest('hex'),
       statements: sql.split(';').map(s => s.trim()).filter(Boolean) };
   });
+}
+function assertMigrationChecksums(versions,migrations) {
+  for (const version of versions) {
+    if (!migrations.some(m => m.version === Number(version.version) && m.checksum === version.checksum)) {
+      throw Object.assign(new Error('Applied schema migration checksum differs'), { code: 'MIGRATION_SCHEMA_CHANGED' });
+    }
+  }
+}
+async function applyFoundation(connection) {
+  const migrations = readMigrations();
   const expected = new Set(migrations.flatMap(m => [...m.sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(match => match[1])));
   const [existing] = await connection.query('SHOW TABLES');
   if (existing.some(row => !expected.has(Object.values(row)[0]))) {
@@ -20,11 +30,13 @@ async function applyFoundation(connection) {
   if (existing.some(row => Object.values(row)[0] === 'schema_migrations')) {
     [versions] = await connection.query('SELECT version,checksum FROM schema_migrations');
   }
-  for (const version of versions) {
-    if (!migrations.some(m => m.version === Number(version.version) && m.checksum === version.checksum)) {
-      throw Object.assign(new Error('Applied schema migration checksum differs'), { code: 'MIGRATION_SCHEMA_CHANGED' });
+  if(existing.some(row => Object.values(row)[0] === 'runtime_control')){
+    const [[control]]=await connection.query('SELECT runtime_active FROM runtime_control WHERE id=1');
+    if(Number(control?.runtime_active)===1){
+      throw Object.assign(new Error('Import into an active runtime is forbidden'),{code:'MIGRATION_RUNTIME_ACTIVE'});
     }
   }
+  assertMigrationChecksums(versions,migrations);
   for (const migration of migrations) {
     if (versions.some(v => Number(v.version) === migration.version)) continue;
     for (const statement of migration.statements) await connection.query(statement);
@@ -37,4 +49,28 @@ async function applyFoundation(connection) {
   }
 }
 
-module.exports = { applyFoundation };
+async function applyAccountArchiveMigration(connection) {
+  const migrations=readMigrations().filter(m=>m.version<=30);
+  const migration=migrations.find(m=>m.version===30);
+  const [[lock]]=await connection.query("SELECT GET_LOCK(CONCAT('mybot:archive:',SHA1(DATABASE())),5) AS acquired");
+  if(Number(lock?.acquired)!==1)throw Object.assign(new Error('Schema migration is locked'),{code:'MIGRATION_LOCKED'});
+  try{
+    const [[control]]=await connection.query('SELECT runtime_active FROM runtime_control WHERE id=1');
+    if(Number(control?.runtime_active)!==1){
+      throw Object.assign(new Error('Target database is not activated'),{code:'RUNTIME_NOT_ACTIVE'});
+    }
+    const [versions]=await connection.query('SELECT version,checksum FROM schema_migrations WHERE version<=30');
+    assertMigrationChecksums(versions,migrations);
+    if(!migration||!migrations.filter(m=>m.version<30).every(m=>versions.some(row=>Number(row.version)===m.version))){
+      throw Object.assign(new Error('Account archive requires the prior schema'),{code:'MIGRATION_SCHEMA_INCOMPLETE'});
+    }
+    if(versions.some(row=>Number(row.version)===30))return {version:30,alreadyApplied:true};
+    for(const statement of migration.statements)await connection.query(statement);
+    await connection.execute('INSERT INTO schema_migrations(version,checksum) VALUES (?,?)',[migration.version,migration.checksum]);
+    return {version:30,alreadyApplied:false};
+  }finally{
+    await connection.query("SELECT RELEASE_LOCK(CONCAT('mybot:archive:',SHA1(DATABASE())))");
+  }
+}
+
+module.exports = { applyFoundation,applyAccountArchiveMigration };

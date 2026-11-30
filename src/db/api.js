@@ -35,6 +35,7 @@ const {createDoubleBet}=require('../services/doubleBet');
 const {createDiceBet}=require('../services/diceBet');
 const {createDiceSettlement}=require('../services/diceSettlement');
 const {createLegacyBalances}=require('../services/legacyBalances');
+const {createAccountDeletion}=require('../services/accountDeletion');
 const {createAccountReset}=require('../services/accountReset');
 const {createReports}=require('../repositories/reports');
 const {createSessionsRepository}=require('../repositories/sessions');
@@ -67,7 +68,7 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random}={}){
   const operational=createOperationalState(runtime,{now});
   const settleBossRewards=createBossRewards(runtime,inventory,{runTransaction,now});
   const promoRedemption=createPromoRedemption(runtime,inventory,{runTransaction,now,random});
-  return {...reads,...createSessionsRepository(executor,{now}),...balances,...createReports(runtime,{balances,statistics,runTransaction,now}),...doubleStatistics,...bank,...createDoubleSettlement(runtime,{runTransaction,inventory,bank,views:profileViews,doubleStatistics,now,random}),...createDoubleRounds(runtime,{now}),...createDoubleLogViews(runtime),placeDoubleBet:createDoubleBet(runtime,{runTransaction,now}),...bossState,...createBossCombat(runtime,bossState,equipment,{runTransaction,settleBossRewards,now}),settleBossRewards,distributePrizesToTopPlayers:createBossRewardDistribution({settle:settleBossRewards}),purchaseWeapon:createWeaponPurchase(runtime,equipment,{runTransaction,now}),purchaseAttackUpgrade:createAttackUpgrade(runtime,bossState,{runTransaction,now}),...inventory,openContainersAtomic:createContainerOpening(runtime,{inventory,runTransaction}),...createPartnerPromos(runtime,{now}),...promoRedemption,...createAccessControl(runtime,reads,{now}),...operational,...createFinanceLogs(runtime,{now,cleanupOldMessageLogs:operational.cleanupOldMessageLogs}),...equipment,...profileViews,...statistics,...createPlayerSettings(runtime),...playerState,resetAccount:createAccountReset(runtime,{inventory,playerState,runTransaction}),...catalogs,...gameRecords,...dice,...createChatModes(runtime),...registration,...payments,decidePartnerRequest:createPartnerDecision(runtime,{runTransaction,now}),purchaseCandy:createCandyPurchase(runtime,{inventory,equipment,runTransaction}),purchaseContainers:createContainerPurchase(runtime,inventory,{runTransaction}),performCardFinance:createCardFinance(executor,{runTransaction,now,mainAdmin:process.env.MAIN_ADMIN||''}),purchaseSkin:createSkinPurchase(executor,{runTransaction}),transaction:work=>runtime.transaction(work)};
+  return {...reads,...createSessionsRepository(executor,{now}),...balances,...createReports(runtime,{balances,statistics,runTransaction,now}),...doubleStatistics,...bank,...createDoubleSettlement(runtime,{runTransaction,inventory,bank,views:profileViews,doubleStatistics,now,random}),...createDoubleRounds(runtime,{now}),...createDoubleLogViews(runtime),placeDoubleBet:createDoubleBet(runtime,{runTransaction,now}),...bossState,...createBossCombat(runtime,bossState,equipment,{runTransaction,settleBossRewards,now}),settleBossRewards,distributePrizesToTopPlayers:createBossRewardDistribution({settle:settleBossRewards}),purchaseWeapon:createWeaponPurchase(runtime,equipment,{runTransaction,now}),purchaseAttackUpgrade:createAttackUpgrade(runtime,bossState,{runTransaction,now}),...inventory,openContainersAtomic:createContainerOpening(runtime,{inventory,runTransaction}),...createPartnerPromos(runtime,{now}),...promoRedemption,...createAccessControl(runtime,reads,{now}),...operational,...createFinanceLogs(runtime,{now,cleanupOldMessageLogs:operational.cleanupOldMessageLogs}),...equipment,...profileViews,...statistics,...createPlayerSettings(runtime),...playerState,deleteUserAccount:createAccountDeletion(runtime,{runTransaction,now}),resetAccount:createAccountReset(runtime,{inventory,playerState,runTransaction}),...catalogs,...gameRecords,...dice,...createChatModes(runtime),...registration,...payments,decidePartnerRequest:createPartnerDecision(runtime,{runTransaction,now}),purchaseCandy:createCandyPurchase(runtime,{inventory,equipment,runTransaction}),purchaseContainers:createContainerPurchase(runtime,inventory,{runTransaction}),performCardFinance:createCardFinance(executor,{runTransaction,now,mainAdmin:process.env.MAIN_ADMIN||''}),purchaseSkin:createSkinPurchase(executor,{runTransaction}),transaction:work=>runtime.transaction(work)};
 }
 function getApiCoverage(api){
   const missing=contract.functions.filter(key=>typeof api[key]!=='function');
@@ -82,7 +83,7 @@ function getApiCoverage(api){
 }
 function assertApiComplete(api,{deferOptionalFeatures=false}={}){
   const report=getApiCoverage(api);
-  const optional=['awardPrizeToUser','deleteUserAccount'];
+  const optional=['awardPrizeToUser'];
   const missing=[
     ...report.missingRuntime.filter(key=>!deferOptionalFeatures||!optional.includes(key)),
     ...report.missingConstants,

@@ -23,7 +23,7 @@ function planStateUpdate(updates){
 function createPlayerStateWrites(runtime){
   const updateByEither=async(id,updates)=>runtime.transaction(async()=>{
     const numeric=numericIdentifier(id);
-    const rows=await runtime.many('SELECT telegram_id FROM players WHERE telegram_id=?'+(numeric===null?'':' OR numeric_id=?')+' ORDER BY telegram_id FOR UPDATE',numeric===null?[String(id)]:[String(id),numeric]);
+    const rows=await runtime.many('SELECT telegram_id FROM players WHERE archived_at_ms IS NULL AND (telegram_id=?'+(numeric===null?'':' OR numeric_id=?')+') ORDER BY telegram_id FOR UPDATE',numeric===null?[String(id)]:[String(id),numeric]);
     let changes=0;for(const row of rows)changes+=(await api.updateUserData(row.telegram_id,updates)).changes;
     return {changes};
   });
@@ -37,14 +37,16 @@ function createPlayerStateWrites(runtime){
         return row?api.updateUserData(row.telegram_id,{[field]:value}):{changes:0};
       });
     },
-    async updateNumericId(oldValue,newValue){
+    async updateNumericId(oldValue,newValue,expectedPlayerId){
       const oldId=numericIdentifier(oldValue),newId=numericIdentifier(newValue);
       if(oldId===null||newId===null)return {success:false,message:'Некорректный numeric_id.'};
       try{
         return await runtime.transaction(async()=>{
           await runtime.one('SELECT id FROM player_id_allocator WHERE id=1 FOR UPDATE');
-          const player=await runtime.one('SELECT telegram_id FROM players WHERE numeric_id=? FOR UPDATE',[oldId]);
-          if(!player)return {success:false,message:'Пользователь с указанным старым numeric_id не найден.'};
+          const player=await runtime.one('SELECT telegram_id FROM players WHERE numeric_id=? AND archived_at_ms IS NULL FOR UPDATE',[oldId]);
+          if(!player||expectedPlayerId!==undefined&&player.telegram_id!==String(expectedPlayerId)){
+            return {success:false,message:'Пользователь с указанным старым numeric_id не найден.'};
+          }
           if(await runtime.one('SELECT telegram_id FROM players WHERE numeric_id=? FOR UPDATE',[newId])){
             return {success:false,message:'Новый numeric_id уже занят.'};
           }
@@ -58,7 +60,7 @@ function createPlayerStateWrites(runtime){
       if(!plan.size)return {changes:0};
       return runtime.transaction(async()=>{
         if(Object.hasOwn(updates,'numeric_id'))await runtime.one('SELECT id FROM player_id_allocator WHERE id=1 FOR UPDATE');
-        const player=await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[String(id)]);
+        const player=await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]);
         if(!player)return {changes:0};
         for(const [table,fields]of plan){
           const key=table==='players'?'telegram_id':'player_id';

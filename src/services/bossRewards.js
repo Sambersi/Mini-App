@@ -14,8 +14,13 @@ function createBossRewards(runtime,inventory,{runTransaction,now=()=>Date.now()}
   const walletPrize={balance:['PF','main'],card_balance:['PF','card'],df_balance:['DF','main']}[boss.prize_type];
   if(!walletPrize&&!itemFields.includes(boss.prize_type))fail('BOSS_PRIZE_UNSUPPORTED');
   // Preserve the original top: all profiles participate, including zero damage.
-  const [recipients]=await connection.execute('SELECT p.telegram_id AS id,p.display_name AS username,SUM(d.damage) AS damage FROM players p LEFT JOIN boss_damage d ON d.user_id=p.telegram_id GROUP BY p.telegram_id,p.display_name ORDER BY damage DESC,p.telegram_id LIMIT 25');
-  for(const id of recipients.map(row=>row.id).sort())if(!(await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE',[id]))[0][0])fail('PLAYER_MISSING');
+  const [candidates]=await connection.execute('SELECT p.telegram_id AS id,p.display_name AS username,SUM(d.damage) AS damage FROM players p LEFT JOIN boss_damage d ON d.user_id=p.telegram_id WHERE p.archived_at_ms IS NULL GROUP BY p.telegram_id,p.display_name ORDER BY damage DESC,p.telegram_id LIMIT 25');
+  const active=new Set();
+  for(const id of candidates.map(row=>row.id).sort()){
+    const [[player]]=await connection.execute('SELECT archived_at_ms FROM players WHERE telegram_id=? FOR UPDATE',[id]);
+    if(player?.archived_at_ms===null)active.add(id);
+  }
+  const recipients=candidates.filter(row=>active.has(row.id));
   for(const recipient of recipients){
     const key='boss_reward:'+bossId+':'+recipient.id;
     if(walletPrize){
