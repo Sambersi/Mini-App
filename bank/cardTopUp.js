@@ -21,34 +21,6 @@ function createUserLink(userId, username) {
   return `<a href="tg://user?id=${userId}">${displayName}</a>`;
 }
 
-// Функция для парсинга суммы с учетом суффиксов "к" и ключевых слов "всё"/"все"
-function parseAmountWithSuffix(amountInput, availableBalance) {
-    amountInput = amountInput.trim().toLowerCase();
-    
-    // Проверяем, если указано "всё" или "все"
-    if (amountInput === 'все' || amountInput === 'всё') {
-      return availableBalance; // Возвращаем всю доступную сумму
-    }
-  
-    // Парсим обычную сумму с учетом суффиксов "к"
-    const match = amountInput.match(/^(\d+)([к]*)$/i);
-    if (!match) {
-        throw new Error('Некорректный формат суммы.');
-    }
-    const [_, numberPart, kSuffix] = match;
-    let baseAmount = parseFloat(numberPart.replace(',', '.')); // Учитываем возможность использования запятой вместо точки
-    if (isNaN(baseAmount) || baseAmount <= 0) {
-        throw new Error('Сумма должна быть положительным числом.');
-    }
-  
-    // Для каждого символа "к" умножаем сумму на 1000
-    for (let i = 0; i < kSuffix.length; i++) {
-        baseAmount *= 1000;
-    }
-  
-    return Math.floor(baseAmount); // Возвращаем целое число
-  }
-  
 // Функция для выполнения пополнения баланса карты
 async function performCardTopUp(ctx,userId,amountInput){return cardOperation(ctx,{kind:'topup',amountText:amountInput});}
 
@@ -56,19 +28,13 @@ async function performCardTopUp(ctx,userId,amountInput){return cardOperation(ctx
 async function topUpHandler(ctx) {
     try {
       const text = ctx.message.text.trim();
-      const parts = text.split(/\s+/);
+      const amountInput = text.replace(/^\S+\s*/, '');
   
       // Проверка формата команды
-      if (parts.length === 1) {
+      if (!amountInput) {
         // Если команда вызвана без аргумента
         return showTopUpInstruction(ctx);
       }
-  
-      if (parts.length !== 2) {
-        return ctx.reply('Использование: пополнить [сумма]');
-      }
-  
-      const amountInput = parts[1];
   
       // Проверяем наличие отправителя
       const sender = await getUserById(ctx.from.id.toString());
@@ -165,19 +131,13 @@ async function performCardWithdrawal(ctx,userId,amountInput){return cardOperatio
 async function withdrawHandler(ctx) {
     try {
       const text = ctx.message.text.trim();
-      const parts = text.split(/\s+/);
+      const amountInput = text.replace(/^\S+\s*/, '');
   
       // Проверка формата команды
-      if (parts.length === 1) {
+      if (!amountInput) {
         // Если команда вызвана без аргумента
         return showWithdrawInstruction(ctx);
       }
-  
-      if (parts.length !== 2) {
-        return ctx.reply('Использование: снять [сумма]');
-      }
-  
-      const amountInput = parts[1];
   
       // Проверяем наличие отправителя
       const sender = await getUserById(ctx.from.id.toString());

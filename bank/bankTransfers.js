@@ -1,4 +1,5 @@
 const {createCardOperations}=require('../src/telegram/cardOperations');
+const {parseAmount}=require('../src/services/financePolicy');
 const {performCardFinance}=require('../db');
 //bankTransfers.js
 const { Markup } = require('telegraf');
@@ -30,41 +31,6 @@ const {
   // Получаем ID чата для логов из переменных окружения
   const LOG_CHAT_T_ID = process.env.LOG_CHAT_T_ID;
   
-  // Функция для парсинга суммы с учетом суффиксов "к"
-  function parseAmountWithSuffix(amountInput, availableBalance) {
-    // Преобразуем amountInput в строку, если это не строка
-    if (typeof amountInput !== 'string') {
-        amountInput = String(amountInput);
-    }
-
-    amountInput = amountInput.trim().toLowerCase();
-
-    // Проверяем, если указано "всё" или "все"
-    if (amountInput === 'все' || amountInput === 'всё') {
-        return availableBalance; // Возвращаем всю доступную сумму
-    }
-
-    // Парсим обычную сумму с учетом суффиксов "к"
-    const match = amountInput.match(/^(\d+)([к]*)$/i);
-    if (!match) {
-        throw new Error('Некорректный формат суммы.');
-    }
-
-    const [_, numberPart, kSuffix] = match;
-    let baseAmount = parseFloat(numberPart.replace(',', '.')); // Учитываем возможность использования запятой вместо точки
-    if (isNaN(baseAmount) || baseAmount <= 0) {
-        throw new Error('Сумма должна быть положительным числом.');
-    }
-
-    // Для каждого символа "к" умножаем сумму на 1000
-    for (let i = 0; i < kSuffix.length; i++) {
-        baseAmount *= 1000;
-    }
-
-    return Math.floor(baseAmount); // Возвращаем целое число
-}
-
-
 // Функция для выполнения перевода
 async function performTransfer(ctx,sender,recipient,amountInput){return cardOperation(ctx,{kind:'transfer',recipientId:String(recipient.id),amountText:amountInput});}
 
@@ -86,19 +52,9 @@ async function sendHandler(ctx) {
         );
       }
   
-      let identifier; // numeric_id или card_number
-      let amountInput; // Ввод суммы с возможным суффиксом "к"
-  
-      if (isReply) {
-        // Если команда является ответом на сообщение
-        identifier = null; // Получатель будет определен из ответа
-        amountInput = parts[1].toLowerCase(); // Сумма берется из второго параметра
-      } else {
-        // Если команда не является ответом
-        identifier = parts[1]; // numeric_id или card_number
-        amountInput = parts[2].toLowerCase(); // Сумма берется из третьего параметра
-      }
-  
+      const identifier = isReply ? null : parts[1];
+      const amountInput = parts.slice(isReply ? 1 : 2).join(' ');
+
       // Получаем отправителя
       const sender = (await getUserById(ctx.from.id.toString()));
       if (!sender) {
@@ -115,23 +71,17 @@ async function sendHandler(ctx) {
         return ctx.reply('✖️ Вы не можете совершать переводы, так как Вам их заблокировал администратор.');
       }
   
-      // Проверяем, если указано "все" или "всё"
       let amount;
-      if (amountInput === 'все' || amountInput === 'всё') {
-        const senderCardBalance = (await getCardBalance(sender.id));
-        if (senderCardBalance <= 0) {
-          return ctx.reply('✖️ На вашей карте недостаточно средств для перевода.');
-        }
-        amount = '???'; // Переводим всю сумму с баланса карты
-      } else {
-        // Парсим сумму с учетом суффикса "к"
-        try {
-          amount = parseAmountWithSuffix(amountInput);
-        } catch (error) {
-          return ctx.reply(`✖️ Ошибка: ${error.message}`);
-        }
+      try {
+        amount = parseAmount(amountInput);
+      } catch (error) {
+        if (error.code !== 'AMOUNT_INVALID') throw error;
+        return ctx.reply('✖️ Некорректная сумма.');
       }
-  
+      if (amount === 'all' && (await getCardBalance(sender.id)) <= 0) {
+        return ctx.reply('✖️ На вашей карте недостаточно средств для перевода.');
+      }
+
       let recipient;
   
       // Определяем получателя

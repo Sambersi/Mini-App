@@ -22,6 +22,10 @@ function createLegacyReads(runtime){
     async getUserByNumericId(id){return playerAdapter(await players.findByNumericId(String(id)));},
     async getAllUsers(){return (await players.getAll()).map(playerAdapter);},
     async getUserByUsername(name){return playerAdapter(await players.findByUsername(name));},
+    async getPlayerIdsByNickname(name){
+      const rows=await runtime.many('SELECT numeric_id FROM players WHERE display_name=? AND archived_at_ms IS NULL LIMIT 2',[name]);
+      return rows.map(row=>row.numeric_id);
+    },
     async getUserByCardNumber(number){return playerAdapter(await players.findByCardNumber(String(number)));},
     async getUserByAnyId(id){return await api.getUserByNumericId(id)||await api.getUserById(id);},
     async getPlayerByAnyIdPm(identifier){

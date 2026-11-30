@@ -537,6 +537,9 @@ async function runRegistrationChecks(env=process.env){
     assert.equal(physicsPlayer.balance,0);
     checks++;
     const archiveId=settingsId;
+    const archiveNickname='Fixture Archive';
+    await service.updateUsername(archiveId,archiveNickname);
+    assert.deepEqual((await service.getPlayerIdsByNickname(archiveNickname)).map(Number),[666]);
     const currencyRows=()=>one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main'",[archiveId]);
     const archivedSkin=await service.addSkinToUser(archiveId,1001);
     assert.equal(archivedSkin.success,true);
@@ -559,6 +562,7 @@ async function runRegistrationChecks(env=process.env){
     assert.equal(await service.isAccountArchived(archiveId),true);
     assert.equal(await service.getUserById(archiveId),null);
     assert.equal(await service.getUserByNumericId(666),null);
+    assert.deepEqual(await service.getPlayerIdsByNickname(archiveNickname),[]);
     assert.ok(!(await service.getPhysicsPlayers()).some(row=>row.id===archiveId));
     assert.equal((await service.getUserStatuses(archiveId)).length,0);
     assert.deepEqual(await service.getRegistrationSession(archiveId),{});

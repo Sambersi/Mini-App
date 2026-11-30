@@ -82,13 +82,13 @@ async function runWalletChecks(env = process.env) {
     await pool.execute('INSERT INTO wallets(player_id,asset,bucket,balance) VALUES (?,?,?,0)',[a.playerId,'PF','card']);
     for(const id of [a.playerId,b.playerId]) await pool.execute('INSERT INTO player_cards(player_id,card_number,account_level) VALUES (?,?,1)',[id,'test-'+id]);
     const finance=createCardFinance(pool,{now:()=>100000});
-    const topup={kind:'topup',playerId:a.playerId,amountText:'2к',operationKey:'finance-topup'};
+    const topup={kind:'topup',playerId:a.playerId,amountText:'2 K',operationKey:'finance-topup'};
     const topped=await finance(topup);assert.equal(topped.amount,'2000');assert.equal(await balance(a.playerId),'8000');checks++;
-    assert.deepEqual(await finance(topup),topped);assert.equal(await balance(a.playerId),'8000');checks++;
+    assert.deepEqual(await finance({...topup,amountText:'2к'}),topped);assert.equal(await balance(a.playerId),'8000');checks++;
     await pool.execute('UPDATE wallets SET balance=? WHERE player_id=? AND bucket=?',['139999999',a.playerId,'main']);
-    const withdrawn=await finance({kind:'withdraw',playerId:a.playerId,amountText:'100',operationKey:'finance-withdraw'});
+    const withdrawn=await finance({kind:'withdraw',playerId:a.playerId,amountText:'0,1 k',operationKey:'finance-withdraw'});
     assert.equal(withdrawn.amount,'1');assert.equal(await balance(a.playerId),'140000000');checks++;
-    const transfer={kind:'transfer',playerId:a.playerId,recipientId:b.playerId,amountText:'10',operationKey:'finance-transfer'};
+    const transfer={kind:'transfer',playerId:a.playerId,recipientId:b.playerId,amountText:'0.00001 kК',operationKey:'finance-transfer'};
     await assert.rejects(finance(transfer),{code:'TRANSFER_CEILING'});checks++;
     const adminFinance=createCardFinance(pool,{mainAdmin:a.playerId,now:()=>100000});
     assert.equal((await adminFinance(transfer)).amount,'10');checks++;

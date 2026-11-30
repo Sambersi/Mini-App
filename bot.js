@@ -1681,6 +1681,7 @@ if (!reportText) {
   'наградить': awardStatusHandler,
   'разжаловать': removeStatusHandler, // Обработчик удаления статуса
   '/id': idHandler, // Техническая команда /id
+  '/ид': idHandler,
   'ид': idHandler,
   '/prof': profHandler, // Техническая команда /prof
   'чек': profHandler,
@@ -2401,6 +2402,7 @@ else if (isDoubleChatEnabled) {
     command === 'чатид' ||
     command === 'гет' ||
     command === '/id' ||
+    command === '/ид' ||
     command === 'ид' || 
     command === '/buttons' || 
     command === 'бот' ||
@@ -2519,6 +2521,7 @@ else if (isDiceChatEnabled) {
     command === 'чатид' ||
     command === 'гет' ||
     command === '/id' || 
+    command === '/ид' ||
     command === 'ид' ||
     command === '/buttons' ||
     command === 'бот' ||

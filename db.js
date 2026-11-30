@@ -1391,6 +1391,11 @@ function getUserByUsername(username) {
   return stmt.get(username.trim().toLowerCase());
 }
 
+function getPlayerIdsByNickname(nickname) {
+  return db.prepare('SELECT numeric_id FROM users WHERE username = ? COLLATE BINARY LIMIT 2')
+    .safeIntegers(true).all(nickname).map(row => row.numeric_id);
+}
+
 // Функция для получения всех пользователей
 function getAllUsers() {
   const stmt = db.prepare('SELECT * FROM users');
@@ -6864,6 +6869,7 @@ module.exports = {
   addChat,
   getReferralsByReferrerId, // Добавляем новую функцию для реферальной системы
   getUserByUsername,
+  getPlayerIdsByNickname,
   getAllUsers,
   createPromo,
   getPromoByName,

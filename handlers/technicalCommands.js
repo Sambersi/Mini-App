@@ -7,7 +7,7 @@ const { getUserById, giveItemToUser, getTopPlayersByCardBalance,
   unblockTransfersByNumericId, subtractReferrals, toggleUserVisibilityInTop, isUserHiddenInTop, getTopReferrers, getCurrentEnergy, updateUserEnergy, isHyperlinkDisabled,
   areTransfersBlockedByNumericId, resetAccount, getTopPlayersByDfBalance, getTopPlayersByNpfShares, takeItemFromUser, getTopPlayersByContainers, getCardDetails, getDetailedTopPlayers, getDoubleStats, getReferralsByReferrerId, getTargetUserId, getFreeReservedNumericIds, updateNumericId, getUserStatuses, getUserByNumericId,   deleteUserAccount,
   getSkinById, updateSkinPrice, getPlayerBalanceInfoByNumericId, setPlayerBalanceByNumericId,
-  getUserLogs} = require('../db');
+  getUserLogs, getSelectedSkin, getPlayerIdsByNickname} = require('../db');
 const {
   getPlural
 } = require('../handlers/referralSystem');
@@ -96,9 +96,17 @@ async function idHandler(ctx) {
       return ctx.reply('❕ У вас нет прав для использования этой команды.');
     }
 
+    const query = ctx.message.text.trim().replace(/^\S+\s*/, '');
+    if (!ctx.message.reply_to_message?.from && query && !/^-?\d+$/.test(query)) {
+      const ids = await getPlayerIdsByNickname(query);
+      if (ids.length > 1) return ctx.reply('❕ Этот ник используют несколько игроков. Ответьте на сообщение нужного игрока.');
+      if (ids.length === 0) return ctx.reply('❕ Пользователь не найден.');
+      return replyWithPlayerId(ctx, ids[0]);
+    }
+
     const targetUser = (await getTargetUserId(ctx));
     if (!targetUser) {
-      return ctx.reply('❕ Ответьте на сообщение пользователя.');
+      return ctx.reply('❕ Ответьте на сообщение пользователя или укажите его ID либо точный игровой ник.');
     }
 
     let user;
@@ -112,12 +120,15 @@ async function idHandler(ctx) {
       return ctx.reply('❕ Пользователь не найден.');
     }
 
-    const numericId = user.numeric_id || 'Не найден';
-    return ctx.replyWithHTML(`📝 <b>ID игрока:</b>  <code>${numericId}</code>`);
+    return replyWithPlayerId(ctx, user.numeric_id);
   } catch (error) {
     console.error('Ошибка при обработке команды /id:', error);
     return ctx.reply('Произошла ошибка. Попробуйте позже.');
   }
+}
+
+function replyWithPlayerId(ctx, numericId) {
+  return ctx.replyWithHTML(`📝 <b>ID игрока:</b>  <code>${numericId || 'Не найден'}</code>`);
 }
 
 // Функция для создания корректной гиперссылки на пользователя
@@ -198,6 +209,12 @@ async function profHandler(ctx) {
     const referrals = await getReferralsByReferrerId(user.id); // Список рефералов
     const referralsCount = referrals.length; // Количество рефералов
     const roundStats = await getDoubleStats(user.id); // Статистика раундов
+    let cardName = 'Карта не зарегистрирована';
+    if (user.card_number) {
+      const skinId = await getSelectedSkin(user.id);
+      cardName = (skinId && (await getSkinById(skinId))?.name) || 'Стандартная карта';
+    }
+    const safeCardName = cardName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
     // Убедимся, что все необходимые поля существуют (если их нет, установим значения по умолчанию)
     const dfBalance = user.df_balance ?? 0;
@@ -228,6 +245,8 @@ ${indent}${banInfo}
 ${indent}🆔 Числовой ID: <code>${numericId}</code>
 
 ${indent}${statuses.length > 0 ? `🌟 Статус: ${statuses.join(' + ')}` : '🪪 Player'}
+
+${indent}💳 Карта: ${safeCardName}
 
 ${indent}💰 Баланс:
 ${indent} • PF: ${(user.balance ?? 0).toLocaleString('ru-RU')}

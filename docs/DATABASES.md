@@ -9,7 +9,7 @@
 | Локальная тестовая MariaDB | Отдельный экземпляр и база для SQL-проверок. Локальный runner запускает MariaDB 10.5.29 на loopback. |
 | SQLite | Снимки перехода и legacy-режим для старых проверок. Новые операции рабочего бота записываются в MariaDB. |
 
-Хост Test Mini-App закреплён на `stage03-runtime`. Включён `DB_BACKEND=mysql`, автообновление выключено. Проверка через `/api/health` показывает `release.commit` и `release.activeStorage`. `npm run db:check` проверяет подключение отдельным SELECT. Учётные данные хранятся в закрытом `.env`. В phpMyAdmin используется пользователь базы из панели хостинга.
+Хост Test Mini-App закреплён на `stage03-runtime`. Включён `DB_BACKEND=mysql`. После перезапуска сверяйте `release.commit` и `release.activeStorage` через `/api/health`. `npm run db:check` проверяет подключение отдельным SELECT. Учётные данные хранятся в закрытом `.env`. В phpMyAdmin используется пользователь базы из панели хостинга.
 
 ## Где искать данные
 
