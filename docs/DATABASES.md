@@ -17,6 +17,7 @@
 | --- | --- |
 | Профиль, Telegram ID, игровой numeric ID | `players`. Ключ связей — `telegram_id`. |
 | PF, DF, деньги на карте и проводки | `wallets`, `wallet_entries`, `wallet_operations`. Актив и корзина различают PF/DF и main/card. |
+| Игровая крипта и сделки | BTC, ETH и GRAM находятся в `wallets` (`main`, масштаб 10⁸). Котировка и квитанция в `wallet_operations`, проводки в `wallet_entries`, история в `finance_log` (`crypto_buy`, `crypto_sell`). |
 | Инвентарь и его история | `inventory_balances`, `inventory_entries`, `inventory_operations`. |
 | Каталог скинов и владение экземплярами | `skins`, `user_skins`. Серийный номер хранится в `user_skins.serial_number`. |
 | Карта, доступы, настройки, рефералы | `player_cards`, `player_roles`, `role_catalog`, `player_preferences`, `player_referrals` и профильные таблицы. |

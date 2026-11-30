@@ -1,7 +1,7 @@
 'use strict';
 const {compatibleNumber}=require('./legacyReads');
 const {auditFilters,logCursor}=require('./auditFilters');
-const FINANCE_LOG_CATEGORIES={finance:['transfer','donation','promo'],admin:['admin_give','admin_take','admin_set'],moderation:['ban','unban','mute','unmute','kick','block_transfers','unblock_transfers']};
+const FINANCE_LOG_CATEGORIES={finance:['transfer','donation','promo','crypto_buy','crypto_sell'],admin:['admin_give','admin_take','admin_set'],moderation:['ban','unban','mute','unmute','kick','block_transfers','unblock_transfers']};
 const ITEM_CURRENCY_MAP={balance:'PF',card_balance:'PF_CARD',df_balance:'DF',npf_shares:'NPF',container_type_1:'CONTAINER_1',container_type_2:'CONTAINER_2',container_type_3:'CONTAINER_3',tickets:'TICKET',energy:'ENERGY',candy:'CANDY',secret_gifts:'GIFT'};
 const PROMO_PRIZE_LABEL={balance:'PF',df_balance:'DF',npf_shares:'NPF',container_type_1:'CONTAINER_1',container_type_2:'CONTAINER_2',container_type_3:'CONTAINER_3',tickets:'TICKETS'};
 function createFinanceLogs(runtime,{now=()=>Date.now(),cleanupOldMessageLogs}={}){

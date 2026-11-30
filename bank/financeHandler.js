@@ -1,13 +1,14 @@
 // bank/financeHandler.js
 const { Markup } = require('telegraf');
 const { cardInfoHandler } = require('../handlers/cardInfo');
-const { handleCryptoCourses } = require('./cryptoCourses');
+const { showCryptoMarket } = require('./cryptoMarket');
+const { CRYPTO_LEVEL } = require('../src/services/cryptoTrading');
 const { getAccountLevel } = require('../db');
 
 const FINANCE_ACCESS_LEVEL = {
   card: 0,
   bank: 5,
-  crypto: 10,
+  crypto: CRYPTO_LEVEL,
   skinMarket: 15,
 };
 
@@ -29,7 +30,8 @@ async function requireAccountLevel(ctx, minLevel, featureName) {
   if (level < minLevel) {
     await ctx.reply(
       `🔒 ${featureName} открывается с ${minLevel} уровня.\n` +
-      `Ваш текущий уровень: ${level}.`
+      `Ваш текущий уровень: ${level}.`,
+      Markup.inlineKeyboard([[Markup.button.callback('⬆️ Повысить уровень', 'account_level_menu')]])
     );
     return false;
   }
@@ -42,19 +44,10 @@ async function financeHandler(ctx) {
 
   const rows = [
     [Markup.button.callback('💳 Карта', 'finance_open_card')],
+    [Markup.button.callback('🏦 Банк', 'finance_open_bank')],
+    [Markup.button.callback('🪙 Крипта', 'finance_open_crypto')],
+    [Markup.button.callback('🖼 Рынок скинов', 'finance_open_skin_market')],
   ];
-
-  if (level >= FINANCE_ACCESS_LEVEL.bank) {
-    rows.push([Markup.button.callback('🏦 Банк', 'finance_open_bank')]);
-  }
-
-  if (level >= FINANCE_ACCESS_LEVEL.crypto) {
-    rows.push([Markup.button.callback('🪙 Крипта', 'finance_open_crypto')]);
-  }
-
-  if (level >= FINANCE_ACCESS_LEVEL.skinMarket) {
-    rows.push([Markup.button.callback('🖼 Рынок скинов', 'finance_open_skin_market')]);
-  }
 
   await ctx.reply(
     `🏦 Финансы\n` +
@@ -82,10 +75,7 @@ async function handleFinanceBankAction(ctx) {
 }
 
 async function handleFinanceCryptoAction(ctx) {
-  const allowed = await requireAccountLevel(ctx, FINANCE_ACCESS_LEVEL.crypto, 'Крипта');
-  if (!allowed) return;
-
-  await handleCryptoCourses(ctx);
+  return showCryptoMarket(ctx);
 }
 
 async function handleFinanceSkinMarketAction(ctx) {

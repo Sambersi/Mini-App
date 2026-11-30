@@ -7,7 +7,7 @@ const { getUserById, giveItemToUser, getTopPlayersByCardBalance,
   unblockTransfersByNumericId, subtractReferrals, toggleUserVisibilityInTop, isUserHiddenInTop, getTopReferrers, getCurrentEnergy, updateUserEnergy, isHyperlinkDisabled,
   areTransfersBlockedByNumericId, resetAccount, getTopPlayersByDfBalance, getTopPlayersByNpfShares, takeItemFromUser, getTopPlayersByContainers, getCardDetails, getDetailedTopPlayers, getDoubleStats, getReferralsByReferrerId, getTargetUserId, getFreeReservedNumericIds, updateNumericId, getUserStatuses, getUserByNumericId,   deleteUserAccount,
   getSkinById, updateSkinPrice, getPlayerBalanceInfoByNumericId, setPlayerBalanceByNumericId,
-  getUserLogs, getSelectedSkin, getPlayerIdsByNickname} = require('../db');
+  getUserLogs, getSelectedSkin, getPlayerIdsByNickname, setAccountLevelByNumericId} = require('../db');
 const {
   getPlural
 } = require('../handlers/referralSystem');
@@ -129,6 +129,17 @@ async function idHandler(ctx) {
 
 function replyWithPlayerId(ctx, numericId) {
   return ctx.replyWithHTML(`📝 <b>ID игрока:</b>  <code>${numericId || 'Не найден'}</code>`);
+}
+
+async function setAccountLevelHandler(ctx, parts) {
+  if (!await isAdmin(ctx)) return ctx.reply('❕ У вас нет прав для использования этой команды.');
+  const [, id, level] = parts;
+  if (parts.length !== 3 || !/^\d{1,19}$/.test(id) || !/^(?:[1-9]|1\d|20)$/.test(level) ||
+      BigInt(id) === 0n || BigInt(id) > 9223372036854775807n) {
+    return ctx.reply('Использование: задать_уровень <ID> <уровень от 1 до 20>.');
+  }
+  const result = await setAccountLevelByNumericId(id, Number(level));
+  return ctx.reply(result.success ? `✅ Уровень аккаунта установлен на ${level}.` : result.message);
 }
 
 // Функция для создания корректной гиперссылки на пользователя
@@ -2017,6 +2028,7 @@ async function logsHandler(ctx) {
 module.exports = {
   idHandler,
   profHandler,
+  setAccountLevelHandler,
   deleteHandler,
   changeIdHandler,
   freeIdsHandler,

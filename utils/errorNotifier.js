@@ -1,4 +1,5 @@
 // utils/errorNotifier.js
+const { telegramErrorCode } = require('../src/telegram/startPolling');
 
 function escapeHtml(str) {
   return String(str)
@@ -74,7 +75,7 @@ async function broadcastToAdmins(bot, text, parseMode = 'HTML') {
       await bot.telegram.sendMessage(id, text, { parse_mode: parseMode });
       success++;
     } catch (e) {
-      console.error(`[NOTIFIER] Ошибка отправки админу ${id}: ${e.message}`);
+      console.error('[NOTIFIER] Ошибка отправки администратору:', telegramErrorCode(e));
     }
   }
   return success;

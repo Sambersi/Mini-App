@@ -81,6 +81,8 @@ const { listStatusesHandler, awardStatusHandler, removeStatusHandler } = require
 const { updateStatuses } = require('./updateStatuses'); // Импортируем функцию обновления статусов
 const { handleDbSizeCommand, handleBackupCommand,scheduleDailyBackup, } = require('./adminUtils.js');
 const { financeHandler, handleFinanceCardAction, handleFinanceBankAction, handleFinanceCryptoAction, handleFinanceSkinMarketAction, } = require('./bank/financeHandler');
+const { handleCryptoCourses } = require('./bank/cryptoCourses');
+const { handleCryptoCommand, showCryptoPrompt, handleCryptoConfirmation } = require('./bank/cryptoMarket');
 const { skinShopHandler, handlePageChange, handleSelectSkinToBuy, handleSkinNavigation, handleBuySkin, handleCloseShop, handleToShop } = require('./skins/shopHandler');
 const { handleMySkins, handleMySkinsNavigation, handleApplySkin } = require('./skins/mySkinsHandlers');
 const { statisticsHandler, diceStatisticsHandler, showStatisticsMenu } = require('./handlers/statistics');
@@ -90,7 +92,7 @@ const { kickUserHandler } = require('./admin/kickManagement');
 const { idHandler, profHandler, deleteHandler, changeIdHandler, giveHandler, freeIdsHandler, detailedTopHandler, topContainersHandler, takeHandler, topDfBalanceHandler, topCardBalanceHandler, topNpfSharesHandler,
   blockTransfersHandler, unblockTransfersHandler, resetHandler, subtractReferralsHandler, logAction, toggleTopVisibilityHandler,changeNicknameByNumericIdHandler, topReferrersHandler, topBossDamageHandler,
   unblockTopVisibilityHandler, giveEnergyHandler, takeEnergyHandler, sendMessageToUserHandler, checkPlayerWeaponsAndDamage, reduceBossHpHandler, updateSkinPriceHandler, checkMasterHandler,
-  topAttackPowerHandler, sendChatIdToUser, setCardLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager
+  topAttackPowerHandler, sendChatIdToUser, setAccountLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager
 } = require('./handlers/technicalCommands');
 const { sendDonationNotification } = require('./handlers/donationNotifications'); // Импортируем новую функцию
 const { sendHandler } = require('./bank/bankTransfers');
@@ -175,10 +177,10 @@ if (useProxy) {
         } else {
             const { SocksProxyAgent } = require('socks-proxy-agent');
             agent = new SocksProxyAgent(proxyUrl);
-            console.log(`[BOT] Используется прокси: ${proxyUrl}`);
+            console.log('[BOT] Используется SOCKS-прокси.');
         }
     } catch (e) {
-        console.error('[BOT] Ошибка инициализации прокси, работаем без него:', e.message);
+        console.error('[BOT] Ошибка инициализации прокси, работаем без него:', e.name);
         agent = null;
     }
 } else {
@@ -1127,6 +1129,10 @@ const multiWordCommands = {
 'финансы': async (ctx) => {
   await financeHandler(ctx);
 },
+'курс': handleCryptoCourses,
+'курсы': handleCryptoCourses,
+'/курс': handleCryptoCourses,
+'крипта': handleCryptoCommand,
 'экономика': async (ctx) => {
   await financeHandler(ctx);
 },
@@ -1872,7 +1878,7 @@ if (!reportText) {
   await changeReferralBonus(ctx, parts);
 },
 'задать_уровень': async (ctx, parts) => {
-  await setCardLevelHandler(ctx, parts);
+  await setAccountLevelHandler(ctx, parts);
 },
 'сменить_реф_бонус_30000': async (ctx, parts) => {
   await setReferralBonusForAllUsers(ctx, parts);
@@ -2391,6 +2397,9 @@ else if (isDoubleChatEnabled) {
     command === 'перевод' ||
     command === 'передать' ||
     command === 'перевести' ||
+    command === 'курс' ||
+    command === 'курсы' ||
+    command === '/курс' ||
     command === 'правила' || 
     command === 'топ' ||
     command === 'рейтинг' || 
@@ -2511,6 +2520,9 @@ else if (isDiceChatEnabled) {
     command === 'перевод' ||
     command === 'передать' ||
     command === 'перевести' ||
+    command === 'курс' ||
+    command === 'курсы' ||
+    command === '/курс' ||
     command === 'правила' || 
     command === 'топ' ||
     command === 'рейтинг' || 
@@ -4102,9 +4114,24 @@ bot.action('finance_open_bank', async (ctx) => {
 
 bot.action('finance_open_crypto', async (ctx) => {
   if (await checkUserStatus(ctx)) {
+    await ctx.answerCbQuery().catch(() => {});
     await handleCallbackWithErrorHandling(ctx, async () => {
       await handleFinanceCryptoAction(ctx);
     });
+  }
+});
+
+bot.action(/^crypto_prompt_(buy|sell)_(BTC|ETH|GRAM)$/, async (ctx) => {
+  if (await checkUserStatus(ctx)) {
+    await ctx.answerCbQuery().catch(() => {});
+    await handleCallbackWithErrorHandling(ctx, () => showCryptoPrompt(ctx, ctx.match[1], ctx.match[2]));
+  }
+});
+
+bot.action(/^crypto_confirm_(\d{1,16})$/, async (ctx) => {
+  if (await checkUserStatus(ctx)) {
+    await ctx.answerCbQuery().catch(() => {});
+    await handleCallbackWithErrorHandling(ctx, () => handleCryptoConfirmation(ctx, ctx.match[1]));
   }
 });
 
@@ -4957,34 +4984,20 @@ process.on('unhandledRejection', async (reason) => {
 });
 
 // ─────────────────────────────────────────────────────────────
-// Запуск бота (без таймаута, без process.exit)
+// Подключение к Telegram с повтором временных сетевых ошибок
 // ─────────────────────────────────────────────────────────────
 
-async function startPreparedBot(){
-await startupTasks.run();
-console.log('[BOT] Начинаю запуск bot.launch()...');
-
-// bot.launch() запускает polling СРАЗУ.
-// Возвращаемый промис резолвится только при остановке бота — его НЕ ЖДЁМ.
-// Через .catch() ловим только ошибки запуска (неверный токен, сеть и т.п.)
-bot.launch().catch((error) => {
-    console.error('[BOT] ❌ Критическая ошибка запуска:', error.message);
-});
-
-console.log('[BOT] bot.launch() вызван — polling запущен.');
-
-// Через 3 секунды отправляем уведомление и запускаем фоновые задачи
-// (даём боту время установить соединение с Telegram)
-setTimeout(async () => {
-    console.log('[BOT] Отправляю уведомление о запуске...');
-    await sendStartupNotification(bot);
-
-    try {
-        scheduleDailyBackup();
-        console.log('[BOT] ✅ scheduleDailyBackup запущен');
-    } catch (e) {
-        console.error('[BOT] ❌ Ошибка scheduleDailyBackup:', e.message);
-    }
+const { startPolling } = require('./src/telegram/startPolling');
+async function startPreparedBot() {
+  await startupTasks.run();
+  try {
+    scheduleDailyBackup();
+  } catch (error) {
+    console.error('[BOT] Ошибка scheduleDailyBackup:', error.code || error.name);
+  }
+  function onConnected() {
+    console.log('[BOT] Telegram getMe подтверждён.');
+    sendStartupNotification(bot).catch(() => console.warn('[BOT] Не удалось отправить уведомление о запуске.'));
 
     try {
         startAutoUnmute(bot);
@@ -5000,8 +5013,8 @@ setTimeout(async () => {
         console.error('[BOT] ❌ Ошибка startAutoUnban:', e.message);
     }
 
-    console.log('[BOT] 🎉 Все системы запущены!');
-}, 3000);
+  }
+  await startPolling(bot, { onConnected });
 }
 startPreparedBot().catch(error=>{
   console.error('[BOT] STARTUP FAILED',error.code||error.name);

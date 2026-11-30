@@ -1,67 +1,65 @@
-// bank/cryptoCourses.js
+'use strict';
+
 const axios = require('axios');
+const { ASSETS, MAX_MARKET_AGE_MS, parseUnits, formatUnits } = require('../src/services/cryptoTrading');
 
-const COINGECKO_URL = 'https://api.coingecko.com/api/v3/simple/price';
+const marketUrl = 'https://api.kucoin.com/api/v1/market/allTickers';
+const cacheMs = 10_000;
 
-// ID монет в CoinGecko.
-// Для TON/Gram обычно используется the-open-network,
-// но перед релизом лучше проверить актуальный ID через /coins/list.
-const CRYPTO_IDS = 'bitcoin,ethereum,the-open-network';
-
-async function getCryptoCourses() {
-  const response = await axios.get(COINGECKO_URL, {
-    params: {
-      ids: CRYPTO_IDS,
-      vs_currencies: 'usd,rub',
-    },
-    timeout: 10000,
-  });
-
-  return response.data;
+function readMarket(response, now) {
+  const { code, data } = response;
+  const observedAt = Number(data?.time);
+  if (code !== '200000' || !Array.isArray(data?.ticker) || !Number.isSafeInteger(observedAt) ||
+      observedAt > now + 5000 || now - observedAt >= MAX_MARKET_AGE_MS) {
+    throw new Error('Market data unavailable');
+  }
+  const prices = {};
+  for (const asset of ASSETS) {
+    const row = data.ticker.find(ticker => ticker.symbol === asset + '-USDT');
+    const last = parseUnits(row?.last);
+    const bid = parseUnits(row?.buy);
+    const ask = parseUnits(row?.sell);
+    if (bid > ask) throw new Error('Invalid market spread');
+    prices[asset] = { last: String(last), bid: row.buy, ask: row.sell };
+  }
+  return { observedAt, prices };
 }
 
-function formatPrice(value, locale) {
-  return Number(value || 0).toLocaleString(locale, {
-    maximumFractionDigits: 8,
-  });
+function createMarketReader({ fetchMarket, now = Date.now }) {
+  let cached;
+  let inFlight;
+  let lastAttempt = -Infinity;
+  return async function getCryptoCourses() {
+    const time = now();
+    if (cached && time - lastAttempt < cacheMs && time - cached.observedAt < MAX_MARKET_AGE_MS) return cached;
+    inFlight ??= Promise.resolve().then(async () => {
+      lastAttempt = now();
+      cached = readMarket(await fetchMarket(), now());
+      return cached;
+    }).finally(() => { inFlight = undefined; });
+    return inFlight;
+  };
+}
+
+const getCryptoCourses = createMarketReader({
+  fetchMarket: async () => (await axios.get(marketUrl, { timeout: 6000, maxContentLength: 3_000_000 })).data,
+});
+
+function formatCourses({ observedAt, prices }) {
+  const labels = { BTC: '₿ Bitcoin (BTC)', ETH: 'Ξ Ethereum (ETH)', GRAM: '💎 Gram (TON)' };
+  const lines = ASSETS.map(asset => labels[asset] + ' — ' + formatUnits(prices[asset].last) + ' PF');
+  const time = new Date(observedAt).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' });
+  return ['🪙 Курсы криптовалют', '', ...lines, '', 'KuCoin · ' + time + ' МСК'].join('\n');
 }
 
 async function handleCryptoCourses(ctx) {
+  let message;
   try {
-    const data = await getCryptoCourses();
-
-    const btc = data.bitcoin;
-    const eth = data.ethereum;
-    const ton = data['the-open-network'];
-
-    if (!btc || !eth || !ton) {
-      return ctx.reply('❌ Не удалось получить данные по одной или нескольким монетам.');
-    }
-
-    const message = `
-🪙 Курсы криптовалют
-
-₿ Биткоин:
-• $${formatPrice(btc.usd, 'en-US')}
-• ${formatPrice(btc.rub, 'ru-RU')} ₽
-
-Ξ Эфириум:
-• $${formatPrice(eth.usd, 'en-US')}
-• ${formatPrice(eth.rub, 'ru-RU')} ₽
-
-💎 Gram:
-• $${formatPrice(ton.usd, 'en-US')}
-• ${formatPrice(ton.rub, 'ru-RU')} ₽
-    `.trim();
-
-    await ctx.reply(message);
-  } catch (error) {
-    console.error('Ошибка получения курсов криптовалют:', error);
-    await ctx.reply('❌ Не удалось загрузить курсы криптовалют. Попробуйте позже.');
+    message = formatCourses(await getCryptoCourses());
+  } catch {
+    return ctx.reply('❌ Не удалось загрузить актуальные курсы. Попробуйте позже.');
   }
+  return ctx.reply(message);
 }
 
-module.exports = {
-  getCryptoCourses,
-  handleCryptoCourses,
-};
+module.exports = { getCryptoCourses, handleCryptoCourses, formatCourses, createMarketReader };

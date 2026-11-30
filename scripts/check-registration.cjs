@@ -425,6 +425,50 @@ async function runRegistrationChecks(env=process.env){
     assert.equal(await service.areTransfersBlockedByNumericId(settingsNumeric),false);
     assert.equal((await service.setAccountLevelByNumericId(settingsNumeric,10)).success,true);
     assert.equal((await profile(settingsId)).account_level,10);
+    await pool.execute("UPDATE wallets SET balance=100 WHERE player_id=? AND asset='PF' AND bucket='main'",[settingsId]);
+    const createQuote=(quoteId,side,amount,price='10',playerId=settingsId)=>service.createCryptoQuote({
+      playerId,quoteId,side,asset:'GRAM',amount,price,observedAt:timestamp,
+    });
+    const settle=(quoteId,playerId=settingsId)=>service.executeCryptoTrade({playerId,quoteId});
+    const quote=await createQuote('5100','buy','4');
+    assert.equal(quote.pf,'40');
+    await assert.rejects(settle('5100',referrer),{code:'CRYPTO_QUOTE'});
+    const retries=await Promise.all(Array.from({length:20},()=>settle('5100')));
+    assert.equal(retries.filter(row=>!row.replayed).length,1);
+    assert.equal((await profile(settingsId)).balance,60);
+    assert.deepEqual(await service.getCryptoBalances(settingsId),{GRAM:'400000000'});
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM wallet_entries WHERE operation_key LIKE 'crypto:%:5100:%'")).n),2);
+    await createQuote('5101','buy','5');
+    await createQuote('5102','buy','5');
+    const competingTrades=await Promise.allSettled([settle('5101'),settle('5102')]);
+    assert.equal(competingTrades.filter(row=>row.status==='fulfilled').length,1);
+    assert.equal(competingTrades.find(row=>row.status==='rejected').reason.code,'INSUFFICIENT_FUNDS');
+    assert.equal((await profile(settingsId)).balance,10);
+    await createQuote('5103','sell','12');
+    await assert.rejects(settle('5103'),{code:'CRYPTO_INSUFFICIENT'});
+    await createQuote('5104','sell','9','10.11');
+    assert.equal((await settle('5104')).pf,'90');
+    assert.equal((await profile(settingsId)).balance,100);
+    assert.deepEqual(await service.getCryptoBalances(settingsId),{GRAM:'0'});
+    await createQuote('5105','buy','1');
+    const expiredTrade=createMysqlApi(runtime,{now:()=>timestamp+20001});
+    await assert.rejects(expiredTrade.executeCryptoTrade({playerId:settingsId,quoteId:'5105'}),{code:'CRYPTO_STALE'});
+    await createQuote('5106','buy','1');
+    await service.setAccountLevelByNumericId(settingsNumeric,9);
+    await assert.rejects(settle('5106'),{code:'CRYPTO_LEVEL'});
+    await service.setAccountLevelByNumericId(settingsNumeric,10);
+    await createQuote('5107','buy','1');
+    const duplicateEntry='crypto:'+settingsId+':5107:asset';
+    await pool.execute(
+      "INSERT INTO wallet_entries(operation_key,player_id,asset,bucket,amount,entry_type) VALUES (?,?,'GRAM','main',0,'fixture')",
+      [duplicateEntry,settingsId]);
+    await assert.rejects(settle('5107'),{code:'ER_DUP_ENTRY'});
+    assert.equal((await profile(settingsId)).balance,100);
+    assert.deepEqual(await service.getCryptoBalances(settingsId),{GRAM:'0'});
+    assert.equal(Number((await one('SELECT COUNT(*) AS n FROM wallet_entries WHERE operation_key=?',['crypto:'+settingsId+':5107:pf'])).n),0);
+    await pool.execute('DELETE FROM wallet_entries WHERE operation_key=?',[duplicateEntry]);
+    await pool.execute("UPDATE wallets SET balance=0 WHERE player_id=? AND asset='PF' AND bucket='main'",[settingsId]);
+    checks++;
     assert.equal((await service.updateNumericId(settingsNumeric,666)).success,true);
     assert.ok(!(await service.getFreeReservedNumericIds()).includes(666));
     assert.equal((await service.getPlayerByAnyIdPm('666')).id,settingsId);
