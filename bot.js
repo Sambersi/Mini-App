@@ -60,7 +60,7 @@ const { balanceHandler } = require('./handlers/balance');
 const { bonusHandler } = require('./handlers/bonus');
 const { profileHandler, handleManageProfile } = require('./handlers/profile');
 const { gameModes, handleDoublePlusButton, handleBackToModesButton, handleDiceButton, handleAboutDoublePlusButton, handleAboutDiceButton } = require('./handlers/gameHandlers');
-const { doubleHandler, handleMultiplierCommand, lastBetTimes } = require('./handlers/double');
+const { doubleHandler, doubleStakeCommand, handleMultiplierCommand, lastBetTimes } = require('./handlers/double');
 const { addBalanceHandler, removeBalanceHandler, parseAmountWithSuffix, isAdmin, handleNotificationButton, enableNotificationsHandler, disableNotificationsHandler, handleEnableNotificationsButton } = require('./admin/addBalance'); // Из папки admin
 const { helpHandler, handleHelpNavigation } = require('./handlers/help');
 const { cardInfoHandler, registerCardHandler, handleRegisterCardAction, handleManageCardButton, handleCardInfoButton, handleBackToCardMenu, handleCloseCardMenu,} = require('./handlers/cardInfo');
@@ -83,14 +83,14 @@ const { handleDbSizeCommand, handleBackupCommand,scheduleDailyBackup, } = requir
 const { financeHandler, handleFinanceCardAction, handleFinanceBankAction, handleFinanceCryptoAction, handleFinanceSkinMarketAction, } = require('./bank/financeHandler');
 const { skinShopHandler, handlePageChange, handleSelectSkinToBuy, handleSkinNavigation, handleBuySkin, handleCloseShop, handleToShop } = require('./skins/shopHandler');
 const { handleMySkins, handleMySkinsNavigation, handleApplySkin } = require('./skins/mySkinsHandlers');
-const { statisticsHandler, showStatisticsMenu } = require('./handlers/statistics');
+const { statisticsHandler, diceStatisticsHandler, showStatisticsMenu } = require('./handlers/statistics');
 const { answerReport, createReport, getReports, deleteReportById } = require('./admin/reports');
 const { muteUserHandler, unmuteUserHandler, listMutedPlayersHandler, startAutoUnmute } = require('./admin/muteManagement');
 const { kickUserHandler } = require('./admin/kickManagement');
 const { idHandler, profHandler, deleteHandler, changeIdHandler, giveHandler, freeIdsHandler, detailedTopHandler, topContainersHandler, takeHandler, topDfBalanceHandler, topCardBalanceHandler, topNpfSharesHandler,
   blockTransfersHandler, unblockTransfersHandler, resetHandler, subtractReferralsHandler, logAction, toggleTopVisibilityHandler,changeNicknameByNumericIdHandler, topReferrersHandler, topBossDamageHandler,
   unblockTopVisibilityHandler, giveEnergyHandler, takeEnergyHandler, sendMessageToUserHandler, checkPlayerWeaponsAndDamage, reduceBossHpHandler, updateSkinPriceHandler, checkMasterHandler,
-  topAttackPowerHandler, sendChatIdToUser, setCardLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager, giveTicketsHandler, takeTicketsHandler
+  topAttackPowerHandler, sendChatIdToUser, setCardLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager
 } = require('./handlers/technicalCommands');
 const { sendDonationNotification } = require('./handlers/donationNotifications'); // Импортируем новую функцию
 const { sendHandler } = require('./bank/bankTransfers');
@@ -118,7 +118,7 @@ const { fortyTwoHandler } = require('./handlers/fortyTwo.js')
 const { empireHandler, empireStatisticsHandler } = require('./empire/handlers/empireHandler');
 const { handleBuildMenu, handleBuildPage, handleViewBusinessInfo, handleShowUpgradeDetails, handleConfirmBuyBusiness, handleConfirmUpgradeBusiness } = require('./empire/handlers/buildHandlers');
 const { giveBusinessHandler } = require('./empire/handlers/adminCommandsHandler');
-const { candyShopMenu, buyPfWithCandy, buyFortuneTicket, buyGoldContainers } = require('./Events/Halloween/candyShop');
+const { candyShopMenu, buyPfWithCandy, buyGoldContainers } = require('./Events/Halloween/candyShop');
 const { showSecretGiftMenu, openSecretGift, closeSecretGiftMenu } = require('./Events/secretGift');
 const { handleTestCommand, handleTestButton, handleConfirmAction } = require('./handlers/testHandler');
 const { sendErrorNotification, formatMoscowTime, broadcastToAdmins } = require('./utils/errorNotifier');
@@ -1968,23 +1968,7 @@ if (!reportText) {
 'забрать_конфеты': async (ctx, parts) => {
   await require('./Events/Halloween/adminCandy').takeCandyHandler(ctx);
 },
-'обменник': async (ctx, parts) => {
-  await require('./Events/Halloween/exchange.js').exchangeCandyToTickets(ctx);
-},
-'колесо': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
-'фортуна': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
-'фартуна': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
 'хэллоуин_шоп': async (ctx) => {
-  const { candyShopMenu } = require('./Events/Halloween/candyShop');
   await candyShopMenu(ctx);
 },
 'скрепыш': async (ctx) => {
@@ -1992,12 +1976,6 @@ if (!reportText) {
 },
 'кнопка': async (ctx) => {
   await handleTestCommand(ctx);
-},
-'выдать_билетики': async (ctx) => {
-  await giveTicketsHandler(ctx);
-},
-'забрать_билетики': async (ctx) => {
-  await takeTicketsHandler(ctx);
 },
 'партнер': async (ctx) => {
   if (ctx.chat.type !== 'private') return ctx.reply('Используйте эту команду в личных сообщениях с ботом.');
@@ -2335,7 +2313,7 @@ else if (isDoubleChatEnabled) {
   // Команды, связанные со ставками и банком
   if (
     lowerText === 'банк' || 
-    /^([235]|игра|game)\s+(всё|все|[\d\w]+)([к]*)$/i.test(lowerText) || 
+    doubleStakeCommand.test(lowerText) ||
     /^(2|3|5|игра|game|х2|х3|х5)$/i.test(lowerText)
   ) {
     try {
@@ -2506,6 +2484,10 @@ else if (isDoubleChatEnabled) {
 
 // Обработка команд в активном режиме "дайс"
 else if (isDiceChatEnabled) {
+  if (lowerText === 'статистика' || lowerText === 'стата') {
+    return diceStatisticsHandler(ctx);
+  }
+
   // Разрешенные команды в режиме "дайс"
   if (
     command === 'баланс' || 
@@ -2866,7 +2848,7 @@ bot.on('text', async (ctx) => {
         return ctx.reply('Произошла ошибка с определением чата.');
       }
       const isDoubleChatEnabled = await isDoubleChat(chatId);
-      if (isDoubleChatEnabled && /^(2|3|5)\s+(\d+)([к]*)$/i.test(lowerText)) {
+      if (isDoubleChatEnabled && /^[235]\s+\d/.test(lowerText) && doubleStakeCommand.test(lowerText)) {
         await doubleHandler(ctx);
         await logAction(ctx, user, chatType, ctx.chat.title, text, true);
         return;
@@ -3261,6 +3243,13 @@ bot.action('statistics_handler', async (ctx) => {
     await handleCallbackWithErrorHandling(ctx, async () => {
       await statisticsHandler(ctx);
     });
+  }
+});
+
+bot.action('dice_statistics', async (ctx) => {
+  if (await checkUserStatus(ctx)) {
+    await ctx.answerCbQuery();
+    await handleCallbackWithErrorHandling(ctx, diceStatisticsHandler);
   }
 });
 
@@ -4765,68 +4754,8 @@ bot.action('candy_shop', async (ctx) => {
   await newYearShopHandler(ctx); // Вызываем новую функцию
 });
 
-bot.action('candy_exchange', async (ctx) => {
-  const { exchangeCandyToTickets } = require('./Events/Halloween/exchange');
-  await exchangeCandyToTickets(ctx);
-});
-
-// Обмен 1 билетик
-bot.action('exchange_one_ticket', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeOneTicket } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeOneTicket);
-  }
-});
-
-// Обмен всех конфет
-bot.action('exchange_all_candy', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeAllCandy } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeAllCandy);
-  }
-});
-
-// Обработчик кнопки "Вращать колесо" → открывает универсальное Колесо Фортуны
-bot.action('halloween_fortune', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-    await handleCallbackWithErrorHandling(ctx, fortuneWheelHandler);
-  }
-});
-
-const { spinFortuneWheel } = require('./Events/fortuneWheel');
-
-bot.action('spin_fortune_wheel', async (ctx) => {
-  // Удаляем сообщение с кнопкой "Вращать снова" (или любое другое, содержащее эту кнопку)
-  if (ctx.callbackQuery?.message) {
-    try {
-      await ctx.deleteMessage(); // ✅ Удаляем сообщение с кнопкой
-    } catch (err) {
-      console.warn('[FORTUNE] Не удалось удалить сообщение с кнопкой:', err.message);
-      // Продолжаем даже если не удалилось (например, уже удалено)
-    }
-  }
-
-  // Запускаем вращение
-  await spinFortuneWheel(ctx);
-});
-
-// Обработчик кнопки "Получить билетики"
-bot.action('get_fortune_tickets', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    await ctx.answerCbQuery('🎫 Функция получения билетиков пока недоступна.');
-    // Позже можешь реализовать выдачу за определённые условия (например, за донат, за время и т.д.)
-  }
-});
-
 bot.action('buy_pf_with_candy', async (ctx) => {
   if (await checkUserStatus(ctx)) await handleCallbackWithErrorHandling(ctx, buyPfWithCandy);
-});
-bot.action('buy_fortune_ticket', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeCandyToTickets } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeCandyToTickets);
-  }
 });
 bot.action('buy_new_year_card', async (ctx) => {
   if (await checkUserStatus(ctx)) {
@@ -4855,16 +4784,6 @@ bot.action('close_secret_gift_menu', async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, closeSecretGiftMenu);
   }
-});
-bot.action('spin_fortune_wheel', async (ctx) => {
-  if (ctx.callbackQuery && ctx.callbackQuery.message) {
-    try {
-      await ctx.deleteMessage(); // ✅ Удаляем кнопку
-    } catch (e) {
-      // Игнорируем, если сообщение уже удалено
-    }
-  }
-  await spinFortuneWheel(ctx);
 });
 
 // Регистрация callback-кнопки

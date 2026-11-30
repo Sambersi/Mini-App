@@ -1,10 +1,12 @@
 'use strict';
 const {compatibleNumber}=require('./legacyReads');
 const {integer}=require('../services/walletMovement');
+const {createDiceStatistics}=require('./diceStatistics');
 const numeric=new Set(['id','start_time','end_time','total_bank','amount','dice1','dice2','is_win','win_amount','created_at']);
 function gameRow(row){if(!row)return row;for(const key of numeric)if(Object.hasOwn(row,key))row[key]=compatibleNumber(row[key]);return row;}
 function createGameRecords(runtime,{now=()=>Date.now()}={}){
   return {
+    getDiceStatisticsRows: createDiceStatistics(runtime),
     async saveDiceRound(chatId,startTime,endTime,roundId){await runtime.execute('INSERT INTO dice_rounds(chat_id,start_time,end_time,round_id) VALUES (?,?,?,?)',[String(chatId),startTime,endTime,roundId]);return roundId;},
     async saveDiceBet(roundId,id,name,amount){
       const value=integer(amount);if(value<=0n)throw Object.assign(new Error('Invalid bet'),{code:'AMOUNT_INVALID'});

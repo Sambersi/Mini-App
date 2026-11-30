@@ -1,4 +1,4 @@
-const { getUserById, getMultiplierStats } = require('../db');
+const { getUserById, getMultiplierStats, getDiceStatisticsRows } = require('../db');
 const { Markup } = require('telegraf');
 
 // Ожидаемые доли = веса множителей (сумма весов = 100)
@@ -102,11 +102,62 @@ ${net >= 0 ? '📈 Профит: <b>+' : '📉 Профит: <b>'}${formatNumber
   }
 }
 
+async function diceStatisticsHandler(ctx) {
+  try {
+    const rows = await getDiceStatisticsRows(ctx.from.id);
+    let wins = 0;
+    let staked = 0;
+    let payouts = 0;
+    let maxBet = 0;
+    let maxWin = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    for (const row of rows) {
+      const amount = Number(row.amount);
+      staked += amount;
+      maxBet = Math.max(maxBet, amount);
+      if (Number(row.won) === 1) {
+        const payout = Number(row.payout);
+        wins++;
+        payouts += payout;
+        maxWin = Math.max(maxWin, payout);
+        bestStreak = Math.max(bestStreak, ++streak);
+      } else {
+        streak = 0;
+      }
+    }
+
+    const losses = rows.length - wins;
+    const net = payouts - staked;
+    return ctx.reply(`
+📊 <b>Ваша статистика в Dice</b>
+
+🎲 Сыграно раундов: ${rows.length}
+✅ Победы: ${wins}
+❌ Поражения: ${losses}
+⚖️ Винрейт: ${calcWinrate(wins, losses)}
+
+🔥 Серия побед: ${streak}
+🏅 Лучшая серия: ${bestStreak}
+💸 Макс. ставка: ${formatNumber(maxBet)} PF
+🏆 Макс. выплата: ${formatNumber(maxWin)} PF
+
+💰 Поставлено: ${formatNumber(staked)} PF
+💵 Выплаты: ${formatNumber(payouts)} PF
+📈 Профит: <b>${net > 0 ? '+' : ''}${formatNumber(net)} PF</b>
+`.trim(), { parse_mode: 'HTML' });
+  } catch (error) {
+    console.error('Ошибка при получении статистики Dice:', error.code || error.name);
+    return ctx.reply('Произошла ошибка при получении статистики.');
+  }
+}
+
 async function showStatisticsMenu(ctx) {
   try {
     const message = `📊 <b>Меню статистики</b>\nВыберите интересующий раздел:`;
     const keyboard = Markup.inlineKeyboard([
-      [Markup.button.callback('🎮 Игровая статистика', 'statistics_handler')],
+      [Markup.button.callback('🎮 Статистика Double Plus', 'statistics_handler')],
+      [Markup.button.callback('🎲 Статистика Dice', 'dice_statistics')],
       [Markup.button.callback('📈 Статистика донатов', 'donation_statistics')],
       [Markup.button.callback('⬅️ Назад', 'back_to_profile')]
     ]);
@@ -117,4 +168,4 @@ async function showStatisticsMenu(ctx) {
   }
 }
 
-module.exports = { statisticsHandler, showStatisticsMenu };
+module.exports = { statisticsHandler, diceStatisticsHandler, showStatisticsMenu };

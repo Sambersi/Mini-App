@@ -6561,6 +6561,11 @@ function getLastDiceBetsInChat(chatId, limit = 5) {
       return [...new Set(bets.map(b => b.amount))].filter(a => a >= 100 && a <= 4000000).slice(0, 5);
   } catch (e) { console.error('[DB] getLastDiceBetsInChat:', e.message); return []; }
 }
+function getDiceStatisticsRows(playerId) {
+  const { historicalDiceResults } = require('./src/repositories/diceStatistics');
+  return db.prepare(historicalDiceResults + ' ORDER BY finished_at, round_id').all(String(playerId));
+}
+
 function cleanupDiceLogs(maxAgeDays = 90) {
   try {
     const cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
@@ -7123,7 +7128,7 @@ module.exports = {
   createPartnerCurrencyRequest,
   getUserStatusIds,
   getPendingPartnerRequests, getFinishedPartnerRequests,
-  logDiceRound, logDiceBet, finishDiceRoundLog, updateDiceBetResult, getLastDiceBetsInChat, cleanupDiceLogs,
+  logDiceRound, logDiceBet, finishDiceRoundLog, updateDiceBetResult, getLastDiceBetsInChat, getDiceStatisticsRows, cleanupDiceLogs,
   runLogsCleanup,
   updateStatusPriority,
   getPlayerByAnyIdPm,

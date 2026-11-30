@@ -258,6 +258,7 @@ async function runRegistrationChecks(env=process.env){
     }
     const fundedDiceChat='-9307',fundedRound='fixture_funded_dice';
     const refundDiceRound='fixture_refund_dice',botDiceRound='fixture_bot_dice';
+    const historicalDiceRound='fixture_historical_dice';
     const dicePlayers=ids.slice(12,18);
     const diceBalance=async id=>BigInt((await one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main'",[id])).balance);
     const placeDice=(playerId,options={})=>service.placeDiceBet({
@@ -349,11 +350,15 @@ async function runRegistrationChecks(env=process.env){
       assert.deepEqual(payout.results,savedPlan.results);
       assert.equal(await diceBalance(payout.winner),1375n);
       assert.ok(outcomes.every(result=>result.winner===payout.winner));
+      const winnerStats=await service.getDiceStatisticsRows(payout.winner);
+      assert.deepEqual(winnerStats.map(row=>[row.round_id,Number(row.won),Number(row.amount),Number(row.payout)]),
+        [[fundedRound,1,100,475]]);
       assert.ok((await service.listPendingDiceRounds()).some(round=>round.round_id===fundedRound));
       await service.markDiceResultDelivered(fundedRound);
       assert.ok(!(await service.listPendingDiceRounds()).some(round=>round.round_id===fundedRound));
       await settlement.cleanupDiceLogs(0);
       assert.equal(Number((await one('SELECT COUNT(*) AS n FROM dice_bets_log WHERE round_id=?',[fundedRound])).n),0);
+      assert.deepEqual(await service.getDiceStatisticsRows(payout.winner),winnerStats);
       checks++;
 
       await service.openDiceRound({roundId:refundDiceRound,chatId:fundedDiceChat,amount:100});
@@ -395,9 +400,17 @@ async function runRegistrationChecks(env=process.env){
       const botOutcome=await createMysqlApi(runtime,{now:()=>timestamp+40000,random:()=>0.1}).resolveDiceRound(botDiceRound);
       assert.equal(botOutcome.winner,'F_BOT');
       assert.equal(await diceBalance(candidate),beforeRefund-100n);
+      assert.deepEqual((await service.getDiceStatisticsRows(candidate)).map(row=>[row.round_id,Number(row.won),Number(row.payout)]),
+        [[botDiceRound,0,0],[fundedRound,0,0]]);
+      await service.logDiceRound(historicalDiceRound,fundedDiceChat,timestamp,100);
+      const historicalBet=await service.logDiceBet(historicalDiceRound,fundedDiceChat,candidate,'Fixture',100);
+      await service.updateDiceBetResult(historicalBet,6,6,12,true,190);
+      await service.finishDiceRoundLog(historicalDiceRound,candidate,200,2);
+      assert.deepEqual((await service.getDiceStatisticsRows(candidate)).map(row=>[row.round_id,Number(row.won),Number(row.payout)]),
+        [[historicalDiceRound,1,190],[botDiceRound,0,0],[fundedRound,0,0]]);
       checks++;
     }finally{
-      for(const roundId of [fundedRound,refundDiceRound,botDiceRound]){
+      for(const roundId of [fundedRound,refundDiceRound,botDiceRound,historicalDiceRound]){
         for(const table of ['dice_bet_operations','dice_runtime_rounds','dice_bets','dice_bets_log','dice_rounds_log','dice_rounds']){
           await pool.execute('DELETE FROM '+table+' WHERE round_id=?',[roundId]);
         }

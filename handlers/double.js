@@ -2,6 +2,7 @@
 const { Markup } = require('telegraf');
 const { doubleGame } = require('../games/doubleGame');
 const { logError } = require('../utils/errorHandler');
+const { parseStake } = require('../utils/parseStake');
 const {
   getUserById,
   isDoubleChat,
@@ -9,6 +10,7 @@ const {
 } = require('../db');
 
 const lastBetTimes = {};
+const doubleStakeCommand = /^([235]|игра|game)\s+(всё|все|\d+(?:[.,]\d+)?\s*[kк]*)$/i;
 
 function createUserLink(userId, username) {
   const displayName = username || 'Неизвестный';
@@ -16,14 +18,8 @@ function createUserLink(userId, username) {
 }
 
 function parseBetAmount(input, kSuffix, userBalance) {
-  input = input.trim().toLowerCase();
-  if (input === 'всё' || input === 'все') return userBalance;
-  const numberPart = parseFloat(input.replace(/[^0-9.]/g, ''));
-  if (isNaN(numberPart) || numberPart <= 0) throw new Error('❕ Некорректная сумма ставки.\nСумма должна быть положительной.');
-  let baseAmount = Math.floor(numberPart);
-  const kCount = (kSuffix.match(/к/g) || []).length;
-  for (let i = 0; i < kCount; i++) baseAmount *= 1000;
-  return baseAmount;
+  if (/^вс[её]$/i.test(input.trim())) return userBalance;
+  return parseStake(input + (kSuffix || ''));
 }
 
 async function doubleHandler(ctx) {
@@ -87,10 +83,10 @@ async function doubleHandler(ctx) {
     }
 
     // Ставки с суммой
-    const matchWithAmount = lowerText.match(/^([235]|игра|game)\s+(всё|все|[\d\w]+)([к]*)$/i);
+    const matchWithAmount = lowerText.match(doubleStakeCommand);
     if (!matchWithAmount) return ctx.reply('❕ Некорректный формат сообщения.\nПример: "5 1" или "игра всё".');
 
-    const [, rawMultiplier, amountInput, kSuffix] = matchWithAmount;
+    const [, rawMultiplier, amountInput] = matchWithAmount;
     const multiplier = rawMultiplier.toLowerCase() === 'игра' || rawMultiplier.toLowerCase() === 'game' ? 'GAME' : `x${rawMultiplier}`;
 
     const userId = ctx.from.id;
@@ -112,7 +108,7 @@ async function doubleHandler(ctx) {
     if (currentTime >= remainingTimeForBets) return ctx.reply('⏳ Ставки больше не принимаются. Формируются итоги игры.');
 
     let finalAmount;
-    try { finalAmount = parseBetAmount(amountInput, kSuffix, userBalance); } catch (e) { return ctx.reply(e.message); }
+    try { finalAmount = parseBetAmount(amountInput, '', userBalance); } catch (e) { return ctx.reply(e.message); }
     if (finalAmount < 1) return ctx.reply('❕ Минимальная ставка — 1 PF.');
     if (finalAmount > userBalance) return ctx.reply('❕ У вас недостаточно средств для этой ставки.');
 
@@ -180,4 +176,4 @@ async function handleMultiplierCommand(ctx, multiplier) {
   }
 }
 
-module.exports = { doubleHandler, parseBetAmount, handleMultiplierCommand, lastBetTimes };
+module.exports = { doubleHandler, doubleStakeCommand, parseBetAmount, handleMultiplierCommand, lastBetTimes };

@@ -9,6 +9,7 @@ const {
     deactivateDiceMode, openDiceRound, placeDiceBet, resolveDiceRound,
     acceptDiceBotChallenge, listPendingDiceRounds, markDiceResultDelivered
 } = require('../db');
+const { parseStake: parseBetAmount } = require('../utils/parseStake');
 const { generateDiceResultsImage } = require('./generateDiceResultsImage');
 const { Markup } = require('telegraf');
 const usesDiceRuntime = typeof resolveDiceRound === 'function';
@@ -648,24 +649,6 @@ class DiceGame {
     }
 }
 
-function parseBetAmount(input) {
-    input = input.trim().toLowerCase();
-    // Поддержка русской к и английской k (и любых их комбинаций: к, k, К, K, кк, kk, кk...)
-    const match = input.match(/^([\d.,]+)([кk]*)$/);
-    if (!match) throw new Error('❕ Некорректный формат суммы ставки.');
-    const number = parseFloat(match[1].replace(',', '.'));
-    if (isNaN(number) || number <= 0) throw new Error('❕ Некорректная сумма ставки.');
-    
-    let amount = number;
-    const suffixLen = match[2].length; // Количество букв k/к
-    
-    if (suffixLen === 1) amount *= 1000;           // 1к / 1k = 1 000
-    else if (suffixLen === 2) amount *= 1000000;   // 1кк / 1kk / 1кk = 1 000 000
-    else if (suffixLen >= 3) amount *= 1000000000; // 1ккк и более = 1 000 000 000
-    
-    return Math.floor(amount);
-}
-
 function createUserLink(userId, username) {
     return `<a href="tg://user?id=${userId}">${username || 'Неизвестный'}</a>`;
 }
@@ -683,7 +666,7 @@ async function diceHandler(ctx) {
         if (bets.length === 0) {
             return ctx.replyWithHTML(`<b>❌ Проверьте свой баланс.</b>\nМинимальная ставка: ${MIN_BET} PF\nМаксимальная ставка: ${MAX_BET} PF`);
         }
-        const instructions = `\n🎲 <b>Как сделать ставку на Dice?</b>\nВведите команду вручную:\nПример: <code>дайс 100</code> или <code>дайс 1к</code>\n<b>Доступные варианты ставок:</b>\n`;
+        const instructions = `\n🎲 <b>Как сделать ставку на Dice?</b>\nВведите команду вручную:\nПример: <code>дайс 100</code> или <code>дайс 1к</code> (<code>дайс 1k</code>)\n<b>Доступные варианты ставок:</b>\n`;
         const keyboard = Markup.inlineKeyboard(bets.map((bet) => [
             Markup.button.callback(`дайс ${Math.floor(bet).toLocaleString('ru-RU')} PF`, `start_dice_${bet}`)
         ]));

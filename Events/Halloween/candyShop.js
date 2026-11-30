@@ -36,17 +36,15 @@ async function candyShopMenu(ctx) {
 
 🎁 <b>Товары:</b>
 1. 1 000 000 PF — ${PRICES.pf} 🍬
-2. Ticket в Колесо Фортуны — ${PRICES.fortuneTicket} 🍬
-3. НОВОГОДНЯЯ карта — ${PRICES.card} 🍬
-4. Префикс "🎄 SNOWMAN 🎄" — ${PRICES.prefix} 🍬
-5. 2 GOLD контейнера — ${PRICES.containers} 🍬
+2. НОВОГОДНЯЯ карта — ${PRICES.card} 🍬
+3. Префикс "🎄 SNOWMAN 🎄" — ${PRICES.prefix} 🍬
+4. 2 GOLD контейнера — ${PRICES.containers} 🍬
 
 🍬 <b>Ваш баланс конфет:</b> ${candy} шт.
 `.trim();
 
   const keyboard = Markup.inlineKeyboard([
     [{ text: '💰 Купить PF', callback_data: 'buy_pf_with_candy' }],
-    [{ text: '🎡 Купить Ticket', callback_data: 'buy_fortune_ticket' }],
     [{ text: '🎁 Купить карту', callback_data: 'buy_new_year_card' }],
     [{ text: '⛄ Купить префикс', callback_data: 'buy_snowman_prefix' }],
     [{ text: '📦 Купить контейнеры', callback_data: 'buy_gold_containers' }]
@@ -70,9 +68,6 @@ async function candyShopMenu(ctx) {
 // === Покупка 1 000 000 PF за конфеты ===
 const buyPfWithCandy=createCandyCheckout({sku:'pf',purchase:purchaseCandy,menu:candyShopMenu,prefixMessage:Object.values(prefixMessages)[0]});
 
-// === Покупка билета в Колесо Фортуны ===
-const buyFortuneTicket=createCandyCheckout({sku:'fortuneTicket',purchase:purchaseCandy,menu:candyShopMenu,prefixMessage:Object.values(prefixMessages)[0]});
-
 // === Покупка НОВОГОДНЕЙ карты (скина) ===
 const buyNewYearCard=createCandyCheckout({sku:'card',purchase:purchaseCandy,menu:candyShopMenu,prefixMessage:Object.values(prefixMessages)[0]});
 
@@ -86,7 +81,6 @@ const buyGoldContainers=createCandyCheckout({sku:'containers',purchase:purchaseC
 module.exports = {
   candyShopMenu,
   buyPfWithCandy,
-  buyFortuneTicket,
   buyNewYearCard,
   buySnowmanPrefix,
   buyGoldContainers

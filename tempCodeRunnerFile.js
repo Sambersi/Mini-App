@@ -102,7 +102,7 @@ const { kickUserHandler } = require('./admin/kickManagement');
 const { idHandler, profHandler, deleteHandler, changeIdHandler, giveHandler, freeIdsHandler, detailedTopHandler, topContainersHandler, takeHandler, topDfBalanceHandler, topCardBalanceHandler, topNpfSharesHandler,
   blockTransfersHandler, unblockTransfersHandler, resetHandler, subtractReferralsHandler, logAction, toggleTopVisibilityHandler,changeNicknameByNumericIdHandler, topReferrersHandler, topBossDamageHandler,
   unblockTopVisibilityHandler, giveEnergyHandler, takeEnergyHandler, sendMessageToUserHandler, checkPlayerWeaponsAndDamage, reduceBossHpHandler, updateSkinPriceHandler, checkMasterHandler,
-  topAttackPowerHandler, sendChatIdToUser, setCardLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager, giveTicketsHandler, takeTicketsHandler
+  topAttackPowerHandler, sendChatIdToUser, setCardLevelHandler, infoBalanceHandler, setBalanceHandler, isPartnerManager
 } = require('./handlers/technicalCommands');
 const { sendDonationNotification } = require('./handlers/donationNotifications'); // Импортируем новую функцию
 const { sendHandler } = require('./bank/bankTransfers');
@@ -132,7 +132,7 @@ const { handleBuildMenu, handleBuildPage, handleViewBusinessInfo, handleShowUpgr
 const { giveBusinessHandler } = require('./empire/handlers/adminCommandsHandler');
 const { handleNpfBuyCommand, handleNpfSellCommand, handleShowChart, handleNpfInfo, loadCourseState, startCourseUpdater } = require('./bank/npfShares');
 const { handleNpfTechInfo, handleForceUpdateCourse } = require('./bank/bankTechCommands');
-const { candyShopMenu, buyPfWithCandy, buyFortuneTicket, buyGoldContainers } = require('./Events/Halloween/candyShop');
+const { candyShopMenu, buyPfWithCandy, buyGoldContainers } = require('./Events/Halloween/candyShop');
 const { showSecretGiftMenu, openSecretGift, closeSecretGiftMenu } = require('./Events/secretGift');
 const { handleTestCommand, handleTestButton, handleConfirmAction } = require('./handlers/testHandler');
 // Импорт модуля последовательного ввода
@@ -1978,21 +1978,6 @@ if (!reportText) {
 'забрать_конфеты': async (ctx, parts) => {
   await require('./Events/Halloween/adminCandy').takeCandyHandler(ctx);
 },
-'обменник': async (ctx, parts) => {
-  await require('./Events/Halloween/exchange.js').exchangeCandyToTickets(ctx);
-},
-'колесо': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
-'фортуна': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
-'фартуна': async (ctx) => {
-  const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-  await fortuneWheelHandler(ctx);
-},
 'хэллоуин_шоп': async (ctx) => {
   const { candyShopMenu } = require('./Events/Halloween/candyShop');
   await candyShopMenu(ctx);
@@ -2002,12 +1987,6 @@ if (!reportText) {
 },
 'кнопка': async (ctx) => {
   await handleTestCommand(ctx);
-},
-'выдать_билетики': async (ctx) => {
-  await giveTicketsHandler(ctx);
-},
-'забрать_билетики': async (ctx) => {
-  await takeTicketsHandler(ctx);
 },
 // 'логи': async (ctx) => { await logsHandler(ctx); },
 // '/logs': async (ctx) => { await logsHandler(ctx); },
@@ -4898,68 +4877,8 @@ bot.action('candy_shop', async (ctx) => {
   await newYearShopHandler(ctx); // Вызываем новую функцию
 });
 
-bot.action('candy_exchange', async (ctx) => {
-  const { exchangeCandyToTickets } = require('./Events/Halloween/exchange');
-  await exchangeCandyToTickets(ctx);
-});
-
-// Обмен 1 билетик
-bot.action('exchange_one_ticket', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeOneTicket } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeOneTicket);
-  }
-});
-
-// Обмен всех конфет
-bot.action('exchange_all_candy', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeAllCandy } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeAllCandy);
-  }
-});
-
-// Обработчик кнопки "Вращать колесо" → открывает универсальное Колесо Фортуны
-bot.action('halloween_fortune', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { fortuneWheelHandler } = require('./Events/fortuneWheel');
-    await handleCallbackWithErrorHandling(ctx, fortuneWheelHandler);
-  }
-});
-
-const { spinFortuneWheel } = require('./Events/fortuneWheel');
-
-bot.action('spin_fortune_wheel', async (ctx) => {
-  // Удаляем сообщение с кнопкой "Вращать снова" (или любое другое, содержащее эту кнопку)
-  if (ctx.callbackQuery?.message) {
-    try {
-      await ctx.deleteMessage(); // ✅ Удаляем сообщение с кнопкой
-    } catch (err) {
-      console.warn('[FORTUNE] Не удалось удалить сообщение с кнопкой:', err.message);
-      // Продолжаем даже если не удалилось (например, уже удалено)
-    }
-  }
-
-  // Запускаем вращение
-  await spinFortuneWheel(ctx);
-});
-
-// Обработчик кнопки "Получить билетики"
-bot.action('get_fortune_tickets', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    await ctx.answerCbQuery('🎫 Функция получения билетиков пока недоступна.');
-    // Позже можешь реализовать выдачу за определённые условия (например, за донат, за время и т.д.)
-  }
-});
-
 bot.action('buy_pf_with_candy', async (ctx) => {
   if (await checkUserStatus(ctx)) await handleCallbackWithErrorHandling(ctx, buyPfWithCandy);
-});
-bot.action('buy_fortune_ticket', async (ctx) => {
-  if (await checkUserStatus(ctx)) {
-    const { exchangeCandyToTickets } = require('./Events/Halloween/exchange');
-    await handleCallbackWithErrorHandling(ctx, exchangeCandyToTickets);
-  }
 });
 bot.action('buy_new_year_card', async (ctx) => {
   if (await checkUserStatus(ctx)) {
@@ -4988,16 +4907,6 @@ bot.action('close_secret_gift_menu', async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, closeSecretGiftMenu);
   }
-});
-bot.action('spin_fortune_wheel', async (ctx) => {
-  if (ctx.callbackQuery && ctx.callbackQuery.message) {
-    try {
-      await ctx.deleteMessage(); // ✅ Удаляем кнопку
-    } catch (e) {
-      // Игнорируем, если сообщение уже удалено
-    }
-  }
-  await spinFortuneWheel(ctx);
 });
 
 // Регистрация callback-кнопки
