@@ -245,10 +245,10 @@ function createPlayerBank(runtime, { runTransaction, now = Date.now, mainAdmin =
     }
   }
 
-  async function bankAdmin({ actorId, eventId, kind, value, reason }) {
+  async function bankAdmin({ actorId, eventId, kind, value, reason, expectedSettingsId }) {
     if (!mainAdmin || actorId !== mainAdmin) bankError('BANK_ADMIN_ONLY');
     const key = actionKey('bank_admin', actorId, eventId);
-    const hash = hashOf([kind, value, reason]);
+    const hash = hashOf([kind, value, reason, expectedSettingsId]);
     return runTransaction(async connection => {
       await runtime.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)', [key, hash]);
       const receipt = await runtime.one('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE', [key]);
@@ -269,6 +269,9 @@ function createPlayerBank(runtime, { runTransaction, now = Date.now, mainAdmin =
         result = { kind, amount: String(amount) };
       } else {
         const reserve = await lockReserve();
+        if (expectedSettingsId != null && String(reserve.settings_id) !== expectedSettingsId) {
+          bankError('BANK_TERMS_CHANGED');
+        }
         const previous = await runtime.one(versions, [reserve.settings_id]);
         const settings = changeSettings(previous, kind, value);
         const row = await runtime.execute(`

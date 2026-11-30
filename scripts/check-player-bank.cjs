@@ -49,7 +49,11 @@ async function runPlayerBankChecks({ pool, runtime, create, one }) {
   const capital = await Promise.all(Array.from({ length: 10 }, () => command('10', 'mint', '1000000', 'Fixture')));
   assert.equal(capital.filter(row => !row.replayed).length, 1);
   assert.equal(BigInt((await report()).reserve.cash) - beforeMint, 1_000_000n);
-  await command('11', 'deposits', 1);
+  const originalVersion = String((await report()).settings.id);
+  const toggle = { actorId: admin, eventId: '11', kind: 'deposits', value: 1, expectedSettingsId: originalVersion };
+  await api.bankAdmin(toggle);
+  assert.equal((await api.bankAdmin(toggle)).replayed, true);
+  await assert.rejects(api.bankAdmin({ ...toggle, eventId: '110', value: 0 }), { code: 'BANK_TERMS_CHANGED' });
   await command('12', 'loans', 1);
   await command('13', 'transfer', '1000', 'Fixture');
   assert.equal(await wallet(admin), 499_000n);

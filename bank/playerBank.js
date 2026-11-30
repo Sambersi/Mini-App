@@ -14,6 +14,7 @@ const mainAdmin = ctx => !!process.env.MAIN_ADMIN && uid(ctx) === process.env.MA
 const btn = Markup.button.callback;
 const keys = rows => Markup.inlineKeyboard(rows);
 const back = () => [btn('⬅️ Банк', 'bank_home')];
+const products = { loans: 'кредиты', deposits: 'вклады' };
 const sectionTitles = {
   bank_deposit: 'Взнос во вклад', bank_withdraw: 'Вывод вклада', bank_interest: 'Проценты по вкладу',
   bank_loan: 'Кредит', bank_repay: 'Погашение кредита', bank_tax: 'Добровольный налог',
@@ -178,7 +179,38 @@ async function showBankAdmin(ctx) {
       'банк эмиссия 10к причина — выпуск PF в резерв',
       'банк симуляция — поступления Dice и слабая неделя',
     ];
-    return ctx.reply(lines.join('\n'), keys([back()]));
+    const switches = Object.keys(products).map(kind => {
+      const value = Number(settings[kind + '_open']) ? 0 : 1;
+      const label = (value ? 'Открыть ' : 'Закрыть ') + products[kind];
+      return btn(label, 'bank_admin_toggle_' + kind + '_' + value + '_' + settings.id);
+    });
+    return ctx.reply(lines.join('\n'), keys([
+      switches, [btn('Симуляция Dice', 'bank_admin_simulation')], back(),
+    ]));
+  });
+}
+
+async function handleBankAdminCallback(ctx, payload) {
+  return withBank(ctx, async () => {
+    if (!mainAdmin(ctx)) return ctx.reply(errors.BANK_ADMIN_ONLY);
+    if (payload === 'admin_simulation') return showSimulation(ctx);
+    const match = /^admin_(toggle|apply)_(loans|deposits)_([01])_(\d{1,19})$/.exec(payload);
+    if (!match) return showBankAdmin(ctx);
+    const [, stage, kind, valueText, settingsId] = match;
+    const value = Number(valueText);
+    if (stage === 'toggle') {
+      const { settings } = await db.getBankAdministration();
+      if (String(settings.id) !== settingsId) return reportError(ctx, { code: 'BANK_TERMS_CHANGED' });
+      const label = (value ? 'Открыть ' : 'Закрыть ') + 'новые ' + products[kind];
+      return ctx.reply(label + '? Действующие договоры продолжают работать.', keys([
+        [btn('✅ Подтвердить', 'bank_admin_apply_' + kind + '_' + value + '_' + settingsId)],
+        [btn('⬅️ Управление банком', 'bank_admin')],
+      ]));
+    }
+    await db.bankAdmin({
+      actorId: uid(ctx), eventId: String(ctx.update.update_id), kind, value, expectedSettingsId: settingsId,
+    });
+    return showBankAdmin(ctx);
   });
 }
 
@@ -232,6 +264,7 @@ async function handleBankCallback(ctx, payload) {
   if (payload.startsWith('history')) return showBankHistory(ctx, payload.slice(8) || undefined);
   if (payload.startsWith('make_')) return quoteBankAction(ctx, payload.slice(5));
   if (payload === 'admin') return showBankAdmin(ctx);
+  if (payload.startsWith('admin_')) return handleBankAdminCallback(ctx, payload);
   return showBank(ctx, payload);
 }
 

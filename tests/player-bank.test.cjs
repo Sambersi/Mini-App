@@ -27,3 +27,46 @@ test('player links reflect passed deadlines, privacy and a completed repayment',
   replaceDebtDeadline('42', null);
   assert.doesNotMatch(formatPlayerLink('42', 'Name'), /Должник/);
 });
+
+test('bank admin preview requires confirmation and rejects another player', async t => {
+  const dbPath = require.resolve('../db');
+  const modulePath = require.resolve('../bank/playerBank');
+  const previousDb = require.cache[dbPath];
+  const previousModule = require.cache[modulePath];
+  const previousAdmin = process.env.MAIN_ADMIN;
+  process.env.MAIN_ADMIN = '42';
+  const operations = [];
+  const replies = [];
+  const settings = { id: '75', key_bps: 100, deposit_margin_bps: 30, loan_margin_bps: 100,
+    loan_steps: '["50000"]', loans_open: 0, deposits_open: 0 };
+  require.cache[dbPath] = {
+    id: dbPath, filename: dbPath, loaded: true,
+    exports: {
+      getBankOverview: async () => ({}),
+      getBankAdministration: async () => ({ settings, reserve: { cash: '0', reserved: '0' },
+        loans: {}, maturities: {}, flows: [] }),
+      bankAdmin: async input => { operations.push(input); },
+    },
+  };
+  delete require.cache[modulePath];
+  t.after(() => {
+    if (previousDb) require.cache[dbPath] = previousDb;
+    else delete require.cache[dbPath];
+    if (previousModule) require.cache[modulePath] = previousModule;
+    else delete require.cache[modulePath];
+    if (previousAdmin === undefined) delete process.env.MAIN_ADMIN;
+    else process.env.MAIN_ADMIN = previousAdmin;
+  });
+  const { handleBankCallback } = require('../bank/playerBank');
+  const ctx = { chat: { type: 'private' }, from: { id: 42 }, update: { update_id: 100 },
+    answerCbQuery: async () => {}, reply: async (...args) => { replies.push(args); } };
+  await handleBankCallback(ctx, 'admin');
+  assert.equal(replies.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data, 'bank_admin_toggle_loans_1_75');
+  await handleBankCallback(ctx, 'admin_toggle_loans_1_75');
+  assert.equal(operations.length, 0);
+  assert.equal(replies.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data, 'bank_admin_apply_loans_1_75');
+  await handleBankCallback({ ...ctx, from: { id: 43 } }, 'admin_apply_loans_1_75');
+  assert.equal(operations.length, 0);
+  await handleBankCallback(ctx, 'admin_apply_loans_1_75');
+  assert.deepEqual(operations, [{ actorId: '42', eventId: '100', kind: 'loans', value: 1, expectedSettingsId: '75' }]);
+});

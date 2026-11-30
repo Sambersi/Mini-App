@@ -4127,7 +4127,7 @@ bot.action('finance_open_bank', async (ctx) => {
   }
 });
 
-bot.action(/^bank_(home|deposit|loan|admin|history(?:_\d{1,19})?|make_(?:withdraw|repay|tax)|confirm_\d{1,16})$/, async (ctx) => {
+bot.action(/^bank_(home|deposit|loan|admin(?:_simulation|_(?:toggle|apply)_(?:loans|deposits)_[01]_\d{1,19})?|history(?:_\d{1,19})?|make_(?:withdraw|repay|tax)|confirm_\d{1,16})$/, async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, () => handleBankCallback(ctx, ctx.match[1]));
   }
