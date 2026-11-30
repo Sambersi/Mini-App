@@ -1,10 +1,8 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { getUserById, updateUsername, updateUserBalance } = require('../db'); // Импортируем функцию updateUserBalance
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный';
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Регулярное выражение для поиска запрещенных символов
 const forbiddenSymbolsRegex = /[\[\]<>@]/;

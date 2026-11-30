@@ -1,3 +1,4 @@
+const { formatPlayerLink, formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { addMute, removeMute, isUserMuted, getMuteList } = require('../db');
 const { getUserByNumericId, getUserStatuses, logModeration } = require('../db');
 const { Telegraf } = require('telegraf');
@@ -300,7 +301,7 @@ async function muteUserHandler(ctx) {
 
     // Формируем сообщение администратору
     const username = userToMute.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${userToMute.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(userToMute.id, username)}`;
     const chatName = getChatName(chatId);
     const formattedTime = formatMuteTime(muteHours, muteMinutes); // Форматируем время мута
     const adminMessage = `
@@ -459,7 +460,7 @@ async function unmuteUserHandler(ctx) {
 
     // Формируем сообщение администратору
     const username = userToUnmute.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${userToUnmute.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(userToUnmute.id, username)}`;
     const chatName = getChatName(chatId);
     const adminMessage = `
 ✅ С пользователя ${userLink} успешно был снят мут!
@@ -534,10 +535,7 @@ ${mutedList}
 }
   
   // Функция для создания гиперссылки на пользователя
-  function createUserLink(userId, username) {
-    const displayName = username || 'Неизвестный';
-    return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-  }
+
 
   async function autoUnmuteUsers(bot) {
     try {
@@ -576,7 +574,7 @@ ${mutedList}
           try {
             // Отправляем уведомление администраторам
             const username = mute.username || 'Неизвестный';
-            const userLink = `<a href="tg://user?id=${userId}">${username}</a>`;
+            const userLink = `${formatPlayerLink(userId, username)}`;
             const chatName = getChatName(chatId);
             const adminMessage = `
   ✅ По истечению срока с пользователя ${userLink} успешно был снят мут!

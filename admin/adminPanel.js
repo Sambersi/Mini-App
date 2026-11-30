@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 // admin/adminPanel.js
 const { Markup } = require('telegraf');
 const { getAllUsers, getUsersByStatuses, getUserStatuses, getActivePlayersCount } = require('../db');
@@ -105,7 +106,7 @@ async function handleListAdmins(ctx) {
     }
     const adminList = admins.map(admin => {
       const username = admin.username || `User${admin.numeric_id}`;
-      const userLink = `<a href="tg://user?id=${admin.id}">${username}</a>`;
+      const userLink = `${formatPlayerLink(admin.id, username)}`;
       const statusLabel = `(${admin.status_names})`;
       return `- ${userLink} ${statusLabel} (${admin.numeric_id})`;
     });

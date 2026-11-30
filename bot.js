@@ -1,3 +1,4 @@
+const { formatPlayerLink, refreshPlayerMentions } = require('./utils/userLink');
 //bot.js(тестовый)
 console.log("ШАГ 1: bot.js достигнут.");
 
@@ -42,7 +43,8 @@ const {
 
 
 const { diceGame, diceHandler, parseBetAmount } = require('./games/diceGame');
-const { doubleGame, createUserLink } = require('./games/doubleGame');
+const { doubleGame } = require('./games/doubleGame');
+const createUserLink = formatPlayerLink;
 const { logError } = require('./utils/errorHandler'); // Импортируем обработчик ошибок
 const { setupGlobalErrorHandler } = require('./utils/error'); // Импортируем обработчик ошибок
 const { incrementRequestCount, calculateLoadDetails } = require('./botMonitoring');
@@ -83,6 +85,7 @@ const { handleDbSizeCommand, handleBackupCommand,scheduleDailyBackup, } = requir
 const { financeHandler, handleFinanceCardAction, handleFinanceBankAction, handleFinanceCryptoAction, handleFinanceSkinMarketAction, } = require('./bank/financeHandler');
 const { handleCryptoCourses } = require('./bank/cryptoCourses');
 const { handleCryptoCommand, showCryptoPrompt, handleCryptoConfirmation } = require('./bank/cryptoMarket');
+const { handleBankCommand, handleBankCallback } = require('./bank/playerBank');
 const { skinShopHandler, handlePageChange, handleSelectSkinToBuy, handleSkinNavigation, handleBuySkin, handleCloseShop, handleToShop } = require('./skins/shopHandler');
 const { handleMySkins, handleMySkinsNavigation, handleApplySkin } = require('./skins/mySkinsHandlers');
 const { statisticsHandler, diceStatisticsHandler, showStatisticsMenu } = require('./handlers/statistics');
@@ -228,6 +231,20 @@ diceGame.init(bot);
 
 const { runLogsCleanup } = require('./db');
 const {startupTasks,runBackground}=require('./src/runtime/startupTasks');
+if (db.getBankPlayerMentions) {
+  startupTasks.add('bank-mentions', () => refreshPlayerMentions(db.getBankPlayerMentions));
+  let bankRun;
+  const tickBank = () => {
+    bankRun ??= runBackground('bank-interest', async () => {
+      await db.payBankInterest();
+      await refreshPlayerMentions(db.getBankPlayerMentions);
+    }).finally(() => { bankRun = undefined; });
+  };
+  startupTasks.add('bank-worker', () => {
+    tickBank();
+    setInterval(tickBank, 60_000).unref();
+  });
+}
 async function recoverPaymentsJob(){
   const result=await recoverTelegramPayments();
   if(result.processed||result.failed)console.log('[PAYMENT RECOVERY] '+JSON.stringify(result));
@@ -400,7 +417,7 @@ bot.use(async (ctx, next) => {
 
       const user = await getUserById(userId);
       const username = user?.username || 'Неизвестный';
-      const userLink = `<a href="tg://user?id=${userId}">${username}</a>`; // Создаем гиперссылку
+      const userLink = `${formatPlayerLink(userId, username)}`; // Создаем гиперссылку
 
       const bannedMessage = `
  ${userLink}, вы находитесь в черном списке.
@@ -476,7 +493,7 @@ bot.use(async (ctx, next) => {
         : new Date(mutedInfo.muted_until * 1000).toLocaleString();
 
       const username = ctx.from.username || 'Неизвестный';
-      const userLink = `<a href="tg://user?id=${userId}">${username}</a>`;
+      const userLink = `${formatPlayerLink(userId, username)}`;
 
       const mutedMessage = `
 🔇 Вы находитесь в муте.
@@ -654,7 +671,7 @@ async function checkUserStatus(ctx) {
       
           // Формируем сообщение администратору
           const username = userToBan.username || 'Неизвестный';
-          const userLink = `<a href="tg://user?id=${userToBan.id}">${username}</a>`; // Гиперссылка на пользователя
+          const userLink = `${formatPlayerLink(userToBan.id, username)}`; // Гиперссылка на пользователя
           const adminMessage = `
       ☑️ Пользователь ${userLink} успешно заблокирован.
       🆔 Числовой ID: ${numericId}
@@ -732,7 +749,7 @@ async function checkUserStatus(ctx) {
       
           // Формируем сообщение администратору
           const username = userToUnban.username || 'Неизвестный';
-          const userLink = `<a href="tg://user?id=${userToUnban.id}">${username}</a>`; // Гиперссылка на пользователя
+          const userLink = `${formatPlayerLink(userToUnban.id, username)}`; // Гиперссылка на пользователя
           const adminMessage = `❕ Пользователь ${userLink} успешно разблокирован.`;
       
           console.log(adminMessage); // Лог для отладки
@@ -783,7 +800,7 @@ async function checkUserStatus(ctx) {
             // Используем числовой ID (numeric_id) вместо Telegram ID
             const username = user?.username || 'Неизвестно'; // Если имя не указано
             const numericId = user?.numeric_id; // Числовой ID пользователя
-            const userLink = `<a href="tg://user?id=${user.id}">${username}</a>`; // Гиперссылка на пользователя
+            const userLink = `${formatPlayerLink(user.id, username)}`; // Гиперссылка на пользователя
       
             // Время окончания бана
             const banExpiresAt = banned.banned_until 
@@ -1145,9 +1162,7 @@ const multiWordCommands = {
 '🏦 финансы': async (ctx) => {
   await financeHandler(ctx);
 },
-'банк': async (ctx) => {
-  await ctx.reply('Раздел переименован в «Финансы». Введите: финансы/экономика/эко');
-},
+'банк': handleBankCommand,
 'скины': async (ctx) => {
   await skinShopHandler(ctx);
 },
@@ -4109,6 +4124,12 @@ bot.action('finance_open_bank', async (ctx) => {
     await handleCallbackWithErrorHandling(ctx, async () => {
       await handleFinanceBankAction(ctx);
     });
+  }
+});
+
+bot.action(/^bank_(home|deposit|loan|admin|history(?:_\d{1,19})?|make_(?:withdraw|repay|tax)|confirm_\d{1,16})$/, async (ctx) => {
+  if (await checkUserStatus(ctx)) {
+    await handleCallbackWithErrorHandling(ctx, () => handleBankCallback(ctx, ctx.match[1]));
   }
 });
 

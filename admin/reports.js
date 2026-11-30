@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { logError } = require('../utils/errorHandler');
 const {
   getUserById,
@@ -80,7 +81,7 @@ async function createReport(ctx, db) {
     const truncatedText = truncateText(reportText, 242);
 
     const username = user.username || `User${user.numeric_id}`;
-    const userLink = `<a href="tg://user?id=${userId}">${escapeHtml(username)}</a>`;
+    const userLink = `${formatPlayerLink(userId, username)}`;
 
     const reportNumber=await db.createReportRecord(userId,username,truncatedText);
     const adminMessage = `
@@ -121,7 +122,7 @@ async function getReports(ctx, db) {
 
     let response = '';
     for (const report of reports) {
-      const userLink = `<a href="tg://user?id=${report.user_id}">${escapeHtml(report.username)}</a>`;
+      const userLink = `${formatPlayerLink(report.user_id, report.username)}`;
       const truncatedText = truncateText(escapeHtml(report.report_text), 242); // Ограничиваем текст до 242 символов
 
       // Добавляем numeric_id пользователя в вывод
@@ -209,7 +210,7 @@ async function answerReport(ctx, db, parts) {
       return ctx.reply('❕ <b>Репорт с указанным номером не найден или уже был отвечен.</b>', { parse_mode: 'HTML' });
     }
 
-    const adminLink = `<a href="tg://user?id=${ctx.from.id}">${escapeHtml(adminUsername)}</a>`;
+    const adminLink = `${formatPlayerLink(ctx.from.id, adminUsername)}`;
     const escapedResponseText = escapeHtml(responseText); // Экранируем текст ответа
 
 

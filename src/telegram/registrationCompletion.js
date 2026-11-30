@@ -1,6 +1,6 @@
 'use strict';
+const { formatPlayerLink } = require('../../utils/userLink');
 const {Markup}=require('telegraf');
-const escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 async function notifyCompletedRegistration(ctx,{complete,getUser,log=console}){
   const id=String(ctx.from.id);
   // No Telegram request takes place until all grants and registration commit.
@@ -9,8 +9,8 @@ async function notifyCompletedRegistration(ctx,{complete,getUser,log=console}){
     await ctx.reply('Вы уже завершили регистрацию.');return result;
   }
   const user=await getUser(id);
-  const name=escapeHtml(user?.username||ctx.from.first_name||'Press Эфыч');
-  const label=ctx.chat.type==='private'?'':`<a href="tg://user?id=${id}">${name}</a>, `;
+  const name=user?.username||ctx.from.first_name||'Press Эфыч';
+  const label=ctx.chat.type==='private'?'':`${formatPlayerLink(id, name)}, `;
   await ctx.reply(`☑️ <b>${label}Регистрация прошла успешно!</b>\n❔ Ознакомьтесь с функционалом бота, используя команду "/help"!`,{parse_mode:'HTML'});
   if(!result.referrerId)return result;
   const ticketText=result.referrerTickets!=='0'?`\n🎟 +${result.referrerTickets} билет(ов) на фортуну!`:'';
@@ -18,7 +18,7 @@ async function notifyCompletedRegistration(ctx,{complete,getUser,log=console}){
   try{
     await ctx.telegram.sendMessage(result.referrerId,
       `☑️ Вы получили +${result.referrerPf} PF за привлечение нового пользователя!${note}\n`+
-      `👥 Реферал: <a href="tg://user?id=${id}">${name}</a>${ticketText}\n🍬 +${result.candy} конфет!`,{parse_mode:'HTML'});
+      `👥 Реферал: ${formatPlayerLink(id, name)}${ticketText}\n🍬 +${result.candy} конфет!`,{parse_mode:'HTML'});
   }catch{
     // A blocked bot does not roll back a committed reward or prevent the new
     // player from receiving their confirmation. Never log player details.

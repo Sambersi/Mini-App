@@ -4,6 +4,7 @@ const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 const { getUserById, getTopDonatorsFromDatabase, isHyperlinkDisabled, getSelectedSkinFileName, getCardDetails } = require('../db');
 const { createCanvas, loadImage } = require('canvas');
 const { drawNickname } = require('../utils/drawNickname');
+const { formatPlayerLink } = require('../utils/userLink');
 
 const path = require('path');
 const fs = require('fs');
@@ -308,12 +309,7 @@ async function getDonationStatistics(ctx) {
 
 
 // Функция для создания ссылки на пользователя с учетом анонимности
-function createUserLink(userId, username, disableHyperlink) {
-  if (disableHyperlink) {
-    return username || 'Неизвестный'; // Только никнейм
-  }
-  return `[${username || 'Неизвестный'}](tg://user?id=${userId})`; // Гиперссылка
-}
+const createUserLink = (id, name, hidden) => formatPlayerLink(id, name, hidden, 'MarkdownV2');
 
 // Символы для цифр (эмодзи)
 const digitEmojis = {
@@ -362,7 +358,7 @@ async function getTopDonators(ctx) {
     if (ctx.chat.type !== 'private') {
       const userId = ctx.from.id;
       const user = await getUserById(userId);
-      const username = escapeMarkdown(user?.username || 'Неизвестный');
+      const username = user?.username || 'Неизвестный';
 
       // Проверяем состояние гиперссылки для текущего пользователя
       const disableHyperlink = (await isHyperlinkDisabled(userId));
@@ -377,7 +373,7 @@ async function getTopDonators(ctx) {
     (await __asyncDbArray("forEach", topDonators, async (donator, index) => {
       const position = index === 9 ? '🔟' : `${index + 1}️⃣`; // 🔟 для 10-го места
       const userId = donator.id;
-      const username = escapeMarkdown(donator.username || `User${userId}`);
+      const username = donator.username || `User${userId}`;
       const stars = donator.total_donated_stars;
 
       // Проверяем состояние гиперссылки для каждого донатера
@@ -412,7 +408,7 @@ async function getTopDonators(ctx) {
 
         // Проверяем состояние гиперссылки для текущего пользователя
         const disableHyperlink = (await isHyperlinkDisabled(callingUserId));
-        const username = escapeMarkdown(ctx.from.username || ctx.from.first_name);
+        const username = ctx.from.username || ctx.from.first_name;
         const userLink = createUserLink(callingUserId, username, disableHyperlink);
 
         message += `${positionEmoji} ${userLink} — ${userStars}`;
@@ -448,10 +444,6 @@ async function getTopDonators(ctx) {
   }
 }
 
-// Функция для экранирования специальных символов в MarkdownV2
-function escapeMarkdown(text) {
-  return text.replace(/[-_.*[\]()~`>#+=|{}!]/g, '\\$&');
-}
 
 
 module.exports = {

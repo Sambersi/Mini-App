@@ -1,4 +1,5 @@
 'use strict';
+const { formatPlayerLink } = require('../../utils/userLink');
 
 const escapeHtml = value => String(value).replace(/[&<>]/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;',
@@ -22,8 +23,7 @@ function buildDoubleResults({roundId, result, salt, finalMultipliers, outcomes, 
     const {chatId, playerId, username, multiplier, selected} = bet;
     if (!chats.has(chatId)) chats.set(chatId, ['<b>Итоговые результаты:</b>', '']);
     const lines = chats.get(chatId);
-    const name = escapeHtml(username || 'Неизвестный');
-    const player = /^\d+$/.test(playerId) ? `<a href="tg://user?id=${playerId}">${name}</a>` : name;
+    const player = formatPlayerLink(playerId, username);
     const stake = `${player} ставка ${format(total)} PF на ${multiplier}`;
     const credit = creditsByGroup.get(key);
     if (!credit) {

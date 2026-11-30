@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { 
   activateDiceMode, 
   deactivateDiceMode, 
@@ -72,7 +73,7 @@ async function activateDiceHandler(ctx) {
 
     // Отправляем подтверждение
     const username = user.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${userId}">${username}</a>`;
+    const userLink = `${formatPlayerLink(userId, username)}`;
     ctx.reply(
       `${userLink}, режим "дайс" успешно активирован в этом чате. Списано 50к PF.`,
       { parse_mode: 'HTML' }

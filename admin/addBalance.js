@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { 
   getUserByNumericId, 
   getUserByAnyId,
@@ -243,7 +244,7 @@ async function addBalanceHandler(ctx) {
     const newBalance = updatedUser.balance;
 
     const username = user.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${user.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(user.id, username)}`;
 
     const adminMessage = `
 ➕ Выдано ${amount.toLocaleString('ru-RU')} PF пользователю ${userLink}.
@@ -279,8 +280,8 @@ async function addBalanceHandler(ctx) {
     if (loggingAdminIds.includes(adminId) && LOG_GIVE_CHAT_ID) {
       const logMessage = `
 🔔 Новая выдача:
-• Администратор: <a href="tg://user?id=${adminId}">${ctx.from.username || 'Неизвестный'}</a> (Tg ID: <code>${adminId}</code>)
-• Получатель: <a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a> (Tg ID: <code>${user.id}</code>, ID: <code>${user.numeric_id}</code>)
+• Администратор: ${formatPlayerLink(adminId, ctx.from.username || 'Неизвестный')} (Tg ID: <code>${adminId}</code>)
+• Получатель: ${formatPlayerLink(user.id, user.username || 'Неизвестный')} (Tg ID: <code>${user.id}</code>, ID: <code>${user.numeric_id}</code>)
 • Тип: <code>PF</code>
 • Количество: <b>${amount.toLocaleString('ru-RU')}</b>
 `.trim();
@@ -364,7 +365,7 @@ async function removeBalanceHandler(ctx) {
     const newBalance = updatedUser.balance;
 
     const username = user.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${user.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(user.id, username)}`;
 
     const adminMessage = `
 ➖ Списано ${amount.toLocaleString('ru-RU')} PF с баланса пользователя ${userLink}.

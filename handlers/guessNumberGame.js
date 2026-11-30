@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { getUserById } = require('../db');
 
 // Хранилище состояния игры
@@ -67,7 +68,7 @@ async function handleGuessNumber(ctx, text, bot) {
     if (guessedNumber === secretNumber && !gameState.winnerId) {
         gameState.winnerId = ctx.from.id;
 
-        const winnerLink = `<a href="tg://user?id=${ctx.from.id}">${ctx.from.first_name}</a>`;
+        const winnerLink = `${formatPlayerLink(ctx.from.id, ctx.from.first_name)}`;
 
         // Получаем numeric_id победителя из базы данных
         const winnerUser = await getUserById(ctx.from.id.toString());

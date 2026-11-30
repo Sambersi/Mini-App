@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 
 const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 //auction.js
@@ -21,7 +22,7 @@ async function createUserLink(userId) {
   if (!user) return 'Неизвестный';
   const username = user.username || 'Без имени';
   const displayName = username.replace(/</g, '<').replace(/>/g, '>');
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
+  return `${formatPlayerLink(userId, displayName)}`;
 }
 
 // Функция для экспорта ставок последнего аукциона в файл

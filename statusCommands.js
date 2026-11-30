@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('./utils/userLink');
 // statusCommands.js
 const {
   getUserByNumericId,
@@ -169,7 +170,7 @@ async function awardStatusHandler(ctx) {
     if (!updateResult.success) return ctx.reply('Не удалось выдать статус.');
 
     const username = player.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${player.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(player.id, username)}`;
     const adminMessage = `Пользователю ${userLink} успешно выдан статус: 🌟 <b>${status.name}</b>.`;
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
@@ -239,7 +240,7 @@ async function removeStatusHandler(ctx) {
     if (!removeResult.success) return ctx.reply(removeResult.message || 'Не удалось удалить статус.');
 
     const username = player.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${player.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(player.id, username)}`;
     const statusName = await getStatusNameById(statusId);
 
     const adminMessage = `

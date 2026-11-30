@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // registration.js
 require('dotenv').config();
 const { Markup } = require('telegraf');
@@ -90,10 +91,7 @@ async function generateCaptchaImage(number) {
 }
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Press Эфыч';
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Функция для обработки имени пользователя
 function processUsername(name) {

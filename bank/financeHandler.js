@@ -2,12 +2,14 @@
 const { Markup } = require('telegraf');
 const { cardInfoHandler } = require('../handlers/cardInfo');
 const { showCryptoMarket } = require('./cryptoMarket');
+const { showBank } = require('./playerBank');
+const { BANK_LEVEL } = require('../src/services/bankTerms');
 const { CRYPTO_LEVEL } = require('../src/services/cryptoTrading');
 const { getAccountLevel } = require('../db');
 
 const FINANCE_ACCESS_LEVEL = {
   card: 0,
-  bank: 5,
+  bank: BANK_LEVEL,
   crypto: CRYPTO_LEVEL,
   skinMarket: 15,
 };
@@ -65,13 +67,8 @@ async function handleFinanceCardAction(ctx) {
 }
 
 async function handleFinanceBankAction(ctx) {
-  const allowed = await requireAccountLevel(ctx, FINANCE_ACCESS_LEVEL.bank, 'Банк');
-  if (!allowed) return;
-
-  await ctx.reply(
-    '🏦 Раздел «Банк» находится в разработке.\n' +
-    'Позже здесь появятся кредиты и вклады.'
-  );
+  await ctx.answerCbQuery?.().catch(() => {});
+  return showBank(ctx);
 }
 
 async function handleFinanceCryptoAction(ctx) {

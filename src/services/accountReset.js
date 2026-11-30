@@ -2,6 +2,7 @@
 
 const {createHash,randomUUID}=require('node:crypto');
 const {createBalanceAdjustment}=require('./balanceAdjustment');
+const {hasBankObligations}=require('../repositories/playerBank');
 
 async function hasPendingBets(runtime,id){
   const activeDouble=await runtime.one(
@@ -30,6 +31,7 @@ function createAccountReset(runtime,{inventory,playerState,runTransaction}){
           throw Object.assign(new Error('Player missing'),{code:'PLAYER_MISSING'});
         }
         if(await hasPendingBets(runtime,id))throw Object.assign(new Error('Pending stakes'),{code:'ACCOUNT_HAS_PENDING_BETS'});
+        if(await hasBankObligations(runtime,id))throw Object.assign(new Error('Open bank obligations'),{code:'BANK_ACCOUNT_OPEN'});
 
         for(const [asset,bucket] of [['PF','main'],['PF','card'],['DF','main']]){
           await adjust({playerId:id,asset,bucket,balance:0,operationKey:key+':'+asset+':'+bucket});
@@ -57,6 +59,7 @@ function createAccountReset(runtime,{inventory,playerState,runTransaction}){
     }catch(error){
       if(error.code==='PLAYER_MISSING')return {success:false,message:'Пользователь не найден.'};
       if(error.code==='ACCOUNT_HAS_PENDING_BETS')return {success:false,message:'У игрока есть незавершённые ставки.'};
+      if(error.code==='BANK_ACCOUNT_OPEN')return {success:false,message:'Сначала закройте кредит и выведите средства из банка.'};
       return {success:false,message:'Произошла ошибка при обнулении аккаунта.'};
     }
   };

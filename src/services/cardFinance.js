@@ -6,7 +6,7 @@ const { lockControls, getBan, techAdmin, lockTotal } = require('../repositories/
 
 // Call only with authenticated Telegram IDs. MAIN_ADMIN comes from server
 // configuration, never request data. Replies/notifications happen after commit.
-function createCardFinance(pool, { mainAdmin = '', now = () => Date.now(), runTransaction } = {}) {
+function createCardFinance(pool, { mainAdmin = '', now = () => Date.now(), runTransaction, checkBankDebt } = {}) {
   return async function cardFinance({ kind, playerId, recipientId = playerId, amountText, operationKey }) {
     if (!['topup', 'withdraw', 'transfer'].includes(kind)) throw Object.assign(new Error('Invalid operation'), { code: 'FINANCE_KIND_INVALID' });
     if (kind !== 'transfer') recipientId = playerId;
@@ -15,6 +15,14 @@ function createCardFinance(pool, { mainAdmin = '', now = () => Date.now(), runTr
     return moveWalletFunds(pool, { operationKey, amount: parseAmount(amountText),
       from: { playerId, asset: 'PF', bucket }, to: { playerId: recipientId, asset: 'PF', bucket: targetBucket } },
     async connection => {
+      if (checkBankDebt) {
+        for (const id of [...new Set([playerId, recipientId])].sort()) {
+          await connection.execute('SELECT telegram_id FROM players WHERE telegram_id=? FOR UPDATE', [id]);
+        }
+        if (kind === 'transfer' && await checkBankDebt(playerId)) {
+          throw Object.assign(new Error('Overdue bank loan'), { code: 'BANK_TRANSFER_BLOCKED' });
+        }
+      }
       const controls = await lockControls(connection, [playerId, recipientId]);
       const sender = controls.get(playerId), recipient = controls.get(recipientId);
       const admin = playerId === mainAdmin || await techAdmin(connection, playerId);

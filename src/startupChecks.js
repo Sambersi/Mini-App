@@ -14,7 +14,7 @@ async function runStartupChecks({ rootDir, env = process.env, log = console.log,
     const {loadMysqlFacade}=require('./db/mysqlFacade');
     const facade=loadMysqlFacade(env);
     try{
-      await facade.initializeMysqlRuntime();
+      await facade.initializeMysqlRuntime({applyBankMigration:true});
       log('[DATABASE] MariaDB runtime schema and activation verified.');
       return;
     }finally{await facade.closeMysqlRuntime();}

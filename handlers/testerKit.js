@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // testerKit.js
 const {
     getUserById,
@@ -14,10 +15,7 @@ const {
   const KIT_COOLDOWN = 10 * 60 * 1000; // 10 минут
   
   // Функция для создания гиперссылки на пользователя
-  function createUserLink(userId, username) {
-    const displayName = username || 'Неизвестный'; // Используем имя или "Неизвестный"
-    return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-  }
+
   
   // Функция для форматирования оставшегося времени
   function formatRemainingTime(remainingTimeMs) {

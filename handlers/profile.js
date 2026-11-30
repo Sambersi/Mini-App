@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 //profile.js
 // Импортируем необходимые функции
 const { Markup } = require('telegraf');
@@ -28,10 +29,7 @@ function pluralizeRu(number, one, few, many) {
 }
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный'; // Используем имя из БД или "Неизвестный"
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Функция для расчета возраста аккаунта
 function calculateAccountAge(registrationDate) {
@@ -131,7 +129,7 @@ async function profileHandler(ctx) {
 
     // Формируем текст профиля
     let profileText = `
-👤 <b>Ник:</b> ${user.username}
+👤 <b>Ник:</b> ${createUserLink(userId, user.username, true)}
 🆔 <code>${numericId}</code>
 ${activePrefix ? `${activePrefix}` : ''}
 ${statuses.length > 0 ? `🌟 <b>Статус:</b> ${statuses.join(' + ')}\n` : `🪪 Player\n`}

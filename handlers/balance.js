@@ -1,10 +1,8 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { getUserById, createUserOrUpdate } = require('../db');
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный'; // Используем имя или "Неизвестный"
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Обработка команды "баланс"
 async function balanceHandler(ctx) {

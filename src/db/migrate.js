@@ -73,4 +73,26 @@ async function applyAccountArchiveMigration(connection) {
   }
 }
 
-module.exports = { applyFoundation,applyAccountArchiveMigration };
+async function applyPlayerBankMigration(connection) {
+  const migrations = readMigrations();
+  const bank = migrations.find(m => m.version === 31);
+  const [[lock]] = await connection.query("SELECT GET_LOCK(CONCAT('mybot:bank:',SHA1(DATABASE())),5) AS acquired");
+  if (Number(lock?.acquired) !== 1) throw Object.assign(new Error('Schema migration is locked'), { code: 'MIGRATION_LOCKED' });
+  try {
+    const [[control]] = await connection.query('SELECT runtime_active FROM runtime_control WHERE id=1');
+    if (Number(control?.runtime_active) !== 1) throw Object.assign(new Error('Target database is not activated'), { code: 'RUNTIME_NOT_ACTIVE' });
+    const [versions] = await connection.query('SELECT version,checksum FROM schema_migrations');
+    assertMigrationChecksums(versions, migrations);
+    if (!bank || !migrations.filter(m => m.version < 31).every(m => versions.some(row => Number(row.version) === m.version))) {
+      throw Object.assign(new Error('Bank requires the prior schema'), { code: 'MIGRATION_SCHEMA_INCOMPLETE' });
+    }
+    if (versions.some(row => Number(row.version) === 31)) return false;
+    for (const statement of bank.statements) await connection.query(statement);
+    await connection.execute('INSERT INTO schema_migrations(version,checksum) VALUES (?,?)', [bank.version, bank.checksum]);
+    return true;
+  } finally {
+    await connection.query("SELECT RELEASE_LOCK(CONCAT('mybot:bank:',SHA1(DATABASE())))");
+  }
+}
+
+module.exports = { applyFoundation,applyAccountArchiveMigration,applyPlayerBankMigration };

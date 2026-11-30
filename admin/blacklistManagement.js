@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 // admin/blacklistManagement.js
 // Импортируем нужные функции из db.js, включая новые
 const {
@@ -292,12 +293,12 @@ const {
    }
    // 12. Формирование и отправка сообщений
    const username = userToBan.username || 'Неизвестный';
-   const userLink = `<a href="tg://user?id=${userToBan.id}">${username}</a>`;
+   const userLink = `${formatPlayerLink(userToBan.id, username)}`;
    
    // Получаем данные администратора для гиперссылки
    const adminUser = await getUserById(senderId);
    const adminUsername = adminUser?.username || 'Неизвестный администратор';
-   const adminLink = `<a href="tg://user?id=${senderId}">${adminUsername}</a>`;
+   const adminLink = `${formatPlayerLink(senderId, adminUsername)}`;
    
    let adminMessage = `
   ☑️ Пользователь ${userLink} успешно заблокирован.
@@ -420,12 +421,12 @@ const {
    }
    // 9. Формирование и отправка сообщений
    const username = userToUnban.username || 'Неизвестный';
-   const userLink = `<a href="tg://user?id=${userToUnban.id}">${username}</a>`;
+   const userLink = `${formatPlayerLink(userToUnban.id, username)}`;
    
    // Получаем данные администратора для гиперссылки
    const adminUser = await getUserById(senderId);
    const adminUsername = adminUser?.username || 'Неизвестный администратор';
-   const adminLink = `<a href="tg://user?id=${senderId}">${adminUsername}</a>`;
+   const adminLink = `${formatPlayerLink(senderId, adminUsername)}`;
    
    let adminMessage = `✅ Пользователь ${userLink} успешно разблокирован.`;
    // Добавляем информацию о квоте только если пользователь подвержен лимитам
@@ -491,7 +492,7 @@ const {
      }
      const username = user?.username || 'Неизвестно';
      const numericId = user?.numeric_id;
-     const userLink = `<a href="tg://user?id=${user.id}">${username}</a>`;
+     const userLink = `${formatPlayerLink(user.id, username)}`;
      const banExpiresAt = banned.banned_until 
        ? new Date(banned.banned_until * 1000).toLocaleString() 
        : 'Навсегда';

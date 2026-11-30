@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {testConfig}=require('./check-wallets.cjs');
-const {applyFoundation,applyAccountArchiveMigration}=require('../src/db/migrate');
+const {applyFoundation,applyAccountArchiveMigration,applyPlayerBankMigration}=require('../src/db/migrate');
 const {createPlayerRegistration,RESERVED_NUMERIC_IDS}=require('../src/services/playerRegistration');
 const {createSessionsRepository}=require('../src/repositories/sessions');
 const {createDatabaseRuntime}=require('../src/db/runtime');
@@ -34,6 +34,9 @@ async function runRegistrationChecks(env=process.env){
         await assert.rejects(applyFoundation(upgrade),{code:'MIGRATION_RUNTIME_ACTIVE'});
         await assert.rejects(runtime.initialize(),{code:'RUNTIME_SCHEMA_VERSION'});
         assert.deepEqual(await applyAccountArchiveMigration(upgrade),{version:30,alreadyApplied:false});
+        await upgrade.query('DELETE FROM schema_migrations WHERE version=31');
+        await runtime.initialize({applyBankMigration:true});
+        assert.equal(await applyPlayerBankMigration(upgrade),false);
         await runtime.initialize();
         await upgrade.query('DELETE FROM schema_migrations WHERE version=30');
         assert.deepEqual(await applyAccountArchiveMigration(upgrade),{version:30,alreadyApplied:false});
@@ -347,6 +350,7 @@ async function runRegistrationChecks(env=process.env){
       const [payout]=outcomes.filter(result=>!result.replayed);
       assert.equal(outcomes.filter(result=>!result.replayed).length,1);
       assert.equal(payout.prize,475);
+      assert.equal(String((await one('SELECT cash_delta FROM bank_journal WHERE operation_key=?',['bank_dice:'+fundedRound])).cash_delta),'25');
       assert.deepEqual(payout.results,savedPlan.results);
       assert.equal(await diceBalance(payout.winner),1375n);
       assert.ok(outcomes.every(result=>result.winner===payout.winner));
@@ -400,6 +404,8 @@ async function runRegistrationChecks(env=process.env){
       const botOutcome=await createMysqlApi(runtime,{now:()=>timestamp+40000,random:()=>0.1}).resolveDiceRound(botDiceRound);
       assert.equal(botOutcome.winner,'F_BOT');
       assert.equal(await diceBalance(candidate),beforeRefund-100n);
+      assert.equal(Number((await one('SELECT COUNT(*) AS n FROM bank_journal WHERE operation_key IN (?,?)',
+        ['bank_dice:'+refundDiceRound,'bank_dice:'+botDiceRound])).n),0);
       assert.deepEqual((await service.getDiceStatisticsRows(candidate)).map(row=>[row.round_id,Number(row.won),Number(row.payout)]),
         [[botDiceRound,0,0],[fundedRound,0,0]]);
       await service.logDiceRound(historicalDiceRound,fundedDiceChat,timestamp,100);
@@ -632,9 +638,13 @@ async function runRegistrationChecks(env=process.env){
     assert.equal((await service.processTelegramPayment(archivedDonation)).replayed,true);
     assert.equal(Number((await one("SELECT balance FROM wallets WHERE player_id=? AND asset='DF' AND bucket='main'",[archiveId])).balance),10);
     checks++;
+    checks += await require('./check-player-bank.cjs').runPlayerBankChecks({ pool, runtime, create, one });
     return {checks,concurrentRequests:20,isolatedDatabase:true};
   }finally{
     try{if(seeded){
+      for(const table of ['bank_journal','bank_credit_progress','bank_loans','bank_deposits'])await pool.query('DELETE FROM '+table);
+      await pool.query('UPDATE bank_reserve SET cash=0,reserved=0,settings_id=1 WHERE id=1');
+      await pool.query('DELETE FROM bank_settings WHERE id<>1');
       await pool.execute('DELETE FROM user_skins WHERE skin_id=1001');await pool.execute('DELETE FROM skins WHERE id=1001');
       for(const table of ['partner_request_decisions','promo_redemptions','wallet_operations','inventory_operations','player_prefix_ownership','player_weapon_ownership','user_weapon_durability','payment_inbox','telegram_payments','player_donation_events','finance_log','registration_completions','inventory_entries','wallet_entries','player_referral_intents','player_referrals','player_roles',...Object.keys(groups),'inventory_balances','wallets','player_cards'])await pool.query('DELETE FROM '+table);
       await pool.execute('DELETE FROM prefixes WHERE id=900001');await pool.execute('DELETE FROM special_prefixes WHERE id=900001');await pool.execute('DELETE FROM weapons WHERE id=900001');

@@ -8,7 +8,7 @@ const roundQuery='SELECT r.round_id,r.chat_id,r.start_time,r.end_time,m.*,l.stat
 const amount=value=>integer(String(value).replace(/\.0+$/,''));
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 
-function createDiceSettlement(runtime,{records,runTransaction,now=()=>Date.now(),random=Math.random}){
+function createDiceSettlement(runtime,{records,runTransaction,now=()=>Date.now(),random=Math.random,creditBankCommission}){
   const lockRound=id=>runtime.one(roundQuery+' WHERE m.round_id=? FOR UPDATE',[id]);
   async function getBets(roundId){
     const rows=await runtime.many(
@@ -131,6 +131,9 @@ function createDiceSettlement(runtime,{records,runTransaction,now=()=>Date.now()
           [now(),plan.totalBank,bets.length,roundId]);
       }else{
         await records.finishDiceRoundLog(roundId,plan.winner==='F_BOT'?null:plan.winner,plan.totalBank,Object.keys(plan.participants).length);
+        if(creditBankCommission&&plan.winner!=='F_BOT'&&plan.totalBank>plan.prize){
+          await creditBankCommission(roundId, BigInt(plan.totalBank-plan.prize));
+        }
       }
       await runtime.execute('UPDATE dice_rounds SET total_bank=? WHERE round_id=?',[plan.totalBank,roundId]);
       const result={...plan,credited};

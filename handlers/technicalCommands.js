@@ -1,3 +1,4 @@
+const { formatPlayerLink, formatPlayerLink: createUserLink } = require('../utils/userLink');
 
 const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 //technicalCommands.js
@@ -143,10 +144,7 @@ async function setAccountLevelHandler(ctx, parts) {
 }
 
 // Функция для создания корректной гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Игрок'; // Используем имя пользователя или "Игрок"
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Обработчик команды /prof
 async function profHandler(ctx) {
@@ -474,7 +472,7 @@ function formatTopPlayersMessage(players) {
       // Создаем ссылку на пользователя
       const userLink = player.disable_hyperlink
           ? player.username // Просто текстовый ник, если тег скрыт
-          : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+          : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
       // Формируем строку для игрока
       message += `\n#${index + 1} ▪️ Ник: ${userLink}
@@ -550,7 +548,7 @@ function formatTopPlayersByContainersMessage(players) {
   players.forEach((player, index) => {
     const userLink = player.disable_hyperlink
       ? player.username // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
     message += `
 #${index + 1}
@@ -599,7 +597,7 @@ function formatTopPlayersByDfBalanceMessage(players) {
   players.forEach((player, index) => {
     const userLink = player.disable_hyperlink
       ? player.username // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
     message += `
 #${index + 1}
@@ -649,7 +647,7 @@ function formatTopPlayersByNpfSharesMessage(players) {
   players.forEach((player, index) => {
     const userLink = player.disable_hyperlink
       ? player.username // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
     message += `
 #${index + 1}
@@ -698,7 +696,7 @@ function formatTopPlayersByCardBalanceMessage(players) {
   players.forEach((player, index) => {
     const userLink = player.disable_hyperlink
       ? player.username // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
     message += `
 #${index + 1}
@@ -788,7 +786,7 @@ async function takeHandler(ctx) {
 
     // Формируем сообщение для администратора
     const adminMessage = `
-➖ Забрано ${amount} единиц предмета (${itemType}) у пользователя <a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a>.
+➖ Забрано ${amount} единиц предмета (${itemType}) у пользователя ${formatPlayerLink(user.id, user.username || 'Неизвестный')}.
 `.trim();
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
@@ -864,7 +862,7 @@ async function giveHandler(ctx) {
 
     // Формируем сообщение для администратора
     const adminMessage = `
-➕ Выдано ${amount} единиц предмета (${itemType}) пользователю <a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a>.
+➕ Выдано ${amount} единиц предмета (${itemType}) пользователю ${formatPlayerLink(user.id, user.username || 'Неизвестный')}.
 `.trim();
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
@@ -885,8 +883,8 @@ async function giveHandler(ctx) {
     if (loggingAdminIds.includes(adminId) && LOG_GIVE_CHAT_ID) {
       const logMessage = `
 🔔 Новая выдача:
-• Администратор: <a href="tg://user?id=${adminId}">${ctx.from.username || 'Неизвестный'}</a> (Tg ID: <code>${adminId}</code>)
-• Получатель: <a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a> (Tg ID: <code>${user.id}</code>, ID: <code>${user.numeric_id}</code>)
+• Администратор: ${formatPlayerLink(adminId, ctx.from.username || 'Неизвестный')} (Tg ID: <code>${adminId}</code>)
+• Получатель: ${formatPlayerLink(user.id, user.username || 'Неизвестный')} (Tg ID: <code>${user.id}</code>, ID: <code>${user.numeric_id}</code>)
 • Тип: <code>${itemType}</code>
 • Количество: <b>${amount.toLocaleString('ru-RU')}</b>
 `.trim();
@@ -1293,7 +1291,7 @@ function formatTopReferrersMessage(referrers) {
   referrers.forEach((referrer, index) => {
     const userLink = referrer.disable_hyperlink
       ? referrer.username // Просто текстовый ник, если гиперссылка скрыта
-      : `<a href="tg://user?id=${referrer.telegram_id}">${referrer.username}</a>`; // Гиперссылка на пользователя
+      : `${formatPlayerLink(referrer.telegram_id, referrer.username)}`; // Гиперссылка на пользователя
 
     message += `
 #${index + 1} ▪️ Ник: ${userLink}
@@ -1649,7 +1647,7 @@ function formatTopPlayersByBossDamageMessage(players) {
     // Создаем ссылку на пользователя
     const userLink = player.disable_hyperlink
       ? player.username || 'Неизвестный' // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.id}">${player.username || 'Неизвестный'}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.id, player.username || 'Неизвестный')}`; // Гиперссылка, если тег включен
 
     // Формируем строку для игрока
     message += `
@@ -1765,7 +1763,7 @@ function formatTopPlayersByAttackPowerMessage(players) {
     // Создаем ссылку на пользователя
     const userLink = player.disable_hyperlink
       ? player.username // Просто текстовый ник, если тег скрыт
-      : `<a href="tg://user?id=${player.telegram_id}">${player.username}</a>`; // Гиперссылка, если тег включен
+      : `${formatPlayerLink(player.telegram_id, player.username)}`; // Гиперссылка, если тег включен
 
     // Формируем строку для игрока
     message += `

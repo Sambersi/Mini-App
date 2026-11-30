@@ -9,7 +9,7 @@ function loadMysqlFacade(env=process.env){
   assertApiComplete(createMysqlApi({}),{deferOptionalFeatures});
   const runtime=openDatabaseRuntime(env);
   let initialization;
-  const ready=()=>initialization??=runtime.initialize();
+  const ready=options=>initialization??=runtime.initialize(options);
   const afterReady=method=>async(...args)=>{
     await ready();
     return runtime[method](...args);

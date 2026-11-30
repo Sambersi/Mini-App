@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { 
   activateDoubleMode, 
   deactivateDoubleMode, 
@@ -54,7 +55,7 @@ async function activateDoubleHandler(ctx) {
 
     // Отправляем подтверждение
     const username = user.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${userId}">${username}</a>`;
+    const userLink = `${formatPlayerLink(userId, username)}`;
     ctx.reply(
       `${userLink}, режим "дабл" успешно активирован в этом чате. Списано 100к PF.`,
       { parse_mode: 'HTML' }

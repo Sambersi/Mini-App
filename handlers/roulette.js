@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 // roulette.js
 const { Telegraf, Markup } = require('telegraf');
 const { createCanvas } = require('canvas'); // Убедитесь, что установлен: npm install canvas
@@ -470,7 +471,7 @@ async function createUserLink(userId) {
     const username = user.username || 'Без имени';
     const displayName = username.replace(/</g, '<').replace(/>/g, '>'); // Исправлено экранирование
 
-    return `<a href="tg://user?id=${userId}">${displayName}</a>`;
+    return `${formatPlayerLink(userId, displayName)}`;
 }
 
 

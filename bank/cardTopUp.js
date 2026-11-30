@@ -15,12 +15,6 @@ const {
   getCardLimitByAccountLevel,
 } = require('../db');
 
-// Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный'; // Используем username или "Неизвестный"
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
-
 // Функция для выполнения пополнения баланса карты
 async function performCardTopUp(ctx,userId,amountInput){return cardOperation(ctx,{kind:'topup',amountText:amountInput});}
 

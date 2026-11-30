@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../../utils/userLink');
 // /Events/Halloween/adminCandy.js
 const { giveCandy, takeCandy, getUserByNumericId } = require('../../db');
 const { isAdmin } = require('../../admin/addBalance');
@@ -34,7 +35,7 @@ async function giveCandyHandler(ctx) {
       return ctx.reply(`❌ ${result.message}`);
     }
 
-    const userLink = `<a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a>`;
+    const userLink = `${formatPlayerLink(user.id, user.username || 'Неизвестный')}`;
     await ctx.replyWithHTML(
       `🍬 Конфеты выданы!\n• Игроку: ${userLink}\n• В количестве: <b>${amount}</b>`
     );
@@ -76,7 +77,7 @@ async function takeCandyHandler(ctx) {
       return ctx.reply(`❌ ${result.message}`);
     }
 
-    const userLink = `<a href="tg://user?id=${user.id}">${user.username || 'Неизвестный'}</a>`;
+    const userLink = `${formatPlayerLink(user.id, user.username || 'Неизвестный')}`;
     await ctx.replyWithHTML(
       `🍬 Конфеты списаны!\n• У игрокф: ${userLink}\n• В количестве: <b>${amount}</b>`
     );

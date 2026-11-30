@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 // admin/kickManagement.js
 
 // Импортируем нужные функции из db.js
@@ -315,7 +316,7 @@ async function kickUserHandler(ctx) {
 
     // 6. Формируем сообщение администратору
     const username = userToKick.username || 'Неизвестный';
-    const userLink = `<a href="tg://user?id=${userToKick.id}">${username}</a>`;
+    const userLink = `${formatPlayerLink(userToKick.id, username)}`;
     let adminMessage = `
 ⚠️ Пользователь ${userLink} успешно кикнут из чата.
 🆔 Числовой ID: ${numericId}

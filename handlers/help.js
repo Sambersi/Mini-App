@@ -1,12 +1,10 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 require('dotenv').config();
 const { Markup } = require('telegraf');
 const { getUserById } = require('../db');
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный'; // Используем имя из БД или "Неизвестный"
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 // Содержание страниц
 const pages = [

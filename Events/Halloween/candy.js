@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../../utils/userLink');
 
 const { asyncArray: __asyncDbArray } = require("../../src/utils/asyncArray");
 //candy.js
@@ -70,9 +71,7 @@ async function candyTopHandler(ctx) {
       const username = u.username || 'Неизвестный';
       const candy = u.candy || 0;
       const disableHyperlink = (await isHyperlinkDisabled(u.id));
-      const userLink = disableHyperlink
-        ? username
-        : `<a href="tg://user?id=${u.id}">${username}</a>`;
+      const userLink = formatPlayerLink(u.id, username, disableHyperlink);
       topText += `${i + 1}. ${userLink} — ${candy} 🍬\n`;
     }));
 

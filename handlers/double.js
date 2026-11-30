@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // handlers/double.js
 const { Markup } = require('telegraf');
 const { doubleGame } = require('../games/doubleGame');
@@ -12,10 +13,7 @@ const {
 const lastBetTimes = {};
 const doubleStakeCommand = /^([235]|игра|game)\s+(всё|все|\d+(?:[.,]\d+)?\s*[kк]*)$/i;
 
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный';
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 function parseBetAmount(input, kSuffix, userBalance) {
   if (/^вс[её]$/i.test(input.trim())) return userBalance;
@@ -142,7 +140,7 @@ async function handleMultiplierCommand(ctx, multiplier) {
     const userId = ctx.from.id;
     const userFromDb = await getUserById(userId.toString());
     const username = userFromDb?.username || 'Неизвестный';
-    const userLink = `[${username}](tg://user?id=${userId})`;
+    const userLink = createUserLink(userId, username, false, 'Markdown');
 
     const cooldownKey = `${userId}_${multiplier}`;
     const currentTime = Date.now();

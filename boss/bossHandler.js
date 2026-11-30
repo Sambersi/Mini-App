@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // handlers/bossHandler.js
 const { Markup } = require('telegraf');
 const fs = require('fs');
@@ -70,26 +71,7 @@ const resultDisplayTimers = new Map();
 // --- КОНЕЦ ХРАНИЛИЩА ТАЙМЕРОВ ---
 
 // Функция для создания ссылки на пользователя с учетом анонимности
-function createUserLink(userId, username, disableHyperlink) {
-    const escapedUsername = username
-        ? username.replace(/([<>&"'])/g, (match) => {
-            const escapeMap = {
-                '<': '<',
-                '>': '>',
-                '&': '&amp;',
-                '"': '&quot;',
-                "'": '&#39;'
-            };
-            return escapeMap[match];
-        })
-        : 'Неизвестный';
 
-    if (disableHyperlink) {
-        return escapedUsername;
-    }
-
-    return `<a href="tg://user?id=${userId}">${escapedUsername}</a>`;
-}
 
 // handlers/bossHandler.js
 

@@ -1,3 +1,4 @@
+const { formatPlayerLink, formatPlayerLink: createUserLink } = require('../utils/userLink');
 
 //referralSystem.js
 const {
@@ -30,27 +31,7 @@ const { drawNickname } = require('../utils/drawNickname');
 
 
 // Функция для создания ссылки на пользователя с учетом анонимности
-function createUserLink(userId, username, disableHyperlink) {
-  // Экранируем только те символы, которые действительно требуют экранирования в HTML
-  const escapedUsername = username
-    ? username.replace(/([<>&"'])/g, (match) => {
-        const escapeMap = {
-          '<': '&lt;',
-          '>': '&gt;',
-          '&': '&amp;',
-          '"': '&quot;',
-          "'": '&#39;',
-        };
-        return escapeMap[match];
-      })
-    : 'Неизвестный';
 
-  if (disableHyperlink) {
-    return escapedUsername; // Выводим только ник без гиперссылки
-  }
-
-  return `<a href="tg://user?id=${userId}">${escapedUsername}</a>`; // Гиперссылка
-}
 
 // Функция для генерации реферальной ссылки
 function generateReferralLink(userId) {
@@ -222,7 +203,7 @@ async function handleMyReferrals(ctx) {
       let referralList = '';
       for (const [index, referral] of referrals.entries()) {
           const username = referral.username || `Пользователь${referral.numeric_id}`;
-          const userLink = `<a href="tg://user?id=${referral.id}">${username}</a>`;
+          const userLink = `${formatPlayerLink(referral.id, username)}`;
           const registrationDate = new Date(referral.registration_date * 1000); // Преобразуем Unix-время в объект Date
           const formattedDate = registrationDate.toLocaleString(); // Форматируем дату и время
           referralList += `${index + 1}. ${userLink} (Дата регистрации: ${formattedDate})\n`;

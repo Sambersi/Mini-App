@@ -1,3 +1,4 @@
+const { formatPlayerLink } = require('../utils/userLink');
 const { getUserById } = require('../db');
 
 // Функция для отправки уведомления о донате в специальный чат
@@ -10,7 +11,7 @@ async function sendDonationNotification(ctx, userId, amount) {
         }
 
         const username = String(user.username || `User${user.numeric_id}`).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-        const userLink = `<a href="tg://user?id=${userId}">${username}</a>`;
+        const userLink = `${formatPlayerLink(userId, username)}`;
         const donationMessage = `
 ⭐️ <b>Новый донат:</b>
 👤 <b>Пользователь:</b> ${userLink}

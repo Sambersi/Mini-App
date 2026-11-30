@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // games/doubleGame.js — финальная цельная версия
 "use strict";
 const crypto = require('crypto');
@@ -74,10 +75,7 @@ const ROUND_STATE = {
 
 const imgPath = (name) => pathModule.join(__dirname, '..', 'images', name);
 
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный';
-  return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 class DoubleGame {
   constructor() {

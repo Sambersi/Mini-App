@@ -8,7 +8,7 @@ function createCardOperations({perform,notify=async()=>{}}){return async(ctx,{ki
   let result;
   try{result=await perform({kind,playerId:String(ctx.from.id),recipientId,amountText:String(amountText),operationKey:operationKey(ctx,kind)});}
   catch(error){
-    const messages={AMOUNT_INVALID:'Некорректная сумма.',INSUFFICIENT_FUNDS:'Недостаточно средств.',DESTINATION_LIMIT:'Достигнут лимит баланса получателя.',CARD_REQUIRED:'У вас нет зарегистрированной карты.',RECIPIENT_CARD_REQUIRED:'У получателя нет карты.',SENDER_BANNED:'Ваш аккаунт заблокирован.',RECIPIENT_BANNED:'Получатель заблокирован.',SENDER_TRANSFERS_BLOCKED:'Вам заблокированы переводы.',RECIPIENT_BLOCKED:'Переводы получателю заблокированы.',TRANSFER_CEILING:'Переводы недоступны из-за лимита общего баланса.',SELF_TRANSFER:'Нельзя перевести самому себе.'};
+    const messages={AMOUNT_INVALID:'Некорректная сумма.',INSUFFICIENT_FUNDS:'Недостаточно средств.',DESTINATION_LIMIT:'Достигнут лимит баланса получателя.',CARD_REQUIRED:'У вас нет зарегистрированной карты.',RECIPIENT_CARD_REQUIRED:'У получателя нет карты.',SENDER_BANNED:'Ваш аккаунт заблокирован.',RECIPIENT_BANNED:'Получатель заблокирован.',SENDER_TRANSFERS_BLOCKED:'Вам заблокированы переводы.',RECIPIENT_BLOCKED:'Переводы получателю заблокированы.',TRANSFER_CEILING:'Переводы недоступны из-за лимита общего баланса.',SELF_TRANSFER:'Нельзя перевести самому себе.',BANK_TRANSFER_BLOCKED:'Исходящие переводы доступны после погашения просроченного кредита.'};
     return ctx.reply('✖️ '+(messages[error.code]||'Операция не завершена. Повторите попытку.'));
   }
   const action=kind==='topup'?'Карта пополнена':kind==='withdraw'?'С карты снято':'Переведено';

@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('./utils/userLink');
 const {createPartnerDecisionHandler}=require('./src/telegram/partnerDecision');
 const {decidePartnerRequest}=require('./db');
 const { Markup } = require('telegraf');
@@ -56,10 +57,7 @@ function escapeHtml(text) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
 
-function createUserLink(userId, username) {
-    const displayName = username ? escapeHtml(username) : 'Неизвестный';
-    return `<a href="tg://user?id=${userId}">${displayName}</a>`;
-}
+
 
 async function safeEditOrReply(ctx, text, options, photoPath = null) {
     try {

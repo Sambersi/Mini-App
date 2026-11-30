@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { 
   getUserById, 
   getUserStatuses, 
@@ -32,11 +33,7 @@ if (!DICE_CHAT_ID) {
 }
 
 // Функция для создания гиперссылки на пользователя
-function createUserLink(userId, username) {
-  const displayName = username || 'Неизвестный';
-  const escapedName = displayName.replace(/</g, '<').replace(/>/g, '>');
-  return `<a href="tg://user?id=${userId}">${escapedName}</a>`;
-}
+
 
 // Функция для форматирования оставшегося времени
 function formatRemainingTime(remainingTimeMs) {

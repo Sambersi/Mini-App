@@ -1,3 +1,4 @@
+const { formatPlayerLink: createUserLink, setLinkPreference } = require('../utils/userLink');
 // top.js
 const { getUserById, getUserStatuses, toggleHyperlink, isHyperlinkDisabled, getCardDetails, getNumericIdByUserId, getSelectedSkinFileName, getTopPlayersByTotalBalance } = require('../db');
 const { topReferralsHandler } = require('./referralSystem'); // Импортируем обработчики
@@ -243,25 +244,7 @@ function roundImageCorners(ctx, width, height, radius) {
 }
 
 // Функция для создания ссылки на пользователя с учетом анонимности
-function createUserLink(userId, username, disableHyperlink) {
-  const escapedUsername = username
-    ? username.replace(/([<>&"'])/g, (match) => {
-        const escapeMap = {
-          '<': '&lt;',
-          '>': '&gt;',
-          '&': '&amp;',
-          '"': '&quot;',
-          "'": '&#39;',
-        };
-        return escapeMap[match];
-      })
-    : 'Неизвестный';
 
-  if (disableHyperlink) {
-    return escapedUsername;
-  }
-  return `<a href="tg://user?id=${userId}">${escapedUsername}</a>`;
-}
 
 // Символы для цифр (эмодзи)
 const digitEmojis = {
@@ -445,6 +428,7 @@ async function toggleHyperlinkHandler(ctx, db) {
     if (success) {
       // Получаем новое состояние гиперссылки
       const newStatus = (await isHyperlinkDisabled(userId));
+      setLinkPreference(userId, newStatus);
 
       // Формируем сообщение в зависимости от нового состояния
       if (newStatus) {

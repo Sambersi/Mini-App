@@ -7,7 +7,12 @@ function createDatabaseRuntime(pool){
   const context=new AsyncLocalStorage();let savepoint=0;
   const connection=()=>context.getStore()?.connection||pool;
   return {
-    async initialize(){
+    async initialize({applyBankMigration=false}={}){
+      if(applyBankMigration){
+        const connection=await pool.getConnection();
+        try{await require('./migrate').applyPlayerBankMigration(connection);}
+        finally{connection.release();}
+      }
       // Runtime never creates tables or patches schema while importing modules.
       const [versions]=await pool.query('SELECT version,checksum FROM schema_migrations');
       const directory=path.join(__dirname,'migrations');

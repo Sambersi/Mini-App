@@ -1,4 +1,5 @@
 "use strict";
+const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { createCanvas, loadImage } = require('canvas');
 const path = require('path');
 const fs = require('fs');
@@ -649,9 +650,7 @@ class DiceGame {
     }
 }
 
-function createUserLink(userId, username) {
-    return `<a href="tg://user?id=${userId}">${username || 'Неизвестный'}</a>`;
-}
+
 
 async function diceHandler(ctx) {
     try {
