@@ -22,9 +22,23 @@ const amountPrompts = {
 };
 const explanations = {
   home: '🏦 Банк F Bot\n\nВклад — вы кладёте свои PF на 7 суток и получаете проценты.\nКредит — банк даёт вам PF сейчас, а вы возвращаете их с процентами за 7 суток.\nНалог — добровольный платёж. В «Истории» видны ваши операции.',
-  deposit: 'Вы кладёте свои PF на 7 суток. Деньги, которые вы положили, называются суммой вклада. Проценты — это дополнительные PF, которые приходят на основной баланс каждые сутки.\n\nНапример, если положить 10 000 PF, через 7 суток можно забрать эти 10 000 PF. Проценты выплачиваются отдельно. Если добавить деньги позже, для нового взноса начнутся свои 7 суток.',
-  loan: 'Вы получаете PF сейчас. За 7 суток нужно вернуть полученные деньги и доплату банку — проценты. Например, если получили 10 000 PF, а бот показал «К возврату 10 200 PF», нужно вернуть всего 10 200 PF. Можно платить частями.\n\nЕсли вовремя полностью вернуть кредит на всю доступную сумму, в следующий раз можно взять больше. Если пропустить срок, появится отметка «Должник» и исходящие переводы будут закрыты до погашения.',
+  deposit: 'Каждый взнос можно забрать через 7 суток. Раз в сутки банк зачисляет проценты на основной баланс. Когда созреют несколько взносов, их можно забрать одной кнопкой.',
+  loan: 'Верните указанную сумму за 7 суток. Можно вносить платежи частями. Погасите кредит на весь лимит вовремя, чтобы увеличить лимит. При просрочке исходящие переводы будут закрыты до погашения.',
 };
+const adminInputs = {
+  key: 'Укажите ключевую ставку в процентах за 7 суток.',
+  deposit_margin: 'На сколько процентных пунктов уменьшить ставку вклада относительно ключевой?',
+  loan_margin: 'На сколько процентных пунктов увеличить ставку кредита относительно ключевой?',
+  steps: 'Укажите кредитные лимиты по возрастанию через пробел.',
+  transfer: 'Укажите сумму в PF и причину перевода с вашего основного баланса в резерв.',
+  mint: 'Укажите сумму в PF и причину выпуска новых PF в резерв.',
+};
+const adminBack = () => [btn('⬅️ Управление', 'bank_admin')];
+const replyWithInput = (ctx, message, placeholder) => ctx.reply(message, {
+  reply_markup: { force_reply: true, input_field_placeholder: placeholder },
+});
+const amountPrompt = kind => amountPrompts[kind] + '\nОтветьте на это сообщение суммой в PF.';
+let pendingAdminInput;
 const sectionTitles = {
   bank_deposit: 'Взнос во вклад', bank_withdraw: 'Вывод вклада', bank_interest: 'Проценты по вкладу',
   bank_loan: 'Кредит', bank_repay: 'Возврат кредита', bank_tax: 'Налог',
@@ -160,8 +174,19 @@ async function chooseBankAmount(ctx, kind) {
 
 async function handleBankAmountReply(ctx) {
   const reply = ctx.message.reply_to_message;
-  if (!ctx.botInfo || reply?.from?.id !== ctx.botInfo.id || !/^\s*\d/.test(ctx.message.text)) return false;
-  const kind = Object.keys(amountPrompts).find(key => reply.text === amountPrompts[key] + '\nОтветьте на это сообщение суммой, например 10к.');
+  if (!ctx.botInfo || reply?.from?.id !== ctx.botInfo.id) return false;
+  if (mainAdmin(ctx) && pendingAdminInput && reply.message_id === pendingAdminInput.messageId) {
+    const prompt = pendingAdminInput;
+    if (prompt.processing) return true;
+    if (Date.now() >= prompt.expiresAt) await reportError(ctx, { code: 'BANK_QUOTE_EXPIRED' });
+    else {
+      prompt.processing = true;
+      try { await handleBankAdminInput(ctx, prompt); }
+      finally { prompt.processing = false; }
+    }
+    return true;
+  }
+  const kind = Object.keys(amountPrompts).find(key => reply.text === amountPrompt(key));
   if (!kind) return false;
   await quoteBankAction(ctx, kind, ctx.message.text.trim());
   return true;
@@ -196,29 +221,14 @@ async function showBankHistory(ctx, before) {
 async function showBankAdmin(ctx) {
   return withBank(ctx, async () => {
     if (!mainAdmin(ctx)) return ctx.reply(errors.BANK_ADMIN_ONLY);
-    const { reserve, settings, loans, maturities, flows } = await db.getBankAdministration();
+    const { reserve, settings, loans } = await db.getBankAdministration();
     const rates = bankRates(settings);
     const lines = [
       '🏦 Банк F Bot · управление',
-      'Деньги — ' + money(reserve.cash),
-      'Защищено для вкладчиков — ' + money(reserve.reserved),
-      'Свободно — ' + money(BigInt(reserve.cash) - BigInt(reserve.reserved)),
-      'Фантомный баланс — ' + money(loans.overdue) + ' · должников ' + loans.debtors,
-      'Осталось вернуть по кредитам без процентов — ' + money(loans.principal) + ' · договоров ' + loans.total,
-      'Ближайшие 7 суток · возврат взносов ' + money(maturities.principal) + ', проценты ' + money(maturities.interest),
-      'Ключевая ' + rate(rates.key) + ' · вклад ' + rate(rates.deposit) + ' · кредит ' + rate(rates.loan) + ' за 7 суток.',
-      'Ступени · ' + JSON.parse(settings.loan_steps).map(money).join(' → '),
-      'Кредиты ' + (Number(settings.loans_open) ? 'открыты' : 'закрыты') + ' · вклады ' + (Number(settings.deposits_open) ? 'открыты' : 'закрыты'),
-      '', 'Потоки за 7 и 30 дней',
-      ...flows.map(row => sectionTitles[row.type] + ' · ' + money(row.week) + ' / ' + money(row.month)),
-      '', 'Команды администратора',
-      'банк ставка 100 30 100 — ключевая и две маржи в базисных пунктах',
-      'банк ступени 50к 100к 200к 350к 500к',
-      'банк кредиты вкл | выкл',
-      'банк вклады вкл | выкл',
-      'банк капитал 10к причина — с основного баланса',
-      'банк эмиссия 10к причина — выпуск PF в резерв',
-      'банк симуляция — поступления Dice и слабая неделя',
+      'Свободно в резерве — ' + money(BigInt(reserve.cash) - BigInt(reserve.reserved)),
+      'Отложено для вкладчиков — ' + money(reserve.reserved),
+      'Просрочено — ' + money(loans.overdue),
+      'За 7 суток: вклад ' + rate(rates.deposit) + ', кредит ' + rate(rates.loan) + '.',
     ];
     const switches = Object.keys(products).map(kind => {
       const value = Number(settings[kind + '_open']) ? 0 : 1;
@@ -226,15 +236,65 @@ async function showBankAdmin(ctx) {
       return btn(label, 'bank_admin_toggle_' + kind + '_' + value + '_' + settings.id);
     });
     return ctx.reply(lines.join('\n'), keys([
-      switches, [btn('Симуляция Dice', 'bank_admin_simulation')], back(),
+      switches, [btn('Ставки', 'bank_admin_rates'), btn('Лимиты кредитов', 'bank_admin_limits')],
+      [btn('Пополнить резерв', 'bank_admin_reserve'), btn('Статистика', 'bank_admin_stats')], back(),
     ]));
+  });
+}
+
+async function handleBankAdminInput(ctx, prompt) {
+  return withBank(ctx, async () => {
+    if (!mainAdmin(ctx)) return ctx.reply(errors.BANK_ADMIN_ONLY);
+    const { kind, settingsId: expectedSettingsId } = prompt;
+    const text = ctx.message.text.trim();
+    let input;
+    if (kind === 'transfer' || kind === 'mint') {
+      const [, amount, reason] = /^(\S+)\s+(.+)$/.exec(text) || [];
+      if (!reason) return ctx.reply(errors.BANK_REASON_REQUIRED, keys([adminBack()]));
+      input = { kind, value: parseAmount(amount), reason };
+    } else if (kind === 'steps') {
+      input = { kind, value: text.split(/\s+/).map(parseAmount) };
+    } else {
+      const match = /^(\d{1,3})(?:[.,](\d{1,2}))?\s*%?$/.exec(text);
+      if (!match) return ctx.reply('Введите число с точностью до двух знаков после запятой.', keys([adminBack()]));
+      const bps = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+      const { settings } = await db.getBankAdministration();
+      const fields = ['key_bps', 'deposit_margin_bps', 'loan_margin_bps'];
+      const selected = { key: 0, deposit_margin: 1, loan_margin: 2 }[kind];
+      input = { kind: 'rates', value: fields.map((field, i) => i === selected ? bps : Number(settings[field])) };
+    }
+    const result = await db.bankAdmin({
+      actorId: uid(ctx), eventId: String(ctx.update.update_id), expectedSettingsId, ...input,
+    });
+    if (pendingAdminInput === prompt) pendingAdminInput = undefined;
+    return ctx.reply(result.amount ? '✅ Резерв пополнен на ' + money(result.amount) + '.' : '✅ Сохранено.', keys([adminBack()]));
   });
 }
 
 async function handleBankAdminCallback(ctx, payload) {
   return withBank(ctx, async () => {
     if (!mainAdmin(ctx)) return ctx.reply(errors.BANK_ADMIN_ONLY);
-    if (payload === 'admin_simulation') return showSimulation(ctx);
+    if (payload === 'admin_stats' || payload === 'admin_simulation') return showBankStats(ctx);
+    if (['admin_rates', 'admin_limits', 'admin_reserve'].includes(payload) || payload.startsWith('admin_edit_')) {
+      const { reserve, settings } = await db.getBankAdministration();
+      if (payload === 'admin_rates') return ctx.reply(
+        'Ставки за 7 суток\nКлючевая — ' + rate(settings.key_bps) +
+        '\nВклад: минус ' + rate(settings.deposit_margin_bps) + ' от ключевой.' +
+        '\nКредит: плюс ' + rate(settings.loan_margin_bps) + ' к ключевой.',
+        keys([[btn('Ключевая', 'bank_admin_edit_key')], [btn('Маржа вклада', 'bank_admin_edit_deposit_margin'),
+          btn('Маржа кредита', 'bank_admin_edit_loan_margin')], adminBack()]));
+      if (payload === 'admin_limits') return ctx.reply(
+        'Лимиты кредитов\n' + JSON.parse(settings.loan_steps).map(money).join(' → '),
+        keys([[btn('Изменить лимиты', 'bank_admin_edit_steps')], adminBack()]));
+      if (payload === 'admin_reserve') return ctx.reply(
+        'Резерв — ' + money(reserve.cash) + '.\nСвободно — ' + money(BigInt(reserve.cash) - BigInt(reserve.reserved)) + '.',
+        keys([[btn('Перевести свои PF', 'bank_admin_edit_transfer')],
+          [btn('Выпустить новые PF', 'bank_admin_edit_mint')], adminBack()]));
+      const kind = payload.slice('admin_edit_'.length);
+      const message = await replyWithInput(ctx, adminInputs[kind], 'Новое значение');
+      pendingAdminInput = { kind, settingsId: String(settings.id), messageId: message.message_id, expiresAt: Date.now() + 120_000 };
+      return;
+    }
     const match = /^admin_(toggle|apply)_(loans|deposits)_([01])_(\d{1,19})$/.exec(payload);
     if (!match) return showBankAdmin(ctx);
     const [, stage, kind, valueText, settingsId] = match;
@@ -243,7 +303,7 @@ async function handleBankAdminCallback(ctx, payload) {
       const { settings } = await db.getBankAdministration();
       if (String(settings.id) !== settingsId) return reportError(ctx, { code: 'BANK_TERMS_CHANGED' });
       const label = (value ? 'Открыть ' : 'Закрыть ') + 'новые ' + products[kind];
-      return ctx.reply(label + '? Действующие договоры продолжают работать.', keys([
+      return ctx.reply(label + '?', keys([
         [btn('✅ Подтвердить', 'bank_admin_apply_' + kind + '_' + value + '_' + settingsId)],
         [btn('⬅️ Управление банком', 'bank_admin')],
       ]));
@@ -255,18 +315,17 @@ async function handleBankAdminCallback(ctx, payload) {
   });
 }
 
-async function showSimulation(ctx) {
+async function showBankStats(ctx) {
   if (!mainAdmin(ctx)) return ctx.reply(errors.BANK_ADMIN_ONLY);
-  const rows = await db.getDiceBankSimulation();
+  const { reserve, loans, maturities, flows } = await db.getBankAdministration();
   return ctx.reply([
-    'Симуляция банка · последние 30 завершённых суток UTC',
-    'Комиссия Dice — ' + money(rows.commission) + ' · раундов ' + rows.rounds,
-    'Минимум в скользящей неделе — ' + money(rows.weakWeek),
-    'Дней с учтёнными раундами — ' + rows.activeDays + ' из 30. Дни без записей считаются нулём.',
-    'Сценарий: старт 10 000 000 PF, 30 кредитов по 50 000 PF остались непогашенными, добровольные взносы 0 PF.',
-    'Целиком зарезервированный вклад 10 000 000 PF по стартовой ставке 0,7% требует 70 000 PF из свободного резерва.',
-    'Свободно в таком сценарии — ' + money(8_430_000n + BigInt(rows.weakWeek)) + '.',
-  ].join('\n'), keys([back()]));
+    '📊 Статистика банка',
+    'В резерве — ' + money(reserve.cash),
+    'Действующих кредитов — ' + loans.total + ', просрочено — ' + loans.debtors,
+    'К выплате за 7 суток — ' + money(BigInt(maturities.principal) + BigInt(maturities.interest)),
+    '', 'Операции за 7 / 30 дней',
+    ...flows.map(row => sectionTitles[row.type] + ' · ' + money(row.week) + ' / ' + money(row.month)),
+  ].join('\n'), keys([adminBack()]));
 }
 
 async function handleBankCommand(ctx) {
@@ -281,7 +340,7 @@ async function handleBankCommand(ctx) {
   if (command === 'админ') return showBankAdmin(ctx);
   return withBank(ctx, async () => {
     if (!mainAdmin(ctx)) return ctx.reply('Команды: банк вклад 200к, банк кредит 50к, банк погасить 10к, банк вывести, банк налог.');
-    if (command === 'симуляция') return showSimulation(ctx);
+    if (command === 'симуляция' || command === 'статистика') return showBankStats(ctx);
     let input;
     if (command === 'ставка' && args.length === 3 && args.every(arg => /^\d{1,5}$/.test(arg))) {
       input = { kind: 'rates', value: args.map(Number) };
@@ -309,9 +368,7 @@ async function handleBankCallback(ctx, payload) {
     return ctx.reply(explanations[section], keys([[btn('⬅️ Назад', 'bank_' + section)]]));
   });
   if (payload.startsWith('choose_')) return chooseBankAmount(ctx, payload.slice(7));
-  if (payload.startsWith('input_')) return withBank(ctx, () => ctx.reply(
-    amountPrompts[payload.slice(6)] + '\nОтветьте на это сообщение суммой, например 10к.',
-    { reply_markup: { force_reply: true, input_field_placeholder: 'Сумма в PF' } }));
+  if (payload.startsWith('input_')) return withBank(ctx, () => replyWithInput(ctx, amountPrompt(payload.slice(6)), 'Сумма в PF'));
   if (payload.startsWith('amount_')) {
     const [, kind, amount] = payload.split('_');
     return quoteBankAction(ctx, kind, amount);
