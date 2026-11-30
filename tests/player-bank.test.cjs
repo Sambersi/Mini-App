@@ -42,7 +42,12 @@ test('bank admin preview requires confirmation and rejects another player', asyn
   require.cache[dbPath] = {
     id: dbPath, filename: dbPath, loaded: true,
     exports: {
-      getBankOverview: async () => ({}),
+      getBankOverview: async () => ({ settings, tier: 0, loan: null,
+        deposits: { principal: '0', available: '0', remaining_interest: '0' } }),
+      getAccountLevel: async () => 15,
+      createBankQuote: async ({ kind, amount }) => kind === 'tax'
+        ? { mainBefore: '800', cardBefore: '200', amount: '100' }
+        : { amount, interest: '70', rate: 70 },
       getBankAdministration: async () => ({ settings, reserve: { cash: '0', reserved: '0' },
         loans: {}, maturities: {}, flows: [] }),
       bankAdmin: async input => { operations.push(input); },
@@ -57,7 +62,7 @@ test('bank admin preview requires confirmation and rejects another player', asyn
     if (previousAdmin === undefined) delete process.env.MAIN_ADMIN;
     else process.env.MAIN_ADMIN = previousAdmin;
   });
-  const { handleBankCallback } = require('../bank/playerBank');
+  const { handleBankCallback, handleBankAmountReply } = require('../bank/playerBank');
   const ctx = { chat: { type: 'private' }, from: { id: 42 }, update: { update_id: 100 },
     answerCbQuery: async () => {}, reply: async (...args) => { replies.push(args); } };
   await handleBankCallback(ctx, 'admin');
@@ -69,4 +74,23 @@ test('bank admin preview requires confirmation and rejects another player', asyn
   assert.equal(operations.length, 0);
   await handleBankCallback(ctx, 'admin_apply_loans_1_75');
   assert.deepEqual(operations, [{ actorId: '42', eventId: '100', kind: 'loans', value: 1, expectedSettingsId: '75' }]);
+
+  await handleBankCallback(ctx, 'home');
+  assert.match(replies.at(-1)[0], /Банк F Bot/);
+  await handleBankCallback(ctx, 'make_tax');
+  const [taxText, taxKeys] = replies.at(-1);
+  assert.match(taxText, /1[\s\u00a0]000 PF/);
+  assert.match(taxText, /10%.*100 PF/);
+  assert.doesNotMatch(taxText, /карта|добровольный/i);
+  assert.equal(taxKeys.reply_markup.inline_keyboard[0][0].text, 'Оплатить налог');
+  await handleBankCallback(ctx, 'deposit');
+  assert.equal(replies.at(-1)[1].reply_markup.inline_keyboard[0][0].text, 'Сделать вклад');
+  settings.deposits_open = 1;
+  await handleBankCallback(ctx, 'choose_deposit');
+  assert.equal(replies.at(-1)[1].reply_markup.inline_keyboard[0][0].callback_data, 'bank_amount_deposit_10000');
+  await handleBankCallback(ctx, 'input_deposit');
+  const prompt = replies.at(-1)[0];
+  const amountCtx = { ...ctx, botInfo: { id: 7 }, message: { text: '10к', reply_to_message: { from: { id: 7 }, text: prompt } } };
+  assert.equal(await handleBankAmountReply(amountCtx), true);
+  assert.match(replies.at(-1)[0], /Взнос во вклад.*10[\s\u00a0]000 PF/);
 });

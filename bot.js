@@ -85,7 +85,7 @@ const { handleDbSizeCommand, handleBackupCommand,scheduleDailyBackup, } = requir
 const { financeHandler, handleFinanceCardAction, handleFinanceBankAction, handleFinanceCryptoAction, handleFinanceSkinMarketAction, } = require('./bank/financeHandler');
 const { handleCryptoCourses } = require('./bank/cryptoCourses');
 const { handleCryptoCommand, showCryptoPrompt, handleCryptoConfirmation } = require('./bank/cryptoMarket');
-const { handleBankCommand, handleBankCallback } = require('./bank/playerBank');
+const { handleBankCommand, handleBankCallback, handleBankAmountReply } = require('./bank/playerBank');
 const { skinShopHandler, handlePageChange, handleSelectSkinToBuy, handleSkinNavigation, handleBuySkin, handleCloseShop, handleToShop } = require('./skins/shopHandler');
 const { handleMySkins, handleMySkinsNavigation, handleApplySkin } = require('./skins/mySkinsHandlers');
 const { statisticsHandler, diceStatisticsHandler, showStatisticsMenu } = require('./handlers/statistics');
@@ -2042,6 +2042,7 @@ if (!reportText) {
 
 async function handlePrivateChat(ctx) {
   try {
+    if (await handleBankAmountReply(ctx)) return;
     const text = ctx.message.text.trim(); // Сохраняем оригинальный текст (с учетом переносов строки)
     const lowerText = text.toLowerCase(); // Преобразуем текст в нижний регистр
     const parts = lowerText.split(/\s+/); // Разделяем сообщение на части по пробелам
@@ -4127,7 +4128,7 @@ bot.action('finance_open_bank', async (ctx) => {
   }
 });
 
-bot.action(/^bank_(home|deposit|loan|admin(?:_simulation|_(?:toggle|apply)_(?:loans|deposits)_[01]_\d{1,19})?|history(?:_\d{1,19})?|make_(?:withdraw|repay|tax)|confirm_\d{1,16})$/, async (ctx) => {
+bot.action(/^bank_(home|deposit|loan|admin(?:_simulation|_(?:toggle|apply)_(?:loans|deposits)_[01]_\d{1,19})?|history(?:_\d{1,19})?|make_(?:withdraw|repay|tax)|confirm_\d{1,16}|help_(?:home|deposit|loan)|choose_(?:deposit|loan)|input_(?:deposit|loan|repay)|amount_(?:deposit|loan)_\d{1,19})$/, async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, () => handleBankCallback(ctx, ctx.match[1]));
   }

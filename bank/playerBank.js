@@ -15,9 +15,19 @@ const btn = Markup.button.callback;
 const keys = rows => Markup.inlineKeyboard(rows);
 const back = () => [btn('⬅️ Банк', 'bank_home')];
 const products = { loans: 'кредиты', deposits: 'вклады' };
+const amountPrompts = {
+  deposit: 'Сколько PF положить на вклад?',
+  loan: 'Сколько PF взять в кредит?',
+  repay: 'Сколько PF вернуть банку?',
+};
+const explanations = {
+  home: '🏦 Банк F Bot\n\nВклад — вы кладёте свои PF на 7 суток и получаете проценты.\nКредит — банк даёт вам PF сейчас, а вы возвращаете их с процентами за 7 суток.\nНалог — добровольный платёж. В «Истории» видны ваши операции.',
+  deposit: 'Вы кладёте свои PF на 7 суток. Деньги, которые вы положили, называются суммой вклада. Проценты — это дополнительные PF, которые приходят на основной баланс каждые сутки.\n\nНапример, если положить 10 000 PF, через 7 суток можно забрать эти 10 000 PF. Проценты выплачиваются отдельно. Если добавить деньги позже, для нового взноса начнутся свои 7 суток.',
+  loan: 'Вы получаете PF сейчас. За 7 суток нужно вернуть полученные деньги и доплату банку — проценты. Например, если получили 10 000 PF, а бот показал «К возврату 10 200 PF», нужно вернуть всего 10 200 PF. Можно платить частями.\n\nЕсли вовремя полностью вернуть кредит на всю доступную сумму, в следующий раз можно взять больше. Если пропустить срок, появится отметка «Должник» и исходящие переводы будут закрыты до погашения.',
+};
 const sectionTitles = {
   bank_deposit: 'Взнос во вклад', bank_withdraw: 'Вывод вклада', bank_interest: 'Проценты по вкладу',
-  bank_loan: 'Кредит', bank_repay: 'Погашение кредита', bank_tax: 'Добровольный налог',
+  bank_loan: 'Кредит', bank_repay: 'Возврат кредита', bank_tax: 'Налог',
   bank_dice: 'Комиссия Dice', bank_capital_transfer: 'Перевод в капитал', bank_capital_mint: 'Эмиссия в капитал',
   bank_loan_interest: 'Получено процентов по кредитам',
 };
@@ -34,7 +44,7 @@ const errors = {
   BANK_ACTIVE_LOAN: 'Сначала погасите действующий кредит.',
   BANK_NO_LOAN: 'У вас нет открытого кредита.',
   BANK_PAYMENT_TOO_HIGH: 'Платёж превышает остаток долга.',
-  BANK_TAX_ZERO: 'Для добровольного налога нужно не менее 10 PF на двух балансах.',
+  BANK_TAX_ZERO: 'Налог — 0 PF. Оплачивать нечего.',
   BANK_NOTHING_TO_WITHDRAW: 'Доступных к выводу частей вклада пока нет.',
   BANK_ADMIN_ONLY: 'Управление банком доступно главному администратору.',
   BANK_SETTINGS_INVALID: 'Проверьте формат ставки, переключателя или кредитных ступеней.',
@@ -81,34 +91,39 @@ async function showBank(ctx, section = 'home') {
     if (section === 'deposit') {
       const lines = [
         '💰 Вклад на 7 суток', 'Ставка новых взносов — ' + rate(rates.deposit) + ' за 7 суток.',
-        'Тело вклада — ' + money(deposits.principal), 'Доступно к выводу — ' + money(deposits.available),
+        'Вы положили — ' + money(deposits.principal), 'Можно забрать сейчас — ' + money(deposits.available),
         'Осталось выплатить процентов — ' + money(deposits.remaining_interest),
       ];
-      if (deposits.next_maturity) lines.push('Следующее разблокирование — ' + money(nextAmount) + ' · ' + date(deposits.next_maturity));
-      if (Number(settings.deposits_open)) lines.push('Чтобы пополнить вклад, отправьте «банк вклад 200к».');
-      else lines.push('Новые взносы пока закрыты.');
-      return ctx.reply(lines.join('\n'), keys([[btn('Вывести доступное', 'bank_make_withdraw')], back()]));
+      if (deposits.next_maturity) lines.push('Сможете забрать ещё ' + money(nextAmount) + ' · ' + date(deposits.next_maturity));
+      if (!Number(settings.deposits_open)) lines.push('Новые вклады пока закрыты.');
+      return ctx.reply(lines.join('\n'), keys([
+        [btn('Сделать вклад', 'bank_choose_deposit'), btn('Забрать доступное', 'bank_make_withdraw')],
+        [btn('Как работает вклад?', 'bank_help_deposit')], back(),
+      ]));
     }
     if (section === 'loan') {
       const steps = JSON.parse(settings.loan_steps);
       const index = Math.min(Number(tier), steps.length - 1);
       const lines = ['💳 Кредит на 7 суток', 'Ставка новых кредитов — ' + rate(rates.loan) + ' за 7 суток.',
-        'Ступень ' + (index + 1) + ' · потолок ' + money(steps[index])];
+        'Сейчас можно взять до ' + money(steps[index])];
       const rows = [];
       if (loan) {
         lines.push('Осталось погасить ' + money(loanDue(loan)), 'Срок — ' + date(loan.due_ms));
         if (Number(loan.due_ms) <= Date.now()) lines.push('⚠️ Должник · исходящие переводы заблокированы.');
-        lines.push('Частичный платёж: «банк погасить 10к».');
         rows.push([btn('Погасить полностью', 'bank_make_repay')]);
-      } else if (Number(settings.loans_open)) lines.push('Чтобы запросить кредит, отправьте «банк кредит 50к».');
-      else lines.push('Новые кредиты пока закрыты.');
-      return ctx.reply(lines.join('\n'), keys([...rows, back()]));
+        rows.push([btn('Вернуть часть', 'bank_input_repay')]);
+      } else {
+        if (!Number(settings.loans_open)) lines.push('Новые кредиты пока закрыты.');
+        rows.push([btn('Оформить кредит', 'bank_choose_loan')]);
+      }
+      return ctx.reply(lines.join('\n'), keys([...rows, [btn('Как работает кредит?', 'bank_help_loan')], back()]));
     }
     const rows = [[btn('Вклад', 'bank_deposit'), btn('Кредит', 'bank_loan')],
       [btn('Налог', 'bank_make_tax'), btn('История', 'bank_history')],
+      [btn('Как работает банк?', 'bank_help_home')],
       [btn('⬅️ Финансы', 'finance_menu')]];
-    if (mainAdmin(ctx)) rows.splice(2, 0, [btn('Управление банком', 'bank_admin')]);
-    return ctx.reply('🏦 Банк myBot\nКлючевая ставка — ' + rate(rates.key) + ' за 7 суток.', keys(rows));
+    if (mainAdmin(ctx)) rows.splice(3, 0, [btn('Управление банком', 'bank_admin')]);
+    return ctx.reply('🏦 Банк F Bot\nВклад — ' + rate(rates.deposit) + ' дохода за 7 суток.\nКредит — ' + rate(rates.loan) + ' доплаты за 7 суток.', keys(rows));
   });
 }
 
@@ -121,9 +136,35 @@ async function quoteBankAction(ctx, kind, input) {
     let text = sectionTitles['bank_' + kind] + ' — ' + money(quote.amount) + '.';
     if (kind === 'deposit') text += '\nСрок — 7 суток.\nПроценты за весь срок — ' + money(quote.interest) + ' (' + rate(quote.rate) + ').';
     if (kind === 'loan') text += '\nСрок — 7 суток.\nК возврату — ' + money(BigInt(quote.amount) + BigInt(quote.interest)) + ' (' + rate(quote.rate) + ').';
-    if (kind === 'tax') text += '\nОсновной баланс — ' + money(quote.mainPart) + '.\nКарта — ' + money(quote.cardPart) + '.\nВзнос добровольный.';
-    return ctx.reply(text, keys([[btn('✅ Подтвердить', 'bank_confirm_' + eventId)], back()]));
+    if (kind === 'tax') {
+      text = 'Ваш баланс — ' + money(BigInt(quote.mainBefore) + BigInt(quote.cardBefore)) +
+        '.\nОплатите налог — 10% вашего состояния: ' + money(quote.amount) + '.';
+    }
+    return ctx.reply(text, keys([[btn(kind === 'tax' ? 'Оплатить налог' : '✅ Подтвердить', 'bank_confirm_' + eventId)], back()]));
   });
+}
+
+async function chooseBankAmount(ctx, kind) {
+  return withBank(ctx, async () => {
+    const { settings, loan, tier } = await db.getBankOverview(uid(ctx));
+    if (kind === 'loan' && loan) return ctx.reply(errors.BANK_ACTIVE_LOAN, keys([back()]));
+    if (kind === 'loan' && !Number(settings.loans_open)) return ctx.reply(errors.BANK_LOANS_PAUSED, keys([back()]));
+    if (kind === 'deposit' && !Number(settings.deposits_open)) return ctx.reply(errors.BANK_DEPOSITS_PAUSED, keys([back()]));
+    const steps = JSON.parse(settings.loan_steps);
+    const limit = BigInt(steps[Math.min(Number(tier), steps.length - 1)]);
+    const presets = kind === 'deposit' ? [10000n, 50000n, 200000n] : [10000n, 25000n, limit].filter(value => value <= limit);
+    const buttons = [...new Set(presets)].map(value => btn(money(value), 'bank_amount_' + kind + '_' + value));
+    return ctx.reply(amountPrompts[kind], keys([buttons, [btn('Своя сумма', 'bank_input_' + kind)], back()]));
+  });
+}
+
+async function handleBankAmountReply(ctx) {
+  const reply = ctx.message.reply_to_message;
+  if (!ctx.botInfo || reply?.from?.id !== ctx.botInfo.id || !/^\s*\d/.test(ctx.message.text)) return false;
+  const kind = Object.keys(amountPrompts).find(key => reply.text === amountPrompts[key] + '\nОтветьте на это сообщение суммой, например 10к.');
+  if (!kind) return false;
+  await quoteBankAction(ctx, kind, ctx.message.text.trim());
+  return true;
 }
 
 async function confirmBankAction(ctx, eventId) {
@@ -158,13 +199,13 @@ async function showBankAdmin(ctx) {
     const { reserve, settings, loans, maturities, flows } = await db.getBankAdministration();
     const rates = bankRates(settings);
     const lines = [
-      '🏦 Управление банком',
+      '🏦 Банк F Bot · управление',
       'Деньги — ' + money(reserve.cash),
       'Защищено для вкладчиков — ' + money(reserve.reserved),
       'Свободно — ' + money(BigInt(reserve.cash) - BigInt(reserve.reserved)),
       'Фантомный баланс — ' + money(loans.overdue) + ' · должников ' + loans.debtors,
-      'Тело выданных кредитов — ' + money(loans.principal) + ' · договоров ' + loans.total,
-      'Ближайшие 7 суток · основной долг по вкладам ' + money(maturities.principal) + ', проценты ' + money(maturities.interest),
+      'Осталось вернуть по кредитам без процентов — ' + money(loans.principal) + ' · договоров ' + loans.total,
+      'Ближайшие 7 суток · возврат взносов ' + money(maturities.principal) + ', проценты ' + money(maturities.interest),
       'Ключевая ' + rate(rates.key) + ' · вклад ' + rate(rates.deposit) + ' · кредит ' + rate(rates.loan) + ' за 7 суток.',
       'Ступени · ' + JSON.parse(settings.loan_steps).map(money).join(' → '),
       'Кредиты ' + (Number(settings.loans_open) ? 'открыты' : 'закрыты') + ' · вклады ' + (Number(settings.deposits_open) ? 'открыты' : 'закрыты'),
@@ -263,9 +304,21 @@ async function handleBankCallback(ctx, payload) {
   if (payload.startsWith('confirm_')) return confirmBankAction(ctx, payload.slice(8));
   if (payload.startsWith('history')) return showBankHistory(ctx, payload.slice(8) || undefined);
   if (payload.startsWith('make_')) return quoteBankAction(ctx, payload.slice(5));
+  if (payload.startsWith('help_')) return withBank(ctx, () => {
+    const section = payload.slice(5);
+    return ctx.reply(explanations[section], keys([[btn('⬅️ Назад', 'bank_' + section)]]));
+  });
+  if (payload.startsWith('choose_')) return chooseBankAmount(ctx, payload.slice(7));
+  if (payload.startsWith('input_')) return withBank(ctx, () => ctx.reply(
+    amountPrompts[payload.slice(6)] + '\nОтветьте на это сообщение суммой, например 10к.',
+    { reply_markup: { force_reply: true, input_field_placeholder: 'Сумма в PF' } }));
+  if (payload.startsWith('amount_')) {
+    const [, kind, amount] = payload.split('_');
+    return quoteBankAction(ctx, kind, amount);
+  }
   if (payload === 'admin') return showBankAdmin(ctx);
   if (payload.startsWith('admin_')) return handleBankAdminCallback(ctx, payload);
   return showBank(ctx, payload);
 }
 
-module.exports = { showBank, handleBankCommand, handleBankCallback };
+module.exports = { showBank, handleBankCommand, handleBankCallback, handleBankAmountReply };
