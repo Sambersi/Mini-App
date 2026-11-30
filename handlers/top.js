@@ -3,6 +3,7 @@ const { getUserById, getUserStatuses, toggleHyperlink, isHyperlinkDisabled, getC
 const { topReferralsHandler } = require('./referralSystem'); // Импортируем обработчики
 const { getTopDonators } = require('./donationStats');
 const { createCanvas, loadImage } = require('canvas');
+const { drawNickname } = require('../utils/drawNickname');
 const path = require('path');
 const fs = require('fs');
 const os = require('os'); // Системная temp-папка
@@ -146,9 +147,9 @@ async function generateTopImage(topPlayers) {
 
         // Получаем данные пользователя
         const user = await getUserById(player.id);
-        const username = user?.username || `User${user.numeric_id}`;
+        const username = user?.username || player.username || 'Игрок';
         const cardDetails = await getCardDetails(player.id); // Предполагается, что эта функция возвращает данные карты
-        const cardNumber = cardDetails.card_number;
+        const cardNumber = cardDetails?.card_number || 'Нет данных';
 
         // Определяем позиции текста в зависимости от типа скина
         const isNoCropSkin = noCropSkins.includes(skinFileName);
@@ -160,12 +161,12 @@ async function generateTopImage(topPlayers) {
         ctx.font = `${settings.bigUsernameFontSize}px Arial`;
         ctx.fillStyle = '#FFFFFF'; // Цвет текста (белый)
         ctx.textAlign = 'left'; // Выравнивание текста
-        ctx.fillText(username, bigUsernamePosition.x, bigUsernamePosition.y);
+        await drawNickname(ctx, username, bigUsernamePosition.x, bigUsernamePosition.y, settings.bigUsernameFontSize);
 
         // Устанавливаем стиль текста для обычного никнейма
         ctx.font = `${settings.usernameFontSize}px Arial`;
         ctx.fillStyle = '#000000'; // Цвет текста (черный)
-        ctx.fillText(username, usernamePosition.x, usernamePosition.y);
+        await drawNickname(ctx, username, usernamePosition.x, usernamePosition.y, settings.usernameFontSize);
 
         // Устанавливаем стиль текста для номера карты
         ctx.font = `${settings.cardNumberFontSize}px Arial`;

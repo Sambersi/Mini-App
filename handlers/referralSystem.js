@@ -1,11 +1,11 @@
 
-const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 //referralSystem.js
 const {
   getUserById,
   createUserOrUpdate,
   updateUserBalance,
   getReferralsByReferrerId,
+  getReferralLeaderboard,
   getUserByNumericId,
   isHyperlinkDisabled,
   updateReferralBonusAmount,
@@ -24,9 +24,9 @@ const { Markup } = require('telegraf');
 const { isAdmin } = require('../admin/addBalance'); // Из папки admin
 const { handlePartnershipCommand } = require('../handlers/rules');
 const path = require('path');
-const topPfImagePath = path.join(__dirname, '..', 'images', 'top_refs.png');
 const fs = require('fs');
 const { createCanvas, loadImage } = require('canvas');
+const { drawNickname } = require('../utils/drawNickname');
 
 
 // Функция для создания ссылки на пользователя с учетом анонимности
@@ -441,54 +441,6 @@ function getPlural(count) {
   return 'ов';
 }
 
-async function getTopReferrals(adminId = null) {
-  try {
-    // Получаем всех пользователей
-    const allUsers = await getAllUsers();
-
-    // Формируем массив с количеством рефералов для каждого пользователя
-    const referralCounts = await Promise.all(
-      allUsers.map(async (user) => {
-        // Исключаем администратора, если указан adminId
-        if (adminId && user.id === adminId) return null;
-
-        // Исключаем пользователей без numeric_id
-        if (!user.numeric_id) return null;
-
-        // Получаем количество рефералов пользователя
-        const referrals = await getReferralsByReferrerId(user.id);
-        console.log(`[DEBUG] Рефералы для пользователя ${user.id}:`, referrals);
-
-        // Фильтруем рефералов: учитываем только тех, кто завершил регистрацию
-        const registeredReferrals = referrals.filter((referral) => {
-          // Если колонка is_registered отсутствует или равна NULL, считаем пользователя зарегистрированным
-          return referral.is_registered !== false; // true или NULL
-        });
-        console.log(`[DEBUG] Зарегистрированные рефералы для пользователя ${user.id}:`, registeredReferrals);
-
-        return {
-          userId: user.id,
-          username: user.username || `Пользователь${user.id}`,
-          referralCount: registeredReferrals.length,
-        };
-      })
-    );
-
-    // Фильтруем null (исключенные администраторы и пользователи без numeric_id) и сортируем по количеству рефералов
-    const sortedReferrals = referralCounts
-      .filter((item) => item !== null) // Убираем null
-      .sort((a, b) => b.referralCount - a.referralCount); // Сортируем по убыванию
-
-    console.log('Общий топ рефералов:', sortedReferrals);
-
-    // Возвращаем массив (даже если он пуст)
-    return sortedReferrals;
-  } catch (error) {
-    console.error('❌ Ошибка при получении топа рефералов:', error);
-    throw error;
-  }
-}
-
 // Функция для преобразования числа в эмодзи
 function numberToEmoji(number) {
   const emojiDigits = [
@@ -505,8 +457,6 @@ function numberToEmoji(number) {
 }
 
 async function generateTopReferralsImage(topReferrals) {
-  try {
-      console.log('Начинаем генерацию изображения топа рефералов...');
 
       // Загружаем фоновое изображение
       const topRefsImagePath = path.join(__dirname, '..', 'images', 'top_refs.jpg'); // Путь к шаблону для топа рефералов
@@ -596,14 +546,12 @@ async function generateTopReferralsImage(topReferrals) {
           // Получаем имя скина
           const skinFileName = await getSelectedSkinFileName(userIdString);
           if (!skinFileName) {
-              console.warn(`⚠️ Скин не найден для пользователя с ID: ${userIdString}`);
               continue;
           }
 
           // Загружаем изображение скина
           const skinPath = path.join(__dirname, '..', 'images', skinFileName);
           if (!fs.existsSync(skinPath)) {
-              console.warn(`⚠️ Файл скина не найден: ${skinPath}`);
               continue;
           }
           const originalSkin = await loadImage(skinPath);
@@ -656,7 +604,6 @@ async function generateTopReferralsImage(topReferrals) {
           const username = referral.username || `User${userId}`;
           const cardNumber = referral.cardNumber || 'Номер карты не указан';
 
-          console.log(`Данные пользователя ${userId}: username="${username}", cardNumber=${cardNumber}.`);
 
           // Определяем позиции текста в зависимости от типа скина
           const isNoCropSkin = noCropSkins.includes(skinFileName);
@@ -667,20 +614,17 @@ async function generateTopReferralsImage(topReferrals) {
           // Устанавливаем стиль текста для обычного никнейма
           ctx.font = `${setting.usernameFontSize}px Arial`;
           ctx.fillStyle = '#000000'; // Цвет текста (белый)
-          ctx.fillText(username, usernamePosition.x, usernamePosition.y);
-          console.log(`Обычный никнейм нарисован: "${username}" (позиция: ${usernamePosition.x}, ${usernamePosition.y}).`);
+          await drawNickname(ctx, username, usernamePosition.x, usernamePosition.y, setting.usernameFontSize);
 
           // Устанавливаем стиль текста для большого никнейма
           ctx.font = `${setting.bigUsernameFontSize}px Arial`;
           ctx.fillStyle = '#FFFFFF'; // Цвет текста (белый)
-          ctx.fillText(username, bigUsernamePosition.x, bigUsernamePosition.y);
-          console.log(`Большой никнейм нарисован: "${username}" (позиция: ${bigUsernamePosition.x}, ${bigUsernamePosition.y}).`);
+          await drawNickname(ctx, username, bigUsernamePosition.x, bigUsernamePosition.y, setting.bigUsernameFontSize);
 
           // Устанавливаем стиль текста для номера карты
           ctx.font = `${setting.cardNumberFontSize}px Arial`;
           ctx.fillStyle = '#000000'; // Цвет текста ()
           ctx.fillText(cardNumber, cardNumberPosition.x, cardNumberPosition.y);
-          console.log(`Номер карты нарисован: "${cardNumber}" (позиция: ${cardNumberPosition.x}, ${cardNumberPosition.y}).`);
       }
 
       // Добавляем наложение дополнительных изображений
@@ -702,26 +646,7 @@ async function generateTopReferralsImage(topReferrals) {
           ctx.drawImage(additionalImage, position.x, position.y, size.width, size.height);
       }
 
-      // Сохраняем изображение во временную папку
-      const outputPath = path.join(__dirname, '..', 'temp', `top_referrals_${Date.now()}.png`);
-      const out = fs.createWriteStream(outputPath);
-      const stream = canvas.createPNGStream();
-      stream.pipe(out);
-
-      return new Promise((resolve, reject) => {
-          out.on('finish', () => {
-              console.log(`Изображение успешно сохранено: ${outputPath}`);
-              resolve(outputPath);
-          });
-          out.on('error', (error) => {
-              console.error('Ошибка при сохранении изображения:', error);
-              reject(error);
-          });
-      });
-  } catch (error) {
-      console.error('Ошибка при генерации изображения топа рефералов:', error);
-      throw error;
-  }
+      return canvas.toBuffer('image/png');
 }
 
 // Функция для скругления углов изображения (более вытянутые и острые углы)
@@ -753,113 +678,48 @@ function roundImageCorners(ctx, width, height, radius) {
 
 async function topReferralsHandler(ctx) {
   try {
-      // Проверяем, что ctx.from существует
-      if (!ctx.from || !ctx.from.id) {
-          console.error('❌ Ошибка: ctx.from или ctx.from.id не определены.');
-          return ctx.reply('❌ Ошибка: невозможно определить отправителя.');
-      }
+    if (ctx.callbackQuery) await ctx.answerCbQuery().catch(() => {});
+    const playerId = String(ctx.from.id);
+    const rows = await getReferralLeaderboard(playerId);
+    if (!rows.length) return ctx.reply('Список рефералов пуст.');
 
-      const callingUserId = ctx.from.id.toString(); // ID пользователя, вызвавшего команду
-      let userPosition = null; // Переменная для хранения позиции пользователя
-      let userReferrals = null; // Переменная для хранения количества рефералов пользователя
+    const link = row => createUserLink(row.telegram_id, row.username, row.disable_hyperlink);
+    const personalRank = rows.find(row => row.telegram_id === playerId);
+    const caller = personalRank || {
+      telegram_id: playerId,
+      username: (await getUserById(playerId))?.username,
+      disable_hyperlink: await isHyperlinkDisabled(playerId),
+    };
+    const rowText = row => `${numberToEmoji(row.position)} ${link(row)} — ${row.referrals_count} реферал${getPlural(row.referrals_count)}`;
+    const top = rows.filter(row => row.position <= 10);
+    let message = `🏆 ${link(caller)}, топ рефералов:\n\n${top.map(rowText).join('\n')}`;
+    if (!personalRank || personalRank.position > 10) {
+      message += '\n\n—————————————\n' + (personalRank ? rowText(personalRank) : 'Вы еще не пригласили ни одного реферала.');
+    }
 
-      // Получаем всех рефералов без ограничений
-      const allReferrals = await getTopReferrals(null); // Получаем всех рефералов без исключения администратора
-
-      // Проверяем, что список рефералов не пуст
-      if (!allReferrals || allReferrals.length === 0) {
-          console.error('❌ Список рефералов пуст.');
-          return ctx.reply('Список рефералов пуст.');
-      }
-
-      // Находим позицию вызывающего пользователя в полном списке
-      const userIndex = allReferrals.findIndex((r) => r.userId?.toString() === callingUserId);
-      if (userIndex !== -1) {
-          userPosition = userIndex + 1;
-          userReferrals = allReferrals[userIndex].referralCount || 0;
-          console.log(`Найдена позиция пользователя: ${userPosition}, количество рефералов: ${userReferrals}`);
-      } else {
-          console.warn(`⚠️ Пользователь (${callingUserId}) не найден в списке рефералов.`);
-      }
-
-      // Получаем данные вызывающего пользователя
-      const callingUser = await getUserById(callingUserId);
-      if (!callingUser) {
-          console.error(`❌ Ошибка: пользователь с ID ${callingUserId} не найден в базе данных.`);
-          return ctx.reply('Произошла ошибка. Попробуйте позже.');
-      }
-
-      // Проверяем состояние гиперссылки для вызывающего пользователя
-      const disableHyperlinkCallingUser = (await isHyperlinkDisabled(callingUserId));
-      const callingUserLink = createUserLink(
-          callingUserId,
-          callingUser?.username || 'Неизвестный',
-          disableHyperlinkCallingUser
-      );
-
-      // Начинаем формировать сообщение с обращением к пользователю
-      let message = `🏆 ${callingUserLink}, топ рефералов:\n\n`;
-
-      // Добавляем список топ-рефералов (только первые 10)
-      (await __asyncDbArray("forEach", allReferrals.slice(0, 10), async (referral, index) => {
-          if (!referral || typeof referral !== 'object') {
-              console.warn(`⚠️ Пропущен некорректный элемент в списке рефералов (индекс: ${index}).`);
-              return;
-          }
-
-          const position = index === 9 ? '🔟' : `${index + 1}️⃣`; // 🔟 для 10-го места
-          const username = referral.username || `User${referral.userId}`;
-          const disableHyperlink = (await isHyperlinkDisabled(referral.userId)); // Проверяем состояние гиперссылки для текущего игрока
-          const userLink = createUserLink(referral.userId, username, disableHyperlink); // Гиперссылка на пользователя
-          const pluralSuffix = getPlural(referral.referralCount || 0); // Склонение слова "реферал"
-
-          message += `${position} ${userLink} — ${referral.referralCount || 0} реферал${pluralSuffix}\n`;
-      }));
-
-      // Если пользователь не входит в топ-10, добавляем его место в конце
-      if (userPosition > 10) {
-          const pluralSuffix = getPlural(userReferrals || 0); // Склонение слова "реферал"
-          const disableHyperlink = (await isHyperlinkDisabled(callingUserId)); // Проверяем состояние гиперссылки для вызывающего пользователя
-          const userLink = createUserLink(
-              callingUserId,
-              callingUser?.username || 'Неизвестный',
-              disableHyperlink
-          );
-          const positionEmoji = numberToEmoji(userPosition); // Преобразуем позицию в эмодзи
-
-          message += `\n—————————————\n${positionEmoji} ${userLink} — ${userReferrals || 0} реферал${pluralSuffix}`;
-      } else if (userPosition === null) {
-          // Если пользователь вообще не имеет рефералов
-          message += `\n—————————————\nВы еще не пригласили ни одного реферала.`;
-      }
-
-      // === ЕДИНАЯ КЛАВИАТУРА ДЛЯ ВСЕХ ТОПОВ ===
-      const keyboard = {
+    const options = {
+      parse_mode: 'HTML',
+      reply_markup: {
         inline_keyboard: [
           [{ text: '⭐️ Топ донатеров', callback_data: 'top_donators' }],
           [{ text: '👥 Топ рефералов', callback_data: 'top_referrals' }],
           [{ text: '🍬 Топ по конфетам', callback_data: 'candy_top' }],
         ],
-      };
-
-      // Генерируем изображение топа рефералов
-      const topImagePath = await generateTopReferralsImage(allReferrals.slice(0, 3)); // Первые 3 реферала
-
-      // Отправляем изображение с текстом и кнопками
-      await ctx.replyWithPhoto(
-          { source: topImagePath },
-          {
-              caption: message, // Текст теперь является подписью к изображению
-              parse_mode: 'HTML',
-              reply_markup: keyboard,
-          }
-      );
-
-      // Удаляем временный файл изображения
-      fs.unlinkSync(topImagePath);
+      },
+    };
+    try {
+      const source = await generateTopReferralsImage(top.slice(0, 3).map(row => ({
+        userId: row.telegram_id,
+        username: row.username,
+      })));
+      await ctx.replyWithPhoto({ source }, { ...options, caption: message });
+    } catch (error) {
+      console.warn('[REFERRAL_TOP] Photo unavailable:', error.code || error.name);
+      await ctx.reply(message, options);
+    }
   } catch (error) {
-      console.error('Ошибка при обработке команды "топ рефералов":', error);
-      await ctx.reply('Произошла ошибка. Попробуйте позже.');
+    console.error('[REFERRAL_TOP] Request failed:', error.code || error.name);
+    await ctx.reply('Произошла ошибка. Попробуйте позже.');
   }
 }
 
@@ -982,7 +842,6 @@ module.exports = {
   referralLinkHandler,
   referralsListHandler: handleMyReferrals,
   handleReferralRegistration,
-  getTopReferrals,
   topReferralsHandler,
   handleRefInfo,
   generateReferralLink,

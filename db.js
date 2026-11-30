@@ -1384,6 +1384,24 @@ function getReferralsByReferrerId(referrerId) {
   return stmt.all(referrerId, cutoffDate);
 }
 
+function getReferralLeaderboard(playerId) {
+  return db.prepare(`
+    WITH ranks AS (
+      SELECT p.id AS telegram_id, p.username, p.disable_hyperlink,
+             COALESCE(r.n,0) AS referrals_count,
+             ROW_NUMBER() OVER (ORDER BY COALESCE(r.n,0) DESC,p.rowid) AS position
+      FROM users p
+      LEFT JOIN (
+        SELECT referrer_id, COUNT(*) AS n FROM users
+        WHERE is_registered=1 OR registration_date<?
+        GROUP BY referrer_id
+      ) r ON r.referrer_id=p.id
+      WHERE p.numeric_id<>0
+    )
+    SELECT * FROM ranks WHERE position<=10 OR telegram_id=? ORDER BY position
+  `).all(Date.parse('2025-06-23')/1000,String(playerId));
+}
+
 
 // Функция для получения пользователя по username
 function getUserByUsername(username) {
@@ -6868,6 +6886,7 @@ module.exports = {
   getActiveModeInChat,
   addChat,
   getReferralsByReferrerId, // Добавляем новую функцию для реферальной системы
+  getReferralLeaderboard,
   getUserByUsername,
   getPlayerIdsByNickname,
   getAllUsers,

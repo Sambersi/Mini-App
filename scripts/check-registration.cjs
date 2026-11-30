@@ -537,6 +537,13 @@ async function runRegistrationChecks(env=process.env){
     assert.equal(physicsPlayer.balance,0);
     checks++;
     const archiveId=settingsId;
+    const referralLeaderboard=await service.getReferralLeaderboard(referrer);
+    const referralPosition=referralLeaderboard.find(row=>row.telegram_id===referrer);
+    assert.equal(referralPosition.referrals_count,(await service.getReferralsByReferrerId(referrer)).length);
+    assert.ok(referralLeaderboard.length<=11);
+    assert.ok(referralLeaderboard.every((row,index)=>index===0||row.position>referralLeaderboard[index-1].position));
+    const personalRank=(await service.getReferralLeaderboard(archiveId)).find(row=>row.telegram_id===archiveId);
+    assert.equal(personalRank.telegram_id,archiveId);
     const archiveNickname='Fixture Archive';
     await service.updateUsername(archiveId,archiveNickname);
     assert.deepEqual((await service.getPlayerIdsByNickname(archiveNickname)).map(Number),[666]);
@@ -562,6 +569,7 @@ async function runRegistrationChecks(env=process.env){
     assert.equal(await service.isAccountArchived(archiveId),true);
     assert.equal(await service.getUserById(archiveId),null);
     assert.equal(await service.getUserByNumericId(666),null);
+    assert.ok(!(await service.getReferralLeaderboard(archiveId)).some(row=>row.telegram_id===archiveId));
     assert.deepEqual(await service.getPlayerIdsByNickname(archiveNickname),[]);
     assert.ok(!(await service.getPhysicsPlayers()).some(row=>row.id===archiveId));
     assert.equal((await service.getUserStatuses(archiveId)).length,0);

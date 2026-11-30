@@ -43,6 +43,24 @@ function createProfileViews(runtime,reads,{now=()=>Date.now()}={}){
     async getSeasonalReferralsByReferrerId(id){return many('SELECT p.telegram_id AS id,p.display_name AS username,p.registered AS is_registered,p.registration_ts AS registration_date FROM players p JOIN '+referrals+' r ON r.player_id=p.telegram_id WHERE r.referrer_id=? AND p.archived_at_ms IS NULL AND p.registered=1 AND p.registration_ts>=? ORDER BY '+order,[String(id),CUTOFF]);},
     async getReferralCount(id){return compatibleNumber((await runtime.one('SELECT COUNT(*) AS n FROM '+referrals+' r JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.referrer_id=?',[String(id)])).n);},
     async getReferralCountPm(id){return api.getReferralCount(id);},
+    async getReferralLeaderboard(playerId){
+      return many(`
+        WITH ranks AS (
+          SELECT p.telegram_id, p.display_name AS username, s.disable_hyperlink,
+                 COALESCE(r.n,0) AS referrals_count,
+                 ROW_NUMBER() OVER (ORDER BY COALESCE(r.n,0) DESC,${order}) AS position
+          FROM players p ${preferences}
+          LEFT JOIN (
+            SELECT referrer_id, COUNT(*) AS n FROM ${referrals} r
+            JOIN players child ON child.telegram_id=r.player_id
+            WHERE child.archived_at_ms IS NULL AND (child.registered=1 OR child.registration_ts<?)
+            GROUP BY referrer_id
+          ) r ON r.referrer_id=p.telegram_id
+          WHERE p.archived_at_ms IS NULL AND p.numeric_id<>0
+        )
+        SELECT * FROM ranks WHERE position<=10 OR telegram_id=? ORDER BY position
+      `,[CUTOFF,String(playerId)],{booleans:['disable_hyperlink']});
+    },
     async getReferrerId(id){return (await runtime.one('SELECT r.referrer_id FROM '+referrals+' r LEFT JOIN players p ON p.telegram_id=r.referrer_id WHERE r.player_id=? AND p.archived_at_ms IS NULL',[String(id)]))?.referrer_id||null;},
     async getTopReferrers(){return many('SELECT '+identity+',COALESCE(r.n,0) AS referrals_count FROM players p'+preferences+' LEFT JOIN (SELECT referrer_id,COUNT(*) AS n FROM '+referrals+' r JOIN players child ON child.telegram_id=r.player_id AND child.archived_at_ms IS NULL GROUP BY referrer_id) r ON r.referrer_id=p.telegram_id WHERE p.archived_at_ms IS NULL ORDER BY referrals_count DESC,p.telegram_id LIMIT 12',[],{booleans:['disable_hyperlink']});},
     // The source SQLite GROUP BY + DESC sort emits equal seasonal counts in

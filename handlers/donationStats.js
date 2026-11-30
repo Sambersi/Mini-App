@@ -3,6 +3,7 @@ const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 //donationStats.js
 const { getUserById, getTopDonatorsFromDatabase, isHyperlinkDisabled, getSelectedSkinFileName, getCardDetails } = require('../db');
 const { createCanvas, loadImage } = require('canvas');
+const { drawNickname } = require('../utils/drawNickname');
 
 const path = require('path');
 const fs = require('fs');
@@ -168,7 +169,7 @@ async function generateTopDonatorsImage(topDonators) {
 
         // Получаем данные пользователя
         const user = await getUserById(donator.id);
-        const username = user?.username || `User${user.numeric_id}`;
+        const username = user?.username || donator.username || 'Игрок';
         const cardDetails = await getCardDetails(donator.id); // Получаем данные карты
         const cardNumber = cardDetails?.card_number || 'Нет данных'; // Номер карты или заглушка
 
@@ -182,12 +183,12 @@ async function generateTopDonatorsImage(topDonators) {
         ctx.font = `${settings.bigUsernameFontSize}px Arial`;
         ctx.fillStyle = '#FFFFFF'; // Цвет текста (белый)
         ctx.textAlign = 'left'; // Выравнивание текста
-        ctx.fillText(username, bigUsernamePosition.x, bigUsernamePosition.y);
+        await drawNickname(ctx, username, bigUsernamePosition.x, bigUsernamePosition.y, settings.bigUsernameFontSize);
 
         // Устанавливаем стиль текста для обычного никнейма
         ctx.font = `${settings.usernameFontSize}px Arial`;
         ctx.fillStyle = '#000000'; // Цвет текста (черный)
-        ctx.fillText(username, usernamePosition.x, usernamePosition.y);
+        await drawNickname(ctx, username, usernamePosition.x, usernamePosition.y, settings.usernameFontSize);
 
         // Устанавливаем стиль текста для номера карты
         ctx.font = `${settings.cardNumberFontSize}px Arial`;
