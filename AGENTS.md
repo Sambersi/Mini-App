@@ -1,6 +1,6 @@
 # Работа с myBot
 
-Перед работой прочитать docs/PROJECT_STATE.md. Для миграции также прочитать docs/migration/PLAN.md, docs/migration/HOST_CHECKPOINTS.md и docs/migration/MANUAL_TESTS.md; маршруты искать в docs/migration/ROUTES.md и исходниках. Факты документации сверять с текущим коммитом. Новые указания пользователя имеют приоритет.
+Начать с `docs/PROJECT_STATE.md`. Для задач по базе прочитать нужные разделы `docs/DATABASES.md` и `docs/migration/HANDOFF.md`. Маршруты проверять в `docs/migration/ROUTES.md` и исходниках. Остальные документы открывать по текущей задаче. Факты сверять с текущим коммитом. Новые указания пользователя имеют приоритет.
 
 ## Сохранение поведения
 
