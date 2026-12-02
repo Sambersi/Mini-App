@@ -6,7 +6,7 @@
   <title>F Bot — Ещё</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261203-2">
+  <link rel="stylesheet" href="../../tg.css?v=20261203-4">
 </head>
 <body>
 <div class="mobile-screen" data-page="еще">
@@ -34,6 +34,12 @@
               <button id="promo-submit" class="bonus-card__btn" type="submit" disabled>Активировать</button>
             </form>
             <p id="promo-result" class="info-card__text" role="status"></p>
+          </div>
+        </details>
+        <details id="settings" class="more-item">
+          <summary class="more-link">Настройки</summary>
+          <div class="more-item__body">
+            <label class="sound-setting">Звуки колеса <input id="wheel-sound-enabled" type="checkbox" role="switch"></label>
           </div>
         </details>
         <button id="more-retry" class="more-item more-link hidden" type="button">Повторить проверку доступа</button>
@@ -82,6 +88,7 @@
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="more.js?v=20261203-2"></script>
+<script data-cfasync="false" src="../../wheel-sound.js?v=20261203-4"></script>
+<script data-cfasync="false" src="more.js?v=20261203-4"></script>
 </body>
 </html>

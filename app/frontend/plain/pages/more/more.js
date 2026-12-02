@@ -1,4 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const sound = $('wheel-sound-enabled');
+  const syncSound = () => { sound.checked = wheelSound.isEnabled(); };
+  syncSound();
+  sound.addEventListener('change', () => wheelSound.setEnabled(sound.checked));
+  window.addEventListener('pageshow', syncSound);
   const privacy = $('privacy-link');
   const loadPrivacy = fetch('/api/v2/links').then(async response => {
     if (!response.ok) throw new Error('Privacy link unavailable');

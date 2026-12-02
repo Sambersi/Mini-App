@@ -155,6 +155,10 @@ test('mobile player profile preserves exact balances and opens the journal with 
       assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
       assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-peg").length'), 0);
       assert.equal(await browser.evaluate('document.querySelectorAll("#wheel-disc .wheel-peg").length'), title === 'Мегаколесо' ? 0 : 8);
+      if (title === 'Бонусное колесо') {
+        await browser.waitFor('Math.abs(parseFloat(document.getElementById("wheel-arrow").style.transform.slice(7))) > 1');
+        assert.equal(await browser.evaluate('document.getElementById("bonus-dialog").classList.contains("is-spin")'), false);
+      }
       await browser.evaluate('document.getElementById("wheel-spin").click()');
       if (title === 'Бонусное колесо') {
         await browser.waitFor('Math.abs(parseFloat(document.getElementById("wheel-arrow").style.transform.slice(7))) > 1');
@@ -172,7 +176,11 @@ test('mobile player profile preserves exact balances and opens the journal with 
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }
     await browser.waitFor('!document.getElementById("more-tech").classList.contains("hidden") && !document.getElementById("more-links").classList.contains("hidden")');
-    assert.equal(await browser.evaluate('document.querySelectorAll(".more-list > details").length'), 2);
+    assert.equal(await browser.evaluate('document.querySelectorAll(".more-list > details").length'), 3);
+    await browser.evaluate('document.querySelector("#settings summary").click(); document.querySelector("#wheel-sound-enabled").click()');
+    assert.equal(await browser.evaluate('localStorage.getItem("fbot-wheel-sound")'), 'off');
+    await browser.evaluate('document.querySelector("#wheel-sound-enabled").click()');
+    assert.equal(await browser.evaluate('localStorage.getItem("fbot-wheel-sound")'), 'on');
     assert.equal(await browser.evaluate('document.getElementById("privacy-link").href'), 'https://fixture.example/privacy');
     await browser.evaluate('document.getElementById("privacy-link").click()');
     assert.equal(await browser.evaluate('window.policyOpened'), 'https://fixture.example/privacy');

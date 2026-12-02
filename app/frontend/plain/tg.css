@@ -108,6 +108,12 @@ body { min-height: 0; }
 .more-item > summary::after { content: ''; flex: 0 0 7px; height: 7px; margin-inline-end: 2px; border: solid #dccdff; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 .more-item[open] > summary::after { transform: rotate(225deg); }
 .more-item__body { display: grid; gap: 8px; padding: 0 12px 12px; }
+.sound-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.sound-setting input { appearance: none; margin: 0; flex: 0 0 40px; height: 23px; border: 1px solid #b8a6d7; border-radius: 20px; background: #180f2a; padding: 3px; cursor: pointer; }
+.sound-setting input::before { content: ''; display: block; height: 15px; width: 15px; border-radius: 50%; background: #dccdff; transition: transform 160ms ease; }
+.sound-setting input:checked { background: #dccdff; }
+.sound-setting input:checked::before { background: #352054; transform: translateX(17px); }
+.sound-setting input:focus-visible { outline: 2px solid #dccdff; outline-offset: 3px; }
 #promo-submit { width: 100%; margin: 0; box-shadow: none; }
 #promo-submit.promo-submit--ready { box-shadow: 0 0 15px #ffffffbf, inset 0 0 15px white; }
 #promo-submit:disabled { cursor: default; }

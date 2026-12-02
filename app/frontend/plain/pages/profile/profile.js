@@ -7,7 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('wheel-spin').addEventListener('click', claimBonus);
   for (const id of ['wheel-close', 'wheel-done']) $(id).addEventListener('click', () => $('bonus-dialog').close());
   $('bonus-dialog').addEventListener('cancel', event => { if (claimingBonus) event.preventDefault(); });
-  $('bonus-dialog').addEventListener('close', () => $('bonus-btn').focus());
+  $('bonus-dialog').addEventListener('close', () => {
+    cancelAnimationFrame(idleFrame);
+    resetContact();
+    $('bonus-btn').focus();
+  });
 });
 
 const profileAmount = value => value == null ? '—' : BigInt(value).toLocaleString('ru-RU');
@@ -70,6 +74,11 @@ let bonusState;
 let bonusReadyAt = 0;
 let bonusTimer;
 let claimingBonus = false;
+let idleFrame;
+let wheelRotation = 0;
+let wheelContact;
+let displayedWheel;
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 
 function renderBonus(status) {
   bonusState = status;
@@ -125,6 +134,8 @@ function frameFor(mega) {
 }
 
 function setupWheel(sectors, mega) {
+  resetContact();
+  displayedWheel = { sectors, mega };
   $('wheel-title').textContent = mega ? 'Мегаколесо' : 'Бонусное колесо';
   $('wheel-frame').src = frameFor(mega);
   $('wheel-arrow').classList.toggle('hidden', mega);
@@ -151,22 +162,81 @@ function openBonus() {
   $('wheel-spin').disabled = false;
   $('wheel-reward').classList.add('hidden');
   $('wheel-message').textContent = 'Крути и выигрывай';
+  wheelSound.unlock();
+  wheelRotation = 0;
   setupWheel(bonusState.sectors, bonusState.nextIsMega);
   dialog.showModal();
+  if (!motionPreference.matches) {
+    let previous;
+    function idle(timestamp) {
+      if (!dialog.open) return;
+      const elapsed = Math.min(32, timestamp - (previous ?? timestamp));
+      previous = timestamp;
+      turnWheel(wheelRotation + elapsed * 0.016, elapsed, displayedWheel.mega, false);
+      idleFrame = requestAnimationFrame(idle);
+    }
+    idleFrame = requestAnimationFrame(idle);
+  }
 }
 
-async function animateBonus(sector, mega) {
+function resetContact() {
+  wheelContact?.peg?.classList.remove('is-contact');
+  $('wheel-arrow').style.removeProperty('transform');
+  wheelContact = undefined;
+}
+
+function turnWheel(angle, elapsed, mega, spinning) {
   const disc = $('wheel-disc');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const direction = angle < wheelRotation ? -1 : angle > wheelRotation ? 1 : (wheelContact?.direction ?? 1);
+  const crossing = Math.floor(angle * direction / bonusSectorDegrees + 0.5);
+  const state = wheelContact ??= { direction, crossing, tilt: 0, velocity: 0, glow: 0 };
+  if (direction === state.direction && crossing !== state.crossing) {
+    const strength = Math.min(1, Math.abs(angle - wheelRotation) / Math.max(elapsed, 1) / 0.5);
+    if (!mega || spinning) wheelSound.tick(strength);
+    if (!mega) {
+      state.peg?.classList.remove('is-contact');
+      const index = direction > 0 ? -crossing : crossing - 1;
+      state.peg = disc.querySelectorAll('.wheel-peg')[(index % 8 + 8) % 8];
+      state.peg?.classList.add('is-contact');
+      state.glow = 75;
+      state.velocity = -direction * (125 + 115 * strength);
+    }
+  }
+  state.direction = direction;
+  state.crossing = crossing;
+  if (!mega) {
+    // Integrate the damped spring in small steps so slow frames preserve the rebound.
+    for (let remaining = elapsed; remaining > 0; remaining -= 8) {
+      const dt = Math.min(8, remaining) / 1000;
+      state.velocity += (-470 * state.tilt - 14 * state.velocity) * dt;
+      state.tilt += state.velocity * dt;
+    }
+    state.glow -= elapsed;
+    if (state.glow <= 0) state.peg?.classList.remove('is-contact');
+    $('wheel-arrow').style.transform = `rotate(${state.tilt}deg)`;
+  }
+  wheelRotation = angle;
+  disc.style.transform = `rotate(${angle}deg)`;
+}
+
+async function animateBonus(sector, mega, sectors) {
+  const disc = $('wheel-disc');
+  const reduce = motionPreference.matches;
   const angle = (360 - sector * bonusSectorDegrees) % 360;
-  const cssRotation = getComputedStyle(disc).transform;
+  cancelAnimationFrame(idleFrame);
   $('bonus-dialog').classList.add('is-spin');
   if (!reduce) {
-    const matrix = cssRotation === 'none' ? null : new DOMMatrixReadOnly(cssRotation);
-    const initial = matrix ? (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360 : 0;
-    const target = angle + (mega ? 6 : 5) * 360;
-    await rotateToSector(disc, initial, target, mega);
+    const prizes = sectors.map(value => BigInt(value));
+    const best = prizes.reduce((highest, prize) => prize > highest ? prize : highest);
+    // When the best prize is adjacent, approach the real winning sector from that side.
+    const direction = prizes[sector] < best && prizes[(sector + 7) % 8] === best &&
+      prizes[(sector + 1) % 8] !== best ? -1 : 1;
+    const initial = wheelRotation;
+    const distance = ((angle - initial) * direction % 360 + 360) % 360;
+    const target = initial + direction * (distance + (mega ? 6 : 5) * 360);
+    await rotateToSector(initial, target, direction, mega);
   }
+  resetContact();
   disc.style.transform = `rotate(${angle}deg)`;
   disc.querySelectorAll('.wheel-label')[sector]?.classList.add('wheel-label--winner');
   disc.style.setProperty('--wheel-highlight', `${(sector - 0.5) * bonusSectorDegrees}deg`);
@@ -174,40 +244,34 @@ async function animateBonus(sector, mega) {
   if (!reduce) await new Promise(resolve => setTimeout(resolve, 900));
 }
 
-function rotateToSector(disc, initial, target, mega) {
-  const arrow = $('wheel-arrow');
+function rotateToSector(initial, target, direction, mega) {
   const lamps = $('wheel-lamps').children;
-  const duration = mega ? 4400 : 3600;
+  const duration = mega ? 5600 : 4800;
+  const edge = target - direction * (bonusSectorDegrees / 2 + 5);
   let started;
   let previous;
-  let tilt = 0;
-  let velocity = 0;
   let nextFlash = 0;
 
   return new Promise(resolve => {
     function frame(timestamp) {
       started ??= timestamp;
-      const elapsed = Math.min(0.032, (timestamp - (previous ?? timestamp)) / 1000);
+      const elapsed = Math.min(32, timestamp - (previous ?? timestamp));
       previous = timestamp;
       const progress = Math.min(1, (timestamp - started) / duration);
-      const angle = initial + (target - initial) * (1 - (1 - progress) ** 5);
-      disc.style.transform = `rotate(${angle}deg)`;
+      const approach = Math.min(1, progress / 0.8);
+      const settle = Math.max(0, (progress - 0.8) / 0.2);
+      const angle = initial + (edge - initial) * (1 - (1 - approach) ** 3) +
+        (target - edge) * settle ** 2 * (3 - 2 * settle);
+      turnWheel(angle, elapsed, mega, true);
 
       if (mega && timestamp >= nextFlash) {
         for (const lamp of lamps) lamp.classList.toggle('is-lit', Math.random() < 0.32);
         nextFlash = timestamp + 160;
-      } else if (!mega) {
-        const phase = (angle / bonusSectorDegrees + 0.5) % 1;
-        const springTarget = phase < 0.18 ? -11 * (1 - phase / 0.18) : 0;
-        velocity += (320 * (springTarget - tilt) - 16 * velocity) * elapsed;
-        tilt += velocity * elapsed;
-        arrow.style.transform = `rotate(${tilt}deg)`;
       }
 
       if (progress < 1) requestAnimationFrame(frame);
       else {
         for (const lamp of lamps) lamp.classList.remove('is-lit');
-        arrow.style.removeProperty('transform');
         resolve();
       }
     }
@@ -219,6 +283,7 @@ async function claimBonus() {
   if (claimingBonus || !bonusState) return;
   const dialog = $('bonus-dialog');
   const spinButton = $('wheel-spin');
+  wheelSound.unlock();
   claimingBonus = true;
   spinButton.disabled = $('wheel-close').disabled = true;
   $('wheel-message').textContent = 'Получаем результат…';
@@ -237,15 +302,20 @@ async function claimBonus() {
       return;
     }
     if (Number.isInteger(result.sector)) {
-      setupWheel(result.resultSectors, result.isMega);
+      if (displayedWheel.mega !== result.isMega ||
+          displayedWheel.sectors.join() !== result.resultSectors.join()) {
+        setupWheel(result.resultSectors, result.isMega);
+      }
       $('wheel-message').textContent = '';
-      await animateBonus(result.sector, result.isMega);
+      wheelSound.start();
+      await animateBonus(result.sector, result.isMega, result.resultSectors);
     }
     $('wheel-amount').textContent = profileAmount(result.amount);
     $('wheel-message').textContent = result.nominal && result.nominal !== result.amount ? 'Сработал лимит баланса.' : '';
     dialog.classList.add('is-result');
     spinButton.classList.add('hidden');
     $('wheel-reward').classList.remove('hidden');
+    wheelSound.reward(result.isMega);
     $('wheel-done').focus();
     loadProfile();
   } catch {
