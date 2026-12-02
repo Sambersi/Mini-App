@@ -30,6 +30,8 @@ async function serve(t) {
   app.get('/api/admin/check/1234', (req, res) => res.json({ isAdmin: true }));
   app.post('/api/admin/session', (req, res) => res.status(req.body.password === 'fixture' ? 200 : 401).json({ token: 'fixture-session' }));
   app.get('/api/admin/tech/overview', (req, res) => res.json({ players: '1', balances: [], apiMemoryBytes: 1048576 }));
+  app.post('/api/admin/tech/promos/preview', (req, res) => res.sendFile(path.resolve(__dirname, '../images/promo_fat.png')));
+  app.post('/api/admin/tech/promos', (req, res) => res.status(req.body.template === 'fat' ? 201 : 400).json({ success: true }));
   app.post('/api/v2/promo', (req, res) => res.json({ prizeAmount: '250', prizeType: 'balance' }));
   app.get('/api/v2/links', (req, res) => res.json({ privacyPolicy: 'https://fixture.example/privacy' }));
   app.get('/api/admin/logs/double', (req, res) => res.json({
@@ -159,14 +161,13 @@ test('mobile player profile preserves exact balances and opens the journal with 
       await browser.evaluate(`document.querySelector('.bottom-nav a[href*="/${tab}/"]').click()`);
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }
-    await browser.waitFor('!!document.getElementById("admin-enter") && !document.getElementById("more-links").classList.contains("hidden")');
-    await browser.waitFor('!document.getElementById("privacy-link").classList.contains("hidden")');
-    await browser.evaluate('document.querySelector("#privacy summary").click()');
+    await browser.waitFor('!document.getElementById("more-tech").classList.contains("hidden") && !document.getElementById("more-links").classList.contains("hidden")');
+    assert.equal(await browser.evaluate('document.querySelectorAll(".more-list > details").length'), 2);
     assert.equal(await browser.evaluate('document.getElementById("privacy-link").href'), 'https://fixture.example/privacy');
     await browser.evaluate('document.getElementById("privacy-link").click()');
     assert.equal(await browser.evaluate('window.policyOpened'), 'https://fixture.example/privacy');
     assert.equal(await browser.evaluate('location.pathname.includes("/more/")'), true);
-    await browser.evaluate('document.querySelector("#privacy summary").click(); document.querySelector("#promo summary").click()');
+    await browser.evaluate('document.querySelector("#promo summary").click()');
     assert.equal(await browser.evaluate(`(() => {
       const button = document.getElementById('promo-submit');
       const panel = document.getElementById('more-links');
@@ -182,10 +183,24 @@ test('mobile player profile preserves exact balances and opens the journal with 
     await browser.evaluate('document.getElementById("promo-submit").click()');
     await browser.waitFor('document.getElementById("promo-result").textContent.includes("250 PF")');
     assert.equal(await browser.evaluate('document.getElementById("promo-submit").disabled'), true);
-    await browser.evaluate('document.querySelector("#more-tech summary").click(); document.getElementById("admin-enter").click()');
+    await browser.evaluate('document.getElementById("more-tech").click()');
     await browser.waitFor('document.readyState === "complete" && !!document.getElementById("tech-password")');
     await browser.evaluate('document.getElementById("tech-password").value = "fixture"; document.getElementById("tech-login").requestSubmit()');
     await browser.waitFor('document.getElementById("tech-content").textContent.includes("Статистика")');
+    await browser.evaluate('document.querySelector("[data-tech=manage]").click()');
+    await browser.waitFor('Array.from(document.querySelectorAll("#tech-content button")).some(button => button.textContent === "Создать промокод")');
+    await browser.evaluate(`(() => {
+      Array.from(document.querySelectorAll("#tech-content button")).find(button => button.textContent === "Создать промокод").click();
+      const form = document.querySelector("#tech-detail-body form");
+      Object.assign(form.elements.name, { value: 'FIXTURE' });
+      form.elements.count.value = '2';
+      form.elements.amount.value = '250';
+      form.elements.template.value = 'fat';
+      form.requestSubmit();
+    })()`);
+    await browser.waitFor('document.querySelector(".tech-promo-image")?.naturalWidth > 0');
+    await browser.evaluate('document.querySelector("#tech-detail-footer button").click()');
+    await browser.waitFor('document.getElementById("tech-status").textContent.includes("Промокод создан")');
     await browser.evaluate('document.querySelector("[data-tech=logs]").click()');
     await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Нет записей")');
     await browser.evaluate('document.getElementById("mode-double").click()');

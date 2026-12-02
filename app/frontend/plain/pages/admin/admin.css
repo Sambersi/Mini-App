@@ -101,6 +101,7 @@
 .tech-detail-body p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tech-detail-body .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; border-bottom: 1px solid #ffffff22; }
 .tech-inline-error { color: #ffb8cf; margin-top: 8px; }
+.tech-promo-image { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: 8px; }
 .tech-detail-body > div > .tech-form { margin-top: 12px; }
 .tech-wheel-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; border: 1px solid #ffffff3b; border-radius: 10px; padding: 10px; }
 .tech-wheel-fields input { width: 100%; }

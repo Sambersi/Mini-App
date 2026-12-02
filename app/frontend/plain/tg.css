@@ -99,8 +99,10 @@ body { min-height: 0; }
 
 .more-links { align-items: stretch; flex-shrink: 0; }
 .more-links > h1 { margin-bottom: 14px; }
-.more-link { display: block; text-align: left; padding: 10px 12px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: #261748; color: #f5f3ff; text-decoration: none; font: inherit; font-size: 13px; cursor: pointer; }
-.more-item { border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: #261748; }
+.more-list { display: grid; }
+.more-link { display: block; text-align: left; padding: 12px; border: 0; background: transparent; color: #f5f3ff; text-decoration: none; font: inherit; font-size: 13px; cursor: pointer; }
+.more-link[aria-disabled="true"] { opacity: .65; cursor: default; }
+.more-list > .more-item { border-bottom: 1px solid rgba(255,255,255,.2); }
 .more-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: transparent; list-style: none; }
 .more-item > summary::-webkit-details-marker { display: none; }
 .more-item > summary::after { content: ''; flex: 0 0 7px; height: 7px; margin-inline-end: 2px; border: solid #dccdff; border-width: 0 1px 1px 0; transform: rotate(45deg); }

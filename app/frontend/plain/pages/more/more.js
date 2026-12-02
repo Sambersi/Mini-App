@@ -1,12 +1,11 @@
 document.addEventListener('DOMContentLoaded', () => {
   const privacy = $('privacy-link');
-  fetch('/api/v2/links').then(async response => {
+  const loadPrivacy = fetch('/api/v2/links').then(async response => {
     if (!response.ok) throw new Error('Privacy link unavailable');
     const { privacyPolicy } = await response.json();
     if (!privacyPolicy) throw new Error('Privacy link unavailable');
     privacy.href = privacyPolicy;
-    privacy.classList.remove('hidden');
-    $('privacy-status').classList.add('hidden');
+    privacy.removeAttribute('aria-disabled');
     privacy.addEventListener('click', event => {
       if (!TG?.openLink) return;
       try {
@@ -14,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
       } catch { /* Keep the new-tab link available in older clients. */ }
     });
-  }).catch(() => { $('privacy-status').textContent = 'Ссылка на политику пока недоступна.'; });
+  }).catch(() => { privacy.title = 'Ссылка пока недоступна.'; });
 
   async function revealMenu() {
     const retry = $('more-retry');
@@ -25,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       retry.classList.remove('hidden');
     } finally {
+      await loadPrivacy;
       retry.disabled = false;
       $('more-loading').classList.add('hidden');
       $('more-links').classList.remove('hidden');

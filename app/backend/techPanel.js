@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../../db');
 const { canUserPerformAction, isTechAdmin, isAdminRole } = require('../../admin/blacklistManagement');
 const { requiredRoles } = require('../../src/services/promoRedemption');
+const { renderPromoImage, savePromoImage } = require('../../handlers/generatePromoImage');
 
 const isId = value => typeof value === 'string' && /^[1-9]\d{0,15}$/.test(value);
 const isInt64 = value => typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n;
@@ -12,8 +13,8 @@ const roles = ['Главный админ', 'Тех администратор',
 const prizes = ['balance', 'df_balance', 'npf_shares', 'container_type_3', 'tickets'];
 
 function route(handler) {
-  return async (req, res) => {
-    try { await handler(req, res); }
+  return async (req, res, next) => {
+    try { await handler(req, res, next); }
     catch (error) {
       console.error('[TECH PANEL] Request failed:', error.code || error.name);
       res.sendStatus(503);
@@ -141,16 +142,32 @@ module.exports = function createTechPanel({ notify, mainAdmin }) {
     res.json({ until, delivered });
   }));
 
-  router.post('/promos', route(async (req, res) => {
-    const { name, count, prize, amount, role } = req.body ?? {};
-    if (!text(name, 100) || !isInt64(count) || !isInt64(amount) || !prizes.includes(prize) ||
+  async function preparePromo(req, res, next) {
+    const { name, count, prize, amount, role, template = 'auto' } = req.body ?? {};
+    if (!text(name, 100) || Buffer.byteLength(name.trim()) > 245 || /[<>:"/\\|?*\u0000-\u001f]/u.test(name) ||
+        !isInt64(count) || !isInt64(amount) || !prizes.includes(prize) || !['auto', 'default', 'fat'].includes(template) ||
         (role !== '0' && (typeof role !== 'string' || !Object.hasOwn(requiredRoles, role)))) return res.sendStatus(400);
     const actor = req.auth.userId;
     if (actor !== mainAdmin && !(await db.getUserStatuses(actor)).includes('Тех администратор')) return res.sendStatus(403);
+    const image = await renderPromoImage({ name: name.trim(), value: BigInt(count), prizeAmount: BigInt(amount),
+      prizeType: prize, forceTemplate: template === 'auto' ? null : template });
+    res.locals.promo = { name: name.trim(), count, prize, amount, role, template, actor, image };
+    next();
+  }
+
+  router.post('/promos/preview', route(preparePromo), (req, res) => {
+    res.set('Cache-Control', 'no-store').type('png').send(res.locals.promo.image);
+  });
+
+  router.post('/promos', route(preparePromo), route(async (req, res) => {
+    const { name, count, prize, amount, role, template, actor, image } = res.locals.promo;
     const result = await db.transaction(async () => {
-      const created = await db.createPromo(name.trim(), count, prize, amount, actor, Number(role));
-      if (created.success) await audit({ type: 'tech_promo_create', actorUserId: actor, action: 'Создан промокод',
-        ref: name.trim(), amount, currency: prize, payload: { count, role } });
+      const created = await db.createPromo(name, count, prize, amount, actor, Number(role));
+      if (created.success) {
+        await audit({ type: 'tech_promo_create', actorUserId: actor, action: 'Создан промокод',
+          ref: name, amount, currency: prize, payload: { count, role, template } });
+        await savePromoImage(name, image);
+      }
       return created;
     });
     res.status(result.success ? 201 : 409).json(result);

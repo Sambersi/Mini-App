@@ -6,7 +6,7 @@
   <title>F Bot — Ещё</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261203-1">
+  <link rel="stylesheet" href="../../tg.css?v=20261203-2">
 </head>
 <body>
 <div class="mobile-screen" data-page="еще">
@@ -17,37 +17,28 @@
     </div>
     <div id="more-links" class="info-card glass-card more-links hidden">
       <h1 class="info-card__title">Ещё</h1>
-      <details id="about" class="more-item">
-        <summary class="more-link">О проекте</summary>
-        <div class="more-item__body">
-          <p class="info-card__text">F Bot — игровой бот Telegram. PF — игровая валюта, DF — донатная.</p>
-          <p class="info-card__text">Вопросы можно отправить в боте командой «репорт [текст]».</p>
-        </div>
-      </details>
-      <details id="privacy" class="more-item">
-        <summary class="more-link">Политика конфиденциальности</summary>
-        <div class="more-item__body">
-          <p id="privacy-status" class="info-card__text" role="status">Загрузка ссылки…</p>
-          <a id="privacy-link" class="more-link hidden" target="_blank" rel="noopener noreferrer">Открыть политику</a>
-        </div>
-      </details>
-      <details id="promo" class="more-item">
-        <summary class="more-link">Промокод</summary>
-        <div class="more-item__body">
-          <form id="promo-form">
-            <input id="promo-code" class="promo-input" aria-label="Промокод" placeholder="Введите код" maxlength="191" required>
-            <button id="promo-submit" class="bonus-card__btn" type="submit" disabled>Активировать</button>
-          </form>
-          <p id="promo-result" class="info-card__text" role="status"></p>
-        </div>
-      </details>
-      <button id="more-retry" class="more-link hidden" type="button">Повторить проверку доступа</button>
-      <details id="more-tech" class="more-item hidden">
-        <summary class="more-link">Техпанель</summary>
-        <div class="more-item__body">
-          <a id="admin-enter" class="more-link" href="../admin/">Войти в техпанель</a>
-        </div>
-      </details>
+      <div class="more-list">
+        <details id="about" class="more-item">
+          <summary class="more-link">О проекте</summary>
+          <div class="more-item__body">
+            <p class="info-card__text">F Bot — игровой бот Telegram. PF — игровая валюта, DF — донатная.</p>
+            <p class="info-card__text">Вопросы можно отправить в боте командой «репорт [текст]».</p>
+          </div>
+        </details>
+        <a id="privacy-link" class="more-item more-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Политика конфиденциальности</a>
+        <details id="promo" class="more-item">
+          <summary class="more-link">Промокод</summary>
+          <div class="more-item__body">
+            <form id="promo-form">
+              <input id="promo-code" class="promo-input" aria-label="Промокод" placeholder="Введите код" maxlength="191" required>
+              <button id="promo-submit" class="bonus-card__btn" type="submit" disabled>Активировать</button>
+            </form>
+            <p id="promo-result" class="info-card__text" role="status"></p>
+          </div>
+        </details>
+        <button id="more-retry" class="more-item more-link hidden" type="button">Повторить проверку доступа</button>
+        <a id="more-tech" class="more-item more-link hidden" href="../admin/">Техпанель</a>
+      </div>
     </div>
   </div>
 
@@ -91,6 +82,6 @@
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="more.js?v=20261203-1"></script>
+<script data-cfasync="false" src="more.js?v=20261203-2"></script>
 </body>
 </html>

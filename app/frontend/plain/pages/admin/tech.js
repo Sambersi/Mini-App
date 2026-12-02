@@ -82,16 +82,16 @@ const TechDetail = (() => {
     status(telegramInitData() ? message : 'Откройте F Bot из Telegram.');
   }
 
-  async function request(path, options) {
+  async function request(path, options, responseType = 'json') {
     const response = await fetch('/api/admin/tech/' + path, options);
     if (response.status === 401) lock('Введите пароль заново.');
     if (!response.ok) throw Object.assign(new Error('Request failed'), { status: response.status });
-    return response.json();
+    return response[responseType]();
   }
 
-  const post = (path, values) => request(path, {
+  const post = (path, values, responseType) => request(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
-  });
+  }, responseType);
 
   function reportError(error) {
     const labels = { 400: 'Проверьте введённые данные.', 403: 'Действие недоступно.', 404: 'Игрок не найден.',
@@ -136,7 +136,7 @@ const TechDetail = (() => {
     return node;
   }
 
-  function confirmed(title, description, submit) {
+  function confirmed(title, description, submit, image) {
     const active = TechDetail.current();
     const body = active ?? TechDetail.open(title);
     const footer = $('tech-detail-footer');
@@ -144,7 +144,7 @@ const TechDetail = (() => {
     const preview = element('p', description);
     const problem = element('p', '', 'tech-inline-error');
     problem.setAttribute('role', 'alert');
-    body.replaceChildren(preview, problem);
+    body.replaceChildren(preview, ...(image ? [image] : []), problem);
     const cancel = () => {
       if (!active) return TechDetail.close();
       body.replaceChildren(...saved);
@@ -317,18 +317,29 @@ const TechDetail = (() => {
 
   function promo(target) {
     const section = card('Создание промокода');
+    const templates = [['auto', 'Авто'], ['default', 'Обычный'], ['fat', 'Жирный']];
     section.append(form([
       field('Название', 'name', { max: 100 }), field('Активаций', 'count', { numeric: true, max: 19 }),
       field('Тип приза', 'prize', { choices: prizes }), field('Размер приза', 'amount', { numeric: true, max: 19 }),
       field('Статус получателя', 'role', { choices: promoRoles }),
-    ], 'Проверить промокод', (values, node) => {
+      field('Шаблон изображения', 'template', { choices: templates }),
+    ], 'Проверить промокод', async (values, node) => {
+      const png = await post('promos/preview', values, 'blob');
+      if (TechDetail.current() !== target) return;
+      const image = element('img', null, 'tech-promo-image');
+      image.alt = 'Предпросмотр промокода';
+      const url = URL.createObjectURL(png);
+      image.src = url;
+      try { await image.decode(); }
+      finally { URL.revokeObjectURL(url); }
+      if (TechDetail.current() !== target) return;
       const label = (choices, value) => choices.find(([key]) => key === value)?.[1];
       confirmed('Создать промокод', values.name + '\nАктиваций: ' + values.count + '\nПриз: ' + values.amount + ' ' + label(prizes, values.prize) +
         '\nСтатус: ' + label(promoRoles, values.role), async () => {
         await post('promos', values);
         node.reset();
         status('Промокод создан.');
-      });
+      }, image);
     }));
     target.append(section);
   }

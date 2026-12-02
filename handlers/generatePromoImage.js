@@ -2,6 +2,7 @@
 const { createCanvas, loadImage } = require('canvas');
 const path = require('path');
 const fs = require('fs');
+const { randomUUID } = require('node:crypto');
 
 // Пути к шаблонам промокодов
 const promoFatPath = path.join(__dirname, '../images/promo_fat.png');
@@ -20,6 +21,7 @@ const prizeTypeDisplay = {
   balance: 'PF',
   df_balance: 'DF',
   npf_shares: 'NPF-акция',
+  tickets: 'Билеты',
 };
 
 // ============================================================
@@ -211,7 +213,7 @@ function drawGuides(ctx, templateWidth, COORDS, isTimeBased) {
 }
 
 // Основная функция отрисовки
-async function drawPromoImage({ name, value, prizeAmount, prizeType, forceTemplate = null, isTimeBased = false, guides = false, outputPath }) {
+async function drawPromoImage({ name, value, prizeAmount, prizeType, forceTemplate = null, isTimeBased = false, guides = false }) {
   const templatePath = resolveTemplatePath(forceTemplate, isTimeBased, prizeType, prizeAmount);
   if (!fs.existsSync(templatePath)) {
     throw new Error(`Шаблон не найден: ${templatePath}`);
@@ -233,7 +235,7 @@ async function drawPromoImage({ name, value, prizeAmount, prizeType, forceTempla
   // --- 1. НАЗВАНИЕ ---
   ctx.font = name.length > COORDS.name.smallIfLongerThan ? COORDS.name.fontSmall : COORDS.name.font;
   const nameX = COORDS.name.x === null ? template.width / 2 : COORDS.name.x;
-  ctx.fillText(name, nameX, COORDS.name.y);
+  ctx.fillText(name, nameX, COORDS.name.y, template.width * 0.9);
 
   // --- 2. ПРИЗ ---
   const formattedPrizeType = prizeTypeDisplay[prizeType] || prizeType;
@@ -270,14 +272,31 @@ async function drawPromoImage({ name, value, prizeAmount, prizeType, forceTempla
     drawGuides(ctx, template.width, COORDS, isTimeBased);
   }
 
-  await saveCanvas(canvas, outputPath);
-  return outputPath;
+  return canvas;
+}
+
+async function renderPromoImage(data) {
+  const canvas = await drawPromoImage(data);
+  return new Promise((resolve, reject) => {
+    canvas.toBuffer((error, image) => error ? reject(error) : resolve(image), 'image/png');
+  });
+}
+
+async function savePromoImage(name, image) {
+  const temporary = path.join(promoImagesDir, `.${randomUUID()}.tmp`);
+  try {
+    await fs.promises.writeFile(temporary, image, { flag: 'wx' });
+    await fs.promises.rename(temporary, path.join(promoImagesDir, `${name}_promo.png`));
+  } finally {
+    await fs.promises.rm(temporary, { force: true });
+  }
 }
 
 async function generatePromoImage(name, value, prizeAmount, prizeType, forceTemplate = null, isTimeBased = false) {
   try {
     const outputPath = path.join(promoImagesDir, `${name}_promo.png`);
-    await drawPromoImage({ name, value, prizeAmount, prizeType, forceTemplate, isTimeBased, guides: false, outputPath });
+    const canvas = await drawPromoImage({ name, value, prizeAmount, prizeType, forceTemplate, isTimeBased });
+    await saveCanvas(canvas, outputPath);
     console.log(`[IMG] Промокод создан: ${outputPath}`);
     return outputPath;
   } catch (error) {
@@ -295,7 +314,8 @@ async function generatePromoTestImage(templateKey = 'default', sample = {}) {
     prizeType: sample.prizeType || 'balance',
   };
   const outputPath = path.join(promoImagesDir, `TEST_${templateKey}.png`);
-  await drawPromoImage({ ...data, forceTemplate: templateKey, isTimeBased, guides: true, outputPath });
+  const canvas = await drawPromoImage({ ...data, forceTemplate: templateKey, isTimeBased, guides: true });
+  await saveCanvas(canvas, outputPath);
   return outputPath;
 }
 
@@ -325,6 +345,8 @@ async function cleanupOrphanPromoImages() {
 
 module.exports = { 
   generatePromoImage, 
+  renderPromoImage,
+  savePromoImage,
   generatePromoTestImage, 
   cleanupOrphanPromoImages,
   TEXT_COORDS_DEFAULT,
