@@ -61,15 +61,15 @@ router.get('/bonus/status/:userId', ownPlayer(), async (req, res) => {
 
 router.post('/bonus/spin', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const { spin, userId } = req.body ?? {};
+  const { spin, userId, version } = req.body ?? {};
   if (userId !== undefined && String(userId) !== req.auth.userId) return res.sendStatus(403);
   if (typeof spin !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(spin)) return res.sendStatus(400);
   if (!claimWebBonus) return res.sendStatus(503);
   try {
     if (await isUserBanned(req.auth.userId)) return res.sendStatus(403);
-    const result = await claimWebBonus(req.auth.userId, BigInt(spin));
+    const result = await claimWebBonus(req.auth.userId, BigInt(spin), version);
     if (!result) return res.sendStatus(404);
-    return res.status({ COOLDOWN: 425, STALE: 409 }[result.error] || 200).json(result);
+    return res.status({ COOLDOWN: 425, STALE: 409, SETTINGS_CHANGED: 409 }[result.error] || 200).json(result);
   } catch {
     return res.sendStatus(503);
   }

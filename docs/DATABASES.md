@@ -19,6 +19,7 @@
 | PF, DF, деньги на карте и проводки | `wallets`, `wallet_entries`, `wallet_operations`. Актив и корзина различают PF/DF и main/card. |
 | Игровая крипта и сделки | BTC, ETH и GRAM находятся в `wallets` (`main`, масштаб 10⁸). Котировка и квитанция в `wallet_operations`, проводки в `wallet_entries`, история в `finance_log` (`crypto_buy`, `crypto_sell`). |
 | Банк PF | `bank_reserve` хранит реальные PF и защищённые обязательства. Условия версионируются в `bank_settings`, договоры в `bank_loans` и `bank_deposits`, ступени в `bank_credit_progress`, история и движения резерва в `bank_journal`. Просроченная задолженность считается из открытых договоров и не входит в реальный резерв. |
+| Суммы бонусных колёс Mini App | Версии в `web_bonus_wheel_settings` (032), результаты прокрутов в `wallet_operations`. |
 | Инвентарь и его история | `inventory_balances`, `inventory_entries`, `inventory_operations`. |
 | Каталог скинов и владение экземплярами | `skins`, `user_skins`. Серийный номер хранится в `user_skins.serial_number`. |
 | Карта, доступы, настройки, рефералы | `player_cards`, `player_roles`, `role_catalog`, `player_preferences`, `player_referrals` и профильные таблицы. |

@@ -14,11 +14,29 @@ async function serve(t) {
   app.use(express.json());
   app.get('/api/v2/user/1234', (req, res) => res.json({ username: 'Тестовый игрок', numeric_id: 42, balance: '9007199254740993', card_balance: 120, account_level: 4, df_balance: 100, topStatus: 'Player' }));
   app.get('/api/fortune/tickets/1234', (req, res) => res.json({ tickets: 2 }));
-  app.get('/api/v2/bonus/status/1234', (req, res) => res.json({ spin: '2', availableIn: 7200, progress: 2, megaEvery: 6 }));
+  let nextIsMega = false;
+  const sectors = ['100', '250', '500', '750', '1000', '2000', '3000', '5000'];
+  app.get('/api/v2/bonus/status/1234', (req, res) => res.json({
+    spin: nextIsMega ? '5' : '4', availableIn: 0, progress: nextIsMega ? 5 : 4,
+    megaEvery: 6, intervalSeconds: 10, nextIsMega, version: '1', sectors,
+  }));
+  app.post('/api/v2/bonus/spin', (req, res) => {
+    const mega = nextIsMega;
+    nextIsMega = !mega;
+    res.json({ spin: mega ? '6' : '5', progress: mega ? 0 : 5, availableIn: 0, megaEvery: 6,
+      intervalSeconds: 10, nextIsMega, version: '1', sectors, isMega: mega, amount: '250', sector: 1,
+      resultSectors: sectors, nominal: '250' });
+  });
   app.get('/api/admin/check/1234', (req, res) => res.json({ isAdmin: true }));
   app.post('/api/admin/session', (req, res) => res.status(req.body.password === 'fixture' ? 200 : 401).json({ token: 'fixture-session' }));
   app.get('/api/admin/tech/overview', (req, res) => res.json({ players: '1', balances: [], apiMemoryBytes: 1048576 }));
   app.get('/api/v2/links', (req, res) => res.json({ privacyPolicy: 'https://fixture.example/privacy' }));
+  app.get('/api/admin/logs/double', (req, res) => res.json({
+    pages: 1, rows: [{ round_id: 'fixture-round', start_ts: 1700000000000, status: 'finished', participants_count: 1 }],
+  }));
+  app.get('/api/admin/logs/double/round/fixture-round', (req, res) => res.json({
+    round: { start_ts: 1700000000000 }, bets: [], chats: [], participants: [],
+  }));
   app.get('/api/admin/logs/finance', (req, res) => res.json({ rows: [], pages: 1 }));
   app.get('/api/admin/logs/journals', (req, res) => res.json([
     { id: 'messages', label: 'Сообщения', hasTime: true, fields: { message_text: 'Текст' } },
@@ -110,27 +128,48 @@ test('mobile player profile preserves exact balances and opens the journal with 
     const base = await serve(t);
     const browser = await openBrowser({
       blockedUrls: ['*telegram.org/js/*'],
-      initScript: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"fixture",initDataUnsafe:{user:{id:1234}}}};',
+      initScript: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"fixture",openLink(url){window.policyOpened=url},initDataUnsafe:{user:{id:1234}}}};',
     });
     t.after(() => browser.close());
     await browser.navigate(base + '/v2/pages/profile/');
-    await browser.waitFor('!document.getElementById("admin-enter").classList.contains("hidden")');
+    await browser.waitFor('document.getElementById("nickname")?.textContent === "Тестовый игрок"');
     assert.equal(await browser.evaluate('document.getElementById("pf-amount").textContent.replace(/\\s/g, "")'), '9007199254740993');
-    assert.equal(await browser.evaluate('document.getElementById("card-amount").textContent'), '120');
+    assert.equal(await browser.evaluate('!!document.getElementById("card-amount")'), false);
     assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
-    await browser.waitFor('document.getElementById("bonus-btn")?.textContent.startsWith("Через")');
-    assert.match(await browser.evaluate('document.getElementById("bonus-btn").textContent'), /^Через (?:02:00:00|01:59:\d{2})$/);
-    for (const tab of ['referrals', 'donate', 'play', 'more', 'profile']) {
+    const widths = await browser.evaluate('[...document.querySelectorAll(".profile-card,.currency-card,.bonus-shell,.action-card:not(.hidden),.bottom-nav")].map(node=>node.getBoundingClientRect().width)');
+    assert.equal(new Set(widths).size, 1);
+    await browser.waitFor('document.getElementById("bonus-btn")?.textContent === "Забрать бонус"');
+    for (const title of ['Бонусное колесо', 'Мегаколесо']) {
+      await browser.evaluate('document.getElementById("bonus-btn").click()');
+      assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
+      await browser.evaluate('document.getElementById("wheel-spin").click()');
+      await browser.waitFor('!document.getElementById("wheel-reward").classList.contains("hidden")');
+      assert.equal(await browser.evaluate('document.getElementById("wheel-amount").textContent'), '250 PF');
+      await browser.evaluate('document.getElementById("wheel-done").click()');
+    }
+    for (const tab of ['referrals', 'donate', 'play', 'profile', 'more']) {
       await browser.evaluate(`document.querySelector('.bottom-nav a[href*="/${tab}/"]').click()`);
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }
-    await browser.waitFor('!document.getElementById("admin-enter").classList.contains("hidden")');
+    await browser.waitFor('!!document.getElementById("admin-enter") && !document.getElementById("more-links").classList.contains("hidden")');
+    await browser.waitFor('document.getElementById("privacy-link")?.target === "_blank"');
+    assert.equal(await browser.evaluate('document.getElementById("privacy-link").href'), 'https://fixture.example/privacy');
+    await browser.evaluate('document.getElementById("privacy-link").click()');
+    assert.equal(await browser.evaluate('window.policyOpened'), 'https://fixture.example/privacy');
+    assert.equal(await browser.evaluate('location.pathname.includes("/more/")'), true);
     await browser.evaluate('document.getElementById("admin-enter").click()');
-    await browser.waitFor('!!document.getElementById("tech-password")');
+    await browser.waitFor('document.readyState === "complete" && !!document.getElementById("tech-password")');
     await browser.evaluate('document.getElementById("tech-password").value = "fixture"; document.getElementById("tech-login").requestSubmit()');
     await browser.waitFor('document.getElementById("tech-content").textContent.includes("Статистика")');
     await browser.evaluate('document.querySelector("[data-tech=logs]").click()');
     await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Нет записей")');
+    await browser.evaluate('document.getElementById("mode-double").click()');
+    await browser.waitFor('!!document.querySelector("[data-round]")');
+    await browser.evaluate('document.querySelector("[data-round]").click()');
+    await browser.waitFor('document.getElementById("tech-detail-body").textContent.includes("Ставок")');
+    assert.equal(await browser.evaluate('document.getElementById("tech-detail").getBoundingClientRect().height > 100'), true);
+    await browser.evaluate('document.getElementById("tech-detail-close").click()');
+    assert.equal(await browser.evaluate('!!document.querySelector("[data-round]")'), true);
     await browser.evaluate('document.getElementById("mode-journals").click()');
     await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("<b>Первая запись</b>")');
     assert.equal(await browser.evaluate('!!document.querySelector("#logs-body b")'), false);

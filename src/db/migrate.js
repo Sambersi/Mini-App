@@ -73,9 +73,9 @@ async function applyAccountArchiveMigration(connection) {
   }
 }
 
-async function applyPlayerBankMigration(connection) {
+async function applyActiveMigration(connection, version) {
   const migrations = readMigrations();
-  const bank = migrations.find(m => m.version === 31);
+  const migration = migrations.find(item => item.version === version);
   const [[lock]] = await connection.query("SELECT GET_LOCK(CONCAT('mybot:bank:',SHA1(DATABASE())),5) AS acquired");
   if (Number(lock?.acquired) !== 1) throw Object.assign(new Error('Schema migration is locked'), { code: 'MIGRATION_LOCKED' });
   try {
@@ -83,16 +83,19 @@ async function applyPlayerBankMigration(connection) {
     if (Number(control?.runtime_active) !== 1) throw Object.assign(new Error('Target database is not activated'), { code: 'RUNTIME_NOT_ACTIVE' });
     const [versions] = await connection.query('SELECT version,checksum FROM schema_migrations');
     assertMigrationChecksums(versions, migrations);
-    if (!bank || !migrations.filter(m => m.version < 31).every(m => versions.some(row => Number(row.version) === m.version))) {
-      throw Object.assign(new Error('Bank requires the prior schema'), { code: 'MIGRATION_SCHEMA_INCOMPLETE' });
+    if (!migration || !migrations.filter(m => m.version < version).every(m => versions.some(row => Number(row.version) === m.version))) {
+      throw Object.assign(new Error('Upgrade requires the prior schema'), { code: 'MIGRATION_SCHEMA_INCOMPLETE' });
     }
-    if (versions.some(row => Number(row.version) === 31)) return false;
-    for (const statement of bank.statements) await connection.query(statement);
-    await connection.execute('INSERT INTO schema_migrations(version,checksum) VALUES (?,?)', [bank.version, bank.checksum]);
+    if (versions.some(row => Number(row.version) === version)) return false;
+    for (const statement of migration.statements) await connection.query(statement);
+    await connection.execute('INSERT INTO schema_migrations(version,checksum) VALUES (?,?)', [migration.version, migration.checksum]);
     return true;
   } finally {
     await connection.query("SELECT RELEASE_LOCK(CONCAT('mybot:bank:',SHA1(DATABASE())))");
   }
 }
 
-module.exports = { applyFoundation,applyAccountArchiveMigration,applyPlayerBankMigration };
+const applyPlayerBankMigration = connection => applyActiveMigration(connection, 31);
+const applyWebBonusMigration = connection => applyActiveMigration(connection, 32);
+
+module.exports = { applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };

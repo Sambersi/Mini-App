@@ -103,3 +103,8 @@ body { min-height: 0; }
 .more-section:target { display: flex; }
 #promo-form { display: grid; gap: 8px; }
 #promo-code { min-width: 0; padding: 9px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; color: #fff; background: #261748; }
+.more-loading { min-height: 192px; }
+.more-loading span { display: block; height: 32px; border-radius: 10px; background: #4b3472; }
+.more-links:not(.hidden) { animation: mini-ready 140ms ease-out; }
+@keyframes mini-ready { from { opacity: .6; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .more-links:not(.hidden) { animation: none; } }

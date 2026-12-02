@@ -6,8 +6,9 @@
   <title>F Bot — Профиль</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261202-2">
-  <link rel="stylesheet" href="profile.css?v=20261202-2">
+  <link rel="stylesheet" href="../../tg.css?v=20261202-3">
+  <link rel="stylesheet" href="../../wheel.css?v=20261202-3">
+  <link rel="stylesheet" href="profile.css?v=20261202-3">
 </head>
 <body>
 <div class="mobile-screen" data-page="профиль">
@@ -27,7 +28,6 @@
       <div class="profile-card__id">
         <span class="profile-card__id-label">id:</span>
         <span id="id-value" class="profile-card__id-value">—</span>
-        <span id="account-level"></span>
       </div>
     </div>
     <div class="profile-card__tickets">
@@ -60,38 +60,29 @@
       </button>
     </div>
 
-    <div class="action-card glass-card">
-      <div class="action-card__content">
-        <p class="action-card__title">Карта PF</p>
-        <p id="card-amount" class="currency-card__amount">—</p>
-      </div>
-    </div>
-
     <section class="bonus-shell" aria-labelledby="bonus-title">
       <div class="bonus-card glass-card profile-wheel">
         <div class="bonus-card__wheel-wrap" aria-hidden="true">
-          <img class="wheel-art" src="../../img/bonus-wheel.png" alt="">
+          <div class="profile-wheel-disc" id="bonus-preview"></div>
+          <img id="bonus-frame" class="profile-wheel-rim" src="../../img/bonus-frame.png" alt="">
         </div>
         <h2 id="bonus-title" class="bonus-card__title">Бонусное<br> колесо</h2>
-        <p class="bonus-card__description">Бонус каждые 2 часа. Каждый шестой — двойной.</p>
-        <div id="bonus-progress" class="bonus-card__progress" aria-label="Прогресс до двойного бонуса"></div>
+        <p id="bonus-description" class="bonus-card__description">Бонус каждые 2 часа. Каждый шестой — мега.</p>
+        <div id="bonus-progress" class="bonus-card__progress" aria-label="Прогресс до мегабонуса"></div>
         <button id="bonus-btn" class="bonus-card__btn" type="button" disabled>Загрузка…</button>
       </div>
     </section>
     <section class="bonus-shell" aria-labelledby="fortune-title">
       <div class="bonus-card glass-card profile-wheel">
         <div class="bonus-card__wheel-wrap" aria-hidden="true">
-          <img class="wheel-art" src="../../img/fortune-wheel.png" alt="">
+          <img class="profile-fortune-disc" src="../../img/КОЛЕСО_ФОРТУНА.png" alt="">
+          <img class="profile-wheel-rim" src="../../img/РАМКА_ФОРТУНА.png" alt="">
         </div>
         <h2 id="fortune-title" class="bonus-card__title">Колесо<br> фортуны</h2>
-        <p class="bonus-card__description">Пока закрыто</p>
+        <p class="bonus-card__description">Колесо за билеты пока закрыто.</p>
+        <button class="bonus-card__btn" type="button" disabled>Пока закрыто</button>
       </div>
     </section>
-
-    <a id="admin-enter" class="action-card glass-card profile-admin hidden" href="../admin/?from=profile">
-      <span class="action-card__title">Техпанель</span>
-      <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
-    </a>
 
     <div id="profile-feedback" class="action-card glass-card profile-feedback" role="status">
       <p id="profile-message">Загрузка профиля…</p>
@@ -157,8 +148,28 @@
   </div>
 </div>
 
+<dialog id="bonus-dialog" class="wheel-popup" aria-labelledby="wheel-title">
+  <button id="wheel-close" class="wheel-popup__close" aria-label="Закрыть" type="button">×</button>
+  <h2 id="wheel-title" class="wheel-popup__title">Бонусное колесо</h2>
+  <p id="wheel-message" class="wheel-popup__subtitle" role="status">Крути и выигрывай</p>
+  <div class="wheel-stage" aria-hidden="true">
+    <div class="wheel-pos" id="wheel-position">
+      <div id="wheel-disc" class="wheel-disc"></div>
+      <img id="wheel-frame" class="wheel-frame" src="../../img/bonus-frame.png" alt="">
+      <img id="wheel-arrow" class="wheel-arrow" src="../../img/стрелка.png" alt="">
+    </div>
+  </div>
+  <button id="wheel-spin" class="wheel-yellow wheel-spin" type="button">Крутить</button>
+  <div id="wheel-reward" class="wheel-reward hidden">
+    <p>Начислено</p>
+    <strong id="wheel-amount"></strong>
+    <button id="wheel-done" class="wheel-yellow" type="button">Забрать выигрыш</button>
+  </div>
+</dialog>
+
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
-<script data-cfasync="false" src="../../app.js?v=20261202-2"></script>
-<script data-cfasync="false" src="profile.js?v=20261202-2"></script>
+<script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
+<script data-cfasync="false" src="../../wheel.js?v=20261202-3"></script>
+<script data-cfasync="false" src="profile.js?v=20261202-3"></script>
 </body>
 </html>

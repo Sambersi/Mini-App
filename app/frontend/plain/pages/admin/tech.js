@@ -1,3 +1,32 @@
+const TechDetail = (() => {
+  let trigger;
+  let activeBody;
+  function open(title, message = '') {
+    const drawer = $('tech-detail');
+    if (drawer.classList.contains('hidden')) trigger = document.activeElement;
+    $('tech-detail-title').textContent = title;
+    activeBody = document.createElement('div');
+    activeBody.textContent = message;
+    $('tech-detail-body').replaceChildren(activeBody);
+    $('tech-detail-footer').replaceChildren();
+    drawer.classList.remove('hidden');
+    drawer.closest('main').classList.add('detail-open');
+    $('tech-detail-close').focus({ preventScroll: true });
+    return activeBody;
+  }
+  function close({ restore = true } = {}) {
+    const drawer = $('tech-detail');
+    drawer.classList.add('hidden');
+    drawer.closest('main').classList.remove('detail-open');
+    $('tech-detail-body').replaceChildren();
+    $('tech-detail-footer').replaceChildren();
+    if (restore) (trigger?.isConnected ? trigger : $('tech-section-title')).focus();
+    activeBody = undefined;
+    trigger = undefined;
+  }
+  return { open, close, current: () => activeBody };
+})();
+
 (() => {
   const sessionKey = 'fbot-tech-session';
   const prizes = [
@@ -16,6 +45,8 @@
     'Руководитель партнёрки': 'В боте: меню партнёрства.',
   };
   let active;
+  let canEditWheels = false;
+  let overviewRequest;
   let viewRequest = 0;
 
   function element(tag, value, className) {
@@ -46,7 +77,8 @@
     $('tech-content').replaceChildren();
     $('logs-body').replaceChildren();
     $('admin-health').textContent = '';
-    closeModal();
+    $('tech-layout').classList.add('hidden');
+    TechDetail.close({ restore: false });
     status(telegramInitData() ? message : 'Откройте F Bot из Telegram.');
   }
 
@@ -105,19 +137,36 @@
   }
 
   function confirmed(title, description, submit) {
-    const preview = card(title);
-    preview.append(element('p', description));
+    const active = TechDetail.current();
+    const body = active ?? TechDetail.open(title);
+    const footer = $('tech-detail-footer');
+    const saved = Array.from(body.childNodes);
+    const preview = element('p', description);
+    const problem = element('p', '', 'tech-inline-error');
+    problem.setAttribute('role', 'alert');
+    body.replaceChildren(preview, problem);
+    const cancel = () => {
+      if (!active) return TechDetail.close();
+      body.replaceChildren(...saved);
+      footer.replaceChildren();
+      body.querySelector('input,textarea,button')?.focus();
+    };
     const confirmButton = button('Подтвердить', async () => {
-      confirmButton.disabled = true;
-      try { await submit(); preview.remove(); }
-      catch (error) { reportError(error); }
-      finally { confirmButton.disabled = false; }
+      confirmButton.disabled = cancelButton.disabled = $('tech-detail-close').disabled = true;
+      problem.textContent = '';
+      try {
+        await submit();
+        if (TechDetail.current() === body) TechDetail.close();
+      } catch (error) {
+        problem.textContent = error.status === 409
+          ? 'Данные изменились. Откройте форму заново.' : 'Не удалось выполнить действие. Повторите попытку.';
+      } finally {
+        confirmButton.disabled = cancelButton.disabled = $('tech-detail-close').disabled = false;
+      }
     }, 'btn-mini');
-    preview.append(confirmButton, button('Отмена', () => preview.remove()));
-    $('tech-content').querySelector('[data-preview]')?.remove();
-    preview.dataset.preview = '';
-    $('tech-content').prepend(preview);
-    preview.scrollIntoView({ block: 'nearest' });
+    const cancelButton = button(active ? 'Назад к форме' : 'Отмена', cancel);
+    footer.replaceChildren(confirmButton, cancelButton);
+    confirmButton.focus();
   }
 
   function writeOverview(data, target) {
@@ -175,6 +224,7 @@
       records.append(pager);
     }
     await load();
+    return load;
   }
 
   function reports(target) {
@@ -198,12 +248,18 @@
           answer.append(element('summary', 'Посмотреть ответ'), element('p', (row.admin_username || '') + '\n' + row.admin_response));
           entry.append(answer);
         } else {
-          entry.append(form([field('Ответ', 'answer', { multiline: true, max: 2000 })], 'Проверить ответ', ({ answer }) => {
-            confirmed('Отправить ответ на репорт №' + row.id, answer, async () => {
-              const result = await post('reports/' + row.id, { answer });
-              await refresh();
-              status(result.delivered ? 'Ответ отправлен.' : 'Ответ сохранён. Telegram не доставил сообщение.');
-            });
+          entry.append(button('Ответить', () => {
+            const detail = TechDetail.open('Репорт №' + row.id);
+            detail.append(element('p', row.report_text),
+              form([field('Ответ', 'answer', { multiline: true, max: 2000 })], 'Проверить ответ', ({ answer }) => {
+                confirmed('Отправить ответ', answer, async () => {
+                  const result = await post('reports/' + row.id, { answer });
+                  entry.querySelector('button')?.remove();
+                  if (pending.checked) entry.remove();
+                  else entry.append(element('p', answer));
+                  status(result.delivered ? 'Ответ отправлен.' : 'Ответ сохранён. Telegram не доставил сообщение.');
+                });
+              }));
           }));
         }
         return entry;
@@ -223,18 +279,21 @@
         search = numericId;
         return refresh();
       }),
-      form([
-        field('ID игрока', 'numericId', { numeric: true, max: 16 }), field('Причина', 'reason', { max: 500 }),
-        field('Срок в часах', 'hours', { numeric: true, max: 4 }),
-      ], 'Проверить блокировку', (values, node) => {
-        confirmed('Заблокировать игрока', 'ID ' + values.numericId + ' · ' + values.hours + ' ч\n' + values.reason, async () => {
-          const result = await post('bans', { action: 'ban', ...values });
-          node.reset();
-          await refresh();
-          status('Блокировка до ' + new Date(result.until * 1000).toLocaleString('ru-RU') + (result.delivered ? '.' : '. Уведомление не доставлено.'));
-        });
+      button('Заблокировать игрока', () => {
+        const detail = TechDetail.open('Заблокировать игрока');
+        detail.append(form([
+          field('ID игрока', 'numericId', { numeric: true, max: 16 }), field('Причина', 'reason', { max: 500 }),
+          field('Срок в часах', 'hours', { numeric: true, max: 4 }),
+        ], 'Проверить блокировку', values => {
+          confirmed('Заблокировать игрока', 'ID ' + values.numericId + ' · ' + values.hours + ' ч\n' + values.reason, async () => {
+            const result = await post('bans', { action: 'ban', ...values });
+            status('Блокировка до ' + new Date(result.until * 1000).toLocaleString('ru-RU') + (result.delivered ? '.' : '. Уведомление не доставлено.'));
+            refreshCurrentPage?.().catch(() => {});
+          });
+        }));
       }),
     );
+    let refreshCurrentPage;
     const refresh = () => {
       holder.replaceChildren();
       return writePaged(holder, 'bans' + (search ? '?numericId=' + encodeURIComponent(search) : ''), row => {
@@ -246,12 +305,12 @@
         if (row.numeric_id != null) entry.append(button('Разблокировать', () => {
           confirmed('Снять блокировку', 'ID ' + row.numeric_id, async () => {
             const result = await post('bans', { action: 'unban', numericId: String(row.numeric_id) });
-            await refresh();
+            entry.remove();
             status(result.delivered ? 'Блокировка снята.' : 'Блокировка снята. Уведомление не доставлено.');
           });
         }));
         return entry;
-      });
+      }).then(load => { refreshCurrentPage = load; });
     };
     return refresh();
   }
@@ -274,23 +333,68 @@
     target.append(section);
   }
 
+  async function editWheels() {
+    const detail = TechDetail.open('Бонусные колёса', 'Загрузка…');
+    try {
+      const settings = await request('wheel-settings');
+      if (TechDetail.current() !== detail) return;
+      detail.replaceChildren();
+      const fields = ['normal', 'mega'].map(key => {
+        const group = element('fieldset', '', 'tech-wheel-fields');
+        group.append(element('legend', key === 'normal' ? 'Обычное колесо' : 'Мегаколесо'));
+        settings[key].forEach((amount, index) => {
+          const row = field('Сектор ' + (index + 1) + ', PF', key + index, { numeric: true, max: 19 });
+          row.querySelector('input').value = amount;
+          group.append(row);
+        });
+        return group;
+      });
+      detail.append(form(fields, 'Предпросмотр', values => {
+        const normal = settings.normal.map((_, index) => values['normal' + index]);
+        const mega = settings.mega.map((_, index) => values['mega' + index]);
+        confirmed('Сохранить суммы', '', async () => {
+          await request('wheel-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ normal, mega, version: settings.version }) });
+          status('Суммы сохранены.');
+        });
+        const preview = element('div', '', 'tech-wheel-preview');
+        for (const [amounts, isMega] of [[normal, false], [mega, true]]) {
+          const wheel = element('div');
+          drawBonusDisc(wheel, amounts, isMega);
+          preview.append(wheel);
+        }
+        detail.prepend(preview);
+      }));
+    } catch {
+      detail.textContent = 'Не удалось загрузить настройки.';
+    }
+  }
+
   function manage(target) {
-    const menu = card('Управление');
+    const menu = card('');
+    menu.classList.add('tech-actions');
     const content = element('div', '', 'tech-content');
-    const open = view => {
+    const open = (title, view) => {
       ++viewRequest;
-      target.querySelector('[data-preview]')?.remove();
+      TechDetail.close({ restore: false });
+      $('tech-section-path').textContent = 'Управление / ' + title;
+      $('tech-section-title').textContent = title;
       content.replaceChildren();
       status('');
       Promise.resolve(view(content)).catch(reportError);
     };
-    menu.append(button('Репорты', () => open(reports)), button('Чёрный список', () => open(blacklist)),
-      button('Создать промокод', () => open(promo)));
+    menu.append(button('Репорты', () => open('Репорты', reports)), button('Чёрный список', () => open('Чёрный список', blacklist)),
+      button('Создать промокод', () => promo(TechDetail.open('Создать промокод'))));
+    if (canEditWheels) menu.append(button('Бонусные колёса', editWheels));
     target.append(menu, content);
   }
 
   async function select(view) {
     active = view;
+    TechDetail.close({ restore: false });
+    $('tech-nav-toggle').setAttribute('aria-expanded', 'false');
+    const name = $('tech-nav').querySelector('[data-tech="' + view + '"]').textContent;
+    $('tech-section-title').textContent = $('tech-section-path').textContent = name;
     const sequence = ++viewRequest;
     status('');
     for (const item of $('tech-nav').querySelectorAll('[data-tech]')) {
@@ -302,17 +406,35 @@
     target.classList.toggle('hidden', view === 'logs');
     $('tech-logs').classList.toggle('hidden', view !== 'logs');
     if (view === 'logs') return AdminLogs.init();
-    if (view === 'manage') return manage(target);
-    try {
-      const data = await request(view);
+    if (view === 'manage') {
+      target.append(card('Загрузка…'));
+      await overviewRequest.catch(() => {});
       if (sequence !== viewRequest) return;
+      target.replaceChildren();
+      return manage(target);
+    }
+    target.append(card('Загрузка…'));
+    try {
+      const data = await (view === 'overview' ? overviewRequest : request(view));
+      if (sequence !== viewRequest) return;
+      target.replaceChildren();
       if (view === 'overview') writeOverview(data, target);
       else writeAdmins(data, target);
-    } catch (error) { reportError(error); }
+    } catch (error) {
+      if (sequence !== viewRequest) return;
+      target.replaceChildren(button('Повторить', () => view === 'overview' ? unlock() : select(view)));
+      reportError(error);
+    }
   }
 
   function unlock() {
+    canEditWheels = false;
+    overviewRequest = request('overview').then(data => {
+      canEditWheels = data.canEditWheels === true;
+      return data;
+    });
     $('tech-login').classList.add('hidden');
+    $('tech-layout').classList.remove('hidden');
     $('tech-nav').classList.remove('hidden');
     fetch('/api/health').then(async response => {
       if (!response.ok) return;
@@ -325,6 +447,13 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     if (new URLSearchParams(location.search).get('from') === 'profile') $('admin-back').href = '../profile/';
+    $('tech-section-title').tabIndex = -1;
+    $('tech-detail-close').addEventListener('click', () => TechDetail.close());
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && TechDetail.current() && !$('tech-detail-close').disabled) TechDetail.close();
+    });
+    const toggle = $('tech-nav-toggle');
+    toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true')));
     window.addEventListener('tech-session-expired', () => lock('Введите пароль заново.'));
     for (const item of $('tech-nav').querySelectorAll('[data-tech]')) item.addEventListener('click', () => select(item.dataset.tech));
     $('tech-logout').addEventListener('click', async () => {

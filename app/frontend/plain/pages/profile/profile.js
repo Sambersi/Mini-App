@@ -3,7 +3,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('profile-retry').addEventListener('click', loadProfile);
   loadProfile();
   loadBonus();
-  $('bonus-btn').addEventListener('click', claimBonus);
+  $('bonus-btn').addEventListener('click', openBonus);
+  $('wheel-spin').addEventListener('click', claimBonus);
+  for (const id of ['wheel-close', 'wheel-done']) $(id).addEventListener('click', () => $('bonus-dialog').close());
+  $('bonus-dialog').addEventListener('cancel', event => { if (claimingBonus) event.preventDefault(); });
+  $('bonus-dialog').addEventListener('close', () => $('bonus-btn').focus());
 });
 
 const profileAmount = value => value == null ? '—' : BigInt(value).toLocaleString('ru-RU');
@@ -40,22 +44,12 @@ async function loadProfile() {
     $('nickname').textContent = profile.username || '—';
     $('id-value').textContent = profile.numeric_id ?? '—';
     $('status-value').textContent = profile.topStatus || '—';
-    $('account-level').textContent = profile.account_level == null ? '' : `Ур. ${profile.account_level}`;
     $('pf-amount').textContent = profileAmount(profile.balance);
     $('df-amount').textContent = profileAmount(profile.df_balance);
-    $('card-amount').textContent = profileAmount(profile.card_balance);
 
-    const results = await Promise.allSettled([
-      fetch(`${API}/api/fortune/tickets/${userId}`).then(async result => {
-        if (!result.ok) throw new Error('Tickets unavailable');
-        $('ticket-count').textContent = profileAmount((await result.json()).tickets);
-      }),
-      fetch(`${API}/api/admin/check/${userId}`).then(async result => {
-        if (!result.ok) throw new Error('Role unavailable');
-        $('admin-enter').classList.toggle('hidden', !(await result.json()).isAdmin);
-      }),
-    ]);
-    const partial = results.some(result => result.status === 'rejected');
+    const tickets = await fetch(`${API}/api/fortune/tickets/${userId}`).catch(() => null);
+    const partial = !tickets?.ok;
+    if (!partial) $('ticket-count').textContent = profileAmount((await tickets.json()).tickets);
     profileFeedback(partial ? 'Часть данных недоступна.' : '', partial);
   } catch {
     profileFeedback('Не удалось загрузить профиль.', true);
@@ -72,13 +66,13 @@ function bindProfileUI() {
   });
 }
 
-let currentSpin = null;
+let bonusState;
 let bonusReadyAt = 0;
 let bonusTimer;
 let claimingBonus = false;
 
 function renderBonus(status) {
-  currentSpin = status.spin;
+  bonusState = status;
   bonusReadyAt = Date.now() + status.availableIn * 1000;
   const progress = $('bonus-progress');
   progress.replaceChildren(...Array.from({ length: status.megaEvery }, (_, i) => {
@@ -87,7 +81,11 @@ function renderBonus(status) {
     mark.classList.toggle('bonus-card__progress-bar--filled', i < status.progress);
     return mark;
   }));
-  progress.setAttribute('aria-label', `${status.progress} из ${status.megaEvery} до двойного бонуса`);
+  progress.setAttribute('aria-label', `${status.progress} из ${status.megaEvery} до мегабонуса`);
+  drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega, { labels: false });
+  $('bonus-frame').src = frameFor(status.nextIsMega);
+  const interval = status.intervalSeconds === 10 ? '10 секунд' : '2 часа';
+  $('bonus-description').textContent = `Бонус каждые ${interval}. Каждый шестой — мега.`;
   clearInterval(bonusTimer);
   updateBonusTimer();
   if (status.availableIn > 0) bonusTimer = setInterval(updateBonusTimer, 250);
@@ -96,9 +94,9 @@ function renderBonus(status) {
 function updateBonusTimer() {
   const remaining = Math.max(0, Math.ceil((bonusReadyAt - Date.now()) / 1000));
   const button = $('bonus-btn');
-  if (remaining === 0) {
+  if (!remaining) {
     clearInterval(bonusTimer);
-    button.textContent = 'Забрать бонус';
+    button.textContent = bonusState?.nextIsMega ? 'Забрать мегабонус' : 'Забрать бонус';
   } else {
     const time = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60];
     button.textContent = 'Через ' + time.map(part => String(part).padStart(2, '0')).join(':');
@@ -122,27 +120,100 @@ async function loadBonus() {
   }
 }
 
-async function claimBonus() {
-  if (currentSpin === null) return loadBonus();
+function frameFor(mega) {
+  return '/v2/img/' + (mega ? 'mega-frame.png' : 'bonus-frame.png');
+}
+
+function setupWheel(sectors, mega) {
+  $('wheel-title').textContent = mega ? 'Мегаколесо' : 'Бонусное колесо';
+  $('wheel-frame').src = frameFor(mega);
+  $('wheel-arrow').classList.toggle('hidden', mega);
+  drawBonusDisc($('wheel-disc'), sectors, mega);
+}
+
+function openBonus() {
+  if (!bonusState) return loadBonus();
   if (claimingBonus || Date.now() < bonusReadyAt) return;
+  const dialog = $('bonus-dialog');
+  dialog.classList.remove('is-spin', 'is-result');
+  $('wheel-spin').classList.remove('hidden');
+  $('wheel-spin').disabled = false;
+  $('wheel-reward').classList.add('hidden');
+  $('wheel-message').textContent = 'Крути и выигрывай';
+  setupWheel(bonusState.sectors, bonusState.nextIsMega);
+  dialog.showModal();
+}
+
+async function animateBonus(sector, mega) {
+  const disc = $('wheel-disc');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const angle = (360 - sector * 45) % 360;
+  const cssRotation = getComputedStyle(disc).transform;
+  $('bonus-dialog').classList.add('is-spin');
+  if (!reduce) {
+    const matrix = cssRotation === 'none' ? null : new DOMMatrixReadOnly(cssRotation);
+    const initial = matrix ? (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360 : 0;
+    const target = angle + (mega ? 6 : 5) * 360;
+    const duration = mega ? 4400 : 3600;
+    const arrow = $('wheel-arrow');
+    const animation = disc.animate([
+      { transform: `rotate(${initial}deg)` }, { transform: `rotate(${target}deg)` },
+    ], { duration, easing: 'cubic-bezier(.15,.63,.3,1)', fill: 'forwards' });
+    if (!mega) arrow.animate([
+      { transform: 'rotate(0deg)' }, { transform: 'rotate(-12deg)' },
+      { transform: 'rotate(4deg)' }, { transform: 'rotate(0deg)' },
+    ], { duration: 180, iterations: 18, easing: 'ease-out' });
+    await animation.finished.catch(() => {});
+    disc.style.transform = `rotate(${angle}deg)`;
+    animation.cancel();
+  } else {
+    disc.style.transform = `rotate(${angle}deg)`;
+  }
+  disc.querySelectorAll('.wheel-label')[sector]?.classList.add('wheel-label--winner');
+  disc.style.setProperty('--wheel-highlight', `${sector * 45 - 22.5}deg`);
+  disc.classList.add('wheel-disc--winner');
+  if (!reduce) await new Promise(resolve => setTimeout(resolve, 900));
+}
+
+async function claimBonus() {
+  if (claimingBonus || !bonusState) return;
+  const dialog = $('bonus-dialog');
+  const spinButton = $('wheel-spin');
   claimingBonus = true;
-  updateBonusTimer();
+  spinButton.disabled = $('wheel-close').disabled = true;
+  $('wheel-message').textContent = 'Получаем результат…';
   try {
     const response = await fetch('/api/v2/bonus/spin', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spin: currentSpin }),
+      body: JSON.stringify({ spin: bonusState.spin, version: bonusState.version }),
     });
     if (!response.ok && response.status !== 425 && response.status !== 409) throw new Error('Bonus unavailable');
     const result = await response.json();
     renderBonus(result);
-    if (response.ok) {
-      showModal(BigInt(result.amount) ? `Начислено ${profileAmount(result.amount)} PF` : 'На основном балансе достигнут лимит.');
-      await loadProfile();
+    if (!response.ok) {
+      setupWheel(result.sectors, result.nextIsMega);
+      $('wheel-message').textContent = result.error === 'SETTINGS_CHANGED'
+        ? 'Суммы обновились. Нажмите «Крутить» ещё раз.' : 'Бонус пока недоступен.';
+      return;
     }
+    if (Number.isInteger(result.sector)) {
+      setupWheel(result.resultSectors, result.isMega);
+      $('wheel-message').textContent = '';
+      await animateBonus(result.sector, result.isMega);
+    }
+    $('wheel-amount').textContent = `${profileAmount(result.amount)} PF`;
+    $('wheel-message').textContent = result.nominal && result.nominal !== result.amount ? 'Сработал лимит баланса.' : '';
+    dialog.classList.add('is-result');
+    spinButton.classList.add('hidden');
+    $('wheel-reward').classList.remove('hidden');
+    $('wheel-done').focus();
+    loadProfile();
   } catch {
-    showModal('Не удалось получить результат. Нажмите «Забрать бонус» ещё раз.');
+    $('wheel-message').textContent = 'Связь прервалась. Нажмите «Крутить» ещё раз.';
   } finally {
     claimingBonus = false;
+    $('wheel-close').disabled = false;
+    spinButton.disabled = Date.now() < bonusReadyAt && !dialog.classList.contains('is-result');
     updateBonusTimer();
   }
 }

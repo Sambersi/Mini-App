@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const player = TG?.initDataUnsafe?.user ?? telegramLaunchUser();
   userId = player?.id ?? null;
+  if (userId && telegramInitData() && !location.pathname.includes('/admin/')) preloadTechAccess().catch(() => {});
   bindModal();
   connectOnlineWS();
 });
@@ -79,4 +80,22 @@ function bindModal() {
   const overlay = $('modalOverlay');
   if (closeBtn) closeBtn.addEventListener('click', closeModal);
   if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
+}
+let pendingTechAccess;
+function preloadTechAccess() {
+  if (!userId || !telegramInitData()) return Promise.resolve(false);
+  if (pendingTechAccess) return pendingTechAccess;
+  const key = 'fbot-role:' + userId;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(key));
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.allowed);
+  } catch {}
+  pendingTechAccess = fetch('/api/admin/check/' + encodeURIComponent(userId), { signal: AbortSignal.timeout?.(5000) })
+    .then(async response => {
+      if (!response.ok) throw new Error('Role unavailable');
+      const allowed = (await response.json()).isAdmin === true;
+      try { sessionStorage.setItem(key, JSON.stringify({ allowed, expires: Date.now() + 30000 })); } catch {}
+      return allowed;
+    }).finally(() => { pendingTechAccess = undefined; });
+  return pendingTechAccess;
 }

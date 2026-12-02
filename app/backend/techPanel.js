@@ -32,9 +32,20 @@ module.exports = function createTechPanel({ notify, mainAdmin }) {
     if (!(await db.logFinance(entry)).success) throw new Error('TECH_AUDIT_FAILED');
   };
 
+  router.get('/wheel-settings', route(async (req, res) => {
+    if (req.auth.userId !== mainAdmin) return res.sendStatus(403);
+    res.json(await db.getWebWheelSettings());
+  }));
+
+  router.put('/wheel-settings', route(async (req, res) => {
+    if (req.auth.userId !== mainAdmin) return res.sendStatus(403);
+    const result = await db.saveWebWheelSettings(req.auth.userId, req.body ?? {});
+    res.status({ INVALID: 400, FORBIDDEN: 403, SETTINGS_CHANGED: 409 }[result.error] ?? 200).json(result);
+  }));
+
   router.get('/overview', route(async (req, res) => {
     const overview = await db.getTechOverview();
-    res.json({ ...overview, apiMemoryBytes: process.memoryUsage().rss });
+    res.json({ ...overview, canEditWheels: req.auth.userId === mainAdmin, apiMemoryBytes: process.memoryUsage().rss });
   }));
 
   router.get('/admins', route(async (req, res) => {

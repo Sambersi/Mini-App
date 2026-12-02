@@ -6,17 +6,21 @@
   <title>F Bot — Ещё</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261202-2">
+  <link rel="stylesheet" href="../../tg.css?v=20261202-3">
 </head>
 <body>
 <div class="mobile-screen" data-page="еще">
 
   <div class="scroll-content">
-    <div class="info-card glass-card more-links">
+    <div id="more-loading" class="info-card glass-card more-loading" role="status">
+      <p class="info-card__text">Загрузка меню…</p><span></span><span></span><span></span>
+    </div>
+    <div id="more-links" class="info-card glass-card more-links hidden">
       <h1 class="info-card__title">Ещё</h1>
       <a href="#about" class="more-link">О проекте</a>
       <a id="privacy-link" class="more-link" href="#privacy">Политика конфиденциальности</a>
       <a href="#promo" class="more-link">Промокод</a>
+      <button id="more-retry" class="more-link hidden" type="button">Повторить проверку доступа</button>
       <a id="admin-enter" class="more-link hidden" href="../admin/">Техпанель</a>
     </div>
     <section id="about" class="info-card glass-card more-section" tabindex="-1">
@@ -76,7 +80,7 @@
 </div>
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
-<script data-cfasync="false" src="../../app.js?v=20261202-2"></script>
-<script data-cfasync="false" src="more.js?v=20261202-2"></script>
+<script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
+<script data-cfasync="false" src="more.js?v=20261202-3"></script>
 </body>
 </html>

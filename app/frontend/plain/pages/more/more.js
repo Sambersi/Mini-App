@@ -1,13 +1,37 @@
-﻿document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
+  const privacy = $('privacy-link');
   fetch('/api/v2/links').then(async response => {
     if (!response.ok) return;
     const { privacyPolicy } = await response.json();
-    if (privacyPolicy) $('privacy-link').href = privacyPolicy;
+    if (!privacyPolicy) return;
+    privacy.href = privacyPolicy;
+    privacy.target = '_blank';
+    privacy.rel = 'noopener noreferrer';
+    privacy.addEventListener('click', event => {
+      if (!TG?.openLink) return;
+      try {
+        TG.openLink(privacyPolicy, { try_instant_view: false });
+        event.preventDefault();
+      } catch { /* Keep the new-tab link available in older clients. */ }
+    });
   }).catch(() => {});
 
-  if (userId) fetch(`/api/admin/check/${userId}`).then(async response => {
-    if (response.ok && (await response.json()).isAdmin) $('admin-enter').classList.remove('hidden');
-  }).catch(() => {});
+  async function revealMenu() {
+    const retry = $('more-retry');
+    retry.disabled = true;
+    try {
+      $('admin-enter').classList.toggle('hidden', !await preloadTechAccess());
+      retry.classList.add('hidden');
+    } catch {
+      retry.classList.remove('hidden');
+    } finally {
+      retry.disabled = false;
+      $('more-loading').classList.add('hidden');
+      $('more-links').classList.remove('hidden');
+    }
+  }
+  $('more-retry').addEventListener('click', revealMenu);
+  revealMenu();
 
   const form = $('promo-form');
   const input = $('promo-code');

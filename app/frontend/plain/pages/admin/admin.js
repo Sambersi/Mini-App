@@ -261,7 +261,7 @@ const AdminLogs = (() => {
   }
 
   async function openRound(roundId) {
-    showModal('Раунд ' + String(roundId).slice(0, 8) + '…', '<div class="logs-empty">Загрузка…</div>');
+    const detail = TechDetail.open('Раунд Double', 'Загрузка…');
     try {
       const d = await fetchLog('double/round/' + encodeURIComponent(roundId));
       const row = (k, v) => `<div class="row"><span>${esc(k)}</span><span class="val">${v}</span></div>`;
@@ -274,9 +274,9 @@ const AdminLogs = (() => {
       for (const c of d.chats) body += row(esc(c.chat_title || 'Чат без названия'), `${c.bets} ст. / ${c.bank.toLocaleString('ru-RU')} PF`);
       body += row('Ставок', d.bets.length);
       for (const b of d.bets) body += row(`${esc(b.username || '—')} → ${esc(b.multiplier)}${b.game_choice ? ` (${esc(b.game_choice)})` : ''}`, `<span class="${b.is_win === 1 ? 'bet-win' : b.is_win === 0 ? 'bet-loss' : ''}">${b.amount.toLocaleString('ru-RU')}${b.is_win === 1 && b.win_amount ? ` → +${b.win_amount.toLocaleString('ru-RU')}` : ''}</span>`);
-      showModal('Раунд ' + String(roundId).slice(0, 8) + '…', body);
+      detail.innerHTML = body;
     } catch (e) {
-      showModal('Раунд ' + String(roundId).slice(0, 8) + '…', `<div class="logs-empty">Ошибка: ${esc(e.message)}</div>`);
+      detail.textContent = 'Не удалось загрузить раунд.';
     }
   }
 
