@@ -142,6 +142,11 @@ test('mobile player profile preserves exact balances and opens the journal with 
     const widths = await browser.evaluate('[...document.querySelectorAll(".profile-card,.currency-card,.bonus-shell,.action-card:not(.hidden),.bottom-nav")].map(node=>node.getBoundingClientRect().width)');
     assert.equal(new Set(widths).size, 1);
     assert.ok(await browser.evaluate(`(() => {
+      const promo = document.querySelector('.profile-admin .action-card__title');
+      const channel = document.querySelector('#channel-open').closest('.action-card').querySelector('.action-card__title');
+      return Math.abs(promo.getBoundingClientRect().left - channel.getBoundingClientRect().left) < 1;
+    })()`));
+    assert.ok(await browser.evaluate(`(() => {
       const card = document.querySelector('[aria-labelledby="fortune-title"] .bonus-card');
       const bounds = card.getBoundingClientRect();
       const button = card.querySelector('button').getBoundingClientRect();
@@ -156,6 +161,12 @@ test('mobile player profile preserves exact balances and opens the journal with 
       if (title === 'Мегаколесо') {
         assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 5);
         assert.match(await browser.evaluate('getComputedStyle(document.getElementById("bonus-btn")).backgroundImage'), /linear-gradient/);
+        assert.ok(await browser.evaluate(`(() => {
+          const button = document.getElementById('bonus-btn');
+          const card = button.closest('.bonus-card');
+          const gap = card.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+          return Math.abs(gap - 20) <= 1;
+        })()`));
       }
       await browser.evaluate('document.getElementById("bonus-btn").click()');
       assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
