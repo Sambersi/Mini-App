@@ -7,8 +7,8 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261202-3">
-  <link rel="stylesheet" href="../../wheel.css?v=20261203-1">
-  <link rel="stylesheet" href="profile.css?v=20261203-1">
+  <link rel="stylesheet" href="../../wheel.css?v=20261203-3">
+  <link rel="stylesheet" href="profile.css?v=20261203-3">
 </head>
 <body>
 <div class="mobile-screen" data-page="профиль">
@@ -75,7 +75,7 @@
     <section class="bonus-shell" aria-labelledby="fortune-title">
       <div class="bonus-card glass-card profile-wheel">
         <div class="bonus-card__wheel-wrap" aria-hidden="true">
-          <img class="profile-fortune-disc" src="../../img/КОЛЕСО_ФОРТУНА.png" alt="">
+          <div class="profile-fortune-disc"></div>
           <img class="profile-wheel-rim" src="../../img/РАМКА_ФОРТУНА.png" alt="">
         </div>
         <h2 id="fortune-title" class="bonus-card__title">Колесо<br> фортуны</h2>
@@ -92,7 +92,7 @@
     <a class="action-card glass-card profile-admin" href="../more/#promo">
       <img class="action-card__icon" src="../../icons/promo.svg" alt="">
       <span class="action-card__title">Промокод</span>
-      <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
+      <span class="action-card__btn" aria-hidden="true"><img class="action-card__btn-icon" src="../../icons/arrow.svg" alt=""></span>
     </a>
 
     <div class="action-card glass-card">
@@ -156,6 +156,7 @@
     <div class="wheel-pos" id="wheel-position">
       <div id="wheel-disc" class="wheel-disc"></div>
       <img id="wheel-frame" class="wheel-frame" src="../../img/bonus-frame.png" alt="">
+      <div id="wheel-lamps" class="wheel-lamps"></div>
       <img id="wheel-arrow" class="wheel-arrow" src="../../img/стрелка.png" alt="">
     </div>
   </div>
@@ -169,7 +170,7 @@
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="../../wheel.js?v=20261203-1"></script>
-<script data-cfasync="false" src="profile.js?v=20261203-1"></script>
+<script data-cfasync="false" src="../../wheel.js?v=20261203-3"></script>
+<script data-cfasync="false" src="profile.js?v=20261203-3"></script>
 </body>
 </html>

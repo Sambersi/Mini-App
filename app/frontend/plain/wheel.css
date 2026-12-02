@@ -19,9 +19,12 @@
 .wheel-popup__close { position: absolute; top: 12px; right: 12px; z-index: 4; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #dccdff; color: #180f2a; font-size: 22px; }
 .wheel-stage { position: absolute; inset: 79px 0 88px; display: grid; place-items: center; pointer-events: none; }
 .wheel-pos { position: relative; display: grid; place-items: center; width: min(92vw, 350px, 62dvh); aspect-ratio: 1; transform: translateY(60%) scale(1.7); transition: transform 700ms cubic-bezier(.22,1,.36,1), opacity 350ms ease; }
-.wheel-pos .wheel-disc { width: 76%; animation: wheelSpin 72s linear infinite; }
+.wheel-pos .wheel-disc { width: 78%; animation: wheelSpin 72s linear infinite; }
 .wheel-frame, .wheel-arrow { position: absolute; width: 100%; height: 100%; object-fit: fill; inset: 0; }
 .wheel-arrow { width: 12%; height: auto; inset: 5% auto auto 44%; transform-origin: 50% 18%; }
+.wheel-lamps { position: absolute; inset: 0; }
+.wheel-lamp { position: absolute; left: var(--x); top: var(--y); width: 4.7%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.wheel-lamp.is-lit { background: #ff282d; box-shadow: 0 0 9px 3px #ff2424bf; }
 .wheel-popup.is-spin .wheel-pos { transform: translateY(0) scale(1); }
 .wheel-popup.is-spin .wheel-disc { animation: none; }
 .wheel-popup.is-result .wheel-pos { transform: scale(.32); opacity: 0; }

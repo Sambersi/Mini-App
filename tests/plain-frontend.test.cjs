@@ -141,18 +141,28 @@ test('mobile player profile preserves exact balances and opens the journal with 
     assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
     const widths = await browser.evaluate('[...document.querySelectorAll(".profile-card,.currency-card,.bonus-shell,.action-card:not(.hidden),.bottom-nav")].map(node=>node.getBoundingClientRect().width)');
     assert.equal(new Set(widths).size, 1);
+    assert.ok(await browser.evaluate(`(() => {
+      const card = document.querySelector('[aria-labelledby="fortune-title"] .bonus-card');
+      const bounds = card.getBoundingClientRect();
+      const button = card.querySelector('button').getBoundingClientRect();
+      return Math.abs((button.left - bounds.left) - (bounds.right - button.right)) < 1;
+    })()`));
     await browser.waitFor('document.getElementById("bonus-btn")?.textContent === "Забрать бонус"');
     assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-label").length'), 8);
     assert.equal(await browser.evaluate('getComputedStyle(document.getElementById("bonus-preview")).animationName'), 'wheelSpin');
     for (const title of ['Бонусное колесо', 'Мегаколесо']) {
       await browser.evaluate('document.getElementById("bonus-btn").click()');
       assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
+      assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-peg").length'), 0);
       assert.equal(await browser.evaluate('document.querySelectorAll("#wheel-disc .wheel-peg").length'), title === 'Мегаколесо' ? 0 : 8);
       await browser.evaluate('document.getElementById("wheel-spin").click()');
       if (title === 'Бонусное колесо') {
         await browser.waitFor('Math.abs(parseFloat(document.getElementById("wheel-arrow").style.transform.slice(7))) > 1');
+      } else {
+        await browser.waitFor('document.querySelectorAll(".wheel-lamp").length === 15 && !!document.querySelector(".wheel-lamp.is-lit")');
       }
       await browser.waitFor('!document.getElementById("wheel-reward").classList.contains("hidden")');
+      assert.equal(await browser.evaluate('document.querySelectorAll(".wheel-lamp.is-lit").length'), 0);
       assert.equal(await browser.evaluate('document.getElementById("wheel-amount").textContent'), '250');
       assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".wheel-reward__pf")).color'), 'rgb(239, 255, 58)');
       await browser.evaluate('document.getElementById("wheel-done").click()');

@@ -20,8 +20,8 @@ function drawBonusDisc(disc, amounts, mega, { pegs = false } = {}) {
       const angle = (index + 0.5) * Math.PI / 4;
       const peg = document.createElement('span');
       peg.className = 'wheel-peg';
-      peg.style.setProperty('--x', (50 + 46 * Math.sin(angle)) + '%');
-      peg.style.setProperty('--y', (50 - 46 * Math.cos(angle)) + '%');
+      peg.style.setProperty('--x', (50 + 39.5 * Math.sin(angle)) + '%');
+      peg.style.setProperty('--y', (50 - 39.5 * Math.cos(angle)) + '%');
       disc.append(peg);
     }
   }

@@ -82,7 +82,7 @@ function renderBonus(status) {
     return mark;
   }));
   progress.setAttribute('aria-label', `${status.progress} из ${status.megaEvery} до мегабонуса`);
-  drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega, { pegs: true });
+  drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega);
   $('bonus-frame').src = frameFor(status.nextIsMega);
   const interval = status.intervalSeconds === 10 ? '10 секунд' : '2 часа';
   $('bonus-description').textContent = `Крути бонусное колесо каждые ${interval} и лутай PF! А на каждый 6-й прокрут забирай МЕГА бонус!`;
@@ -129,6 +129,17 @@ function setupWheel(sectors, mega) {
   $('wheel-frame').src = frameFor(mega);
   $('wheel-arrow').classList.toggle('hidden', mega);
   drawBonusDisc($('wheel-disc'), sectors, mega, { pegs: true });
+  // Centres of the lamps on the original 1280 × 1244 gold frame.
+  const lampCentres = [[454, 138], [294, 234], [178, 390], [122, 610], [178, 850],
+    [294, 1006], [454, 1102], [639, 1138], [826, 1102], [986, 1006], [1102, 850],
+    [1158, 610], [1102, 390], [986, 234], [826, 138]];
+  $('wheel-lamps').replaceChildren(...(mega ? lampCentres.map(([x, y]) => {
+    const lamp = document.createElement('span');
+    lamp.className = 'wheel-lamp';
+    lamp.style.setProperty('--x', x / 1280 * 100 + '%');
+    lamp.style.setProperty('--y', y / 1244 * 100 + '%');
+    return lamp;
+  }) : []));
 }
 
 function openBonus() {
@@ -165,11 +176,13 @@ async function animateBonus(sector, mega) {
 
 function rotateToSector(disc, initial, target, mega) {
   const arrow = $('wheel-arrow');
+  const lamps = $('wheel-lamps').children;
   const duration = mega ? 4400 : 3600;
   let started;
   let previous;
   let tilt = 0;
   let velocity = 0;
+  let nextFlash = 0;
 
   return new Promise(resolve => {
     function frame(timestamp) {
@@ -180,9 +193,12 @@ function rotateToSector(disc, initial, target, mega) {
       const angle = initial + (target - initial) * (1 - (1 - progress) ** 5);
       disc.style.transform = `rotate(${angle}deg)`;
 
-      if (!mega) {
+      if (mega && timestamp >= nextFlash) {
+        for (const lamp of lamps) lamp.classList.toggle('is-lit', Math.random() < 0.32);
+        nextFlash = timestamp + 160;
+      } else if (!mega) {
         const phase = (angle / bonusSectorDegrees + 0.5) % 1;
-        const springTarget = phase < 0.16 ? -14 * Math.sin(Math.PI * phase / 0.16) : 0;
+        const springTarget = phase < 0.18 ? -11 * (1 - phase / 0.18) : 0;
         velocity += (320 * (springTarget - tilt) - 16 * velocity) * elapsed;
         tilt += velocity * elapsed;
         arrow.style.transform = `rotate(${tilt}deg)`;
@@ -190,6 +206,7 @@ function rotateToSector(disc, initial, target, mega) {
 
       if (progress < 1) requestAnimationFrame(frame);
       else {
+        for (const lamp of lamps) lamp.classList.remove('is-lit');
         arrow.style.removeProperty('transform');
         resolve();
       }
