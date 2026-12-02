@@ -17,13 +17,13 @@ async function serve(t) {
   let nextIsMega = false;
   const sectors = ['100', '250', '500', '750', '1000', '2000', '3000', '5000'];
   app.get('/api/v2/bonus/status/1234', (req, res) => res.json({
-    spin: nextIsMega ? '5' : '4', availableIn: 0, progress: nextIsMega ? 5 : 4,
-    megaEvery: 6, intervalSeconds: 10, nextIsMega, version: '1', sectors,
+    spin: nextIsMega ? '2' : '1', availableIn: 0, progress: nextIsMega ? 2 : 1,
+    megaEvery: 3, intervalSeconds: 10, nextIsMega, version: '1', sectors,
   }));
   app.post('/api/v2/bonus/spin', (req, res) => {
     const mega = nextIsMega;
     nextIsMega = !mega;
-    res.json({ spin: mega ? '6' : '5', progress: mega ? 0 : 5, availableIn: 0, megaEvery: 6,
+    res.json({ spin: mega ? '3' : '2', progress: mega ? 0 : 2, availableIn: 0, megaEvery: 3,
       intervalSeconds: 10, nextIsMega, version: '1', sectors, isMega: mega, amount: '250', sector: 1,
       resultSectors: sectors, nominal: '250' });
   });
@@ -150,7 +150,13 @@ test('mobile player profile preserves exact balances and opens the journal with 
     await browser.waitFor('document.getElementById("bonus-btn")?.textContent === "Забрать бонус"');
     assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-label").length'), 8);
     assert.equal(await browser.evaluate('getComputedStyle(document.getElementById("bonus-preview")).animationName'), 'wheelSpin');
+    assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress span").length'), 5);
+    assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 2);
     for (const title of ['Бонусное колесо', 'Мегаколесо']) {
+      if (title === 'Мегаколесо') {
+        assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 5);
+        assert.match(await browser.evaluate('getComputedStyle(document.getElementById("bonus-btn")).backgroundImage'), /linear-gradient/);
+      }
       await browser.evaluate('document.getElementById("bonus-btn").click()');
       assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
       assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-peg").length'), 0);
@@ -164,13 +170,20 @@ test('mobile player profile preserves exact balances and opens the journal with 
         await browser.waitFor('Math.abs(parseFloat(document.getElementById("wheel-arrow").style.transform.slice(7))) > 1');
       } else {
         await browser.waitFor('document.querySelectorAll(".wheel-lamp").length === 15 && !!document.querySelector(".wheel-lamp.is-lit")');
+        assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 5);
       }
       await browser.waitFor('!document.getElementById("wheel-reward").classList.contains("hidden")');
       assert.equal(await browser.evaluate('document.querySelectorAll(".wheel-lamp.is-lit").length'), 0);
+      assert.equal(await browser.evaluate(`(() => {
+        const angle = parseFloat(document.getElementById('wheel-disc').style.transform.slice(7));
+        return (angle % 360 + 360) % 360;
+      })()`), 315);
       assert.equal(await browser.evaluate('document.getElementById("wheel-amount").textContent'), '250');
       assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".wheel-reward__pf")).color'), 'rgb(239, 255, 58)');
       await browser.evaluate('document.getElementById("wheel-done").click()');
     }
+    assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 0);
+    assert.equal(await browser.evaluate('document.getElementById("bonus-btn").classList.contains("bonus-card__btn--mega")'), false);
     for (const tab of ['referrals', 'donate', 'play', 'profile', 'more']) {
       await browser.evaluate(`document.querySelector('.bottom-nav a[href*="/${tab}/"]').click()`);
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);

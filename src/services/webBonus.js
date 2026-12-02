@@ -11,7 +11,7 @@ function validWheel(values) {
   return Array.isArray(values) && values.length === 8 && values.every(value =>
     typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n);
 }
-const megaEvery = 6n;
+const megaEvery = 3n;
 
 function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, random = Math.random, mainAdmin }) {
   const key = (id, spin) => 'web_bonus:' + id + ':' + spin;

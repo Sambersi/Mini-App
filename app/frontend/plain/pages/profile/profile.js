@@ -80,21 +80,25 @@ let wheelContact;
 let displayedWheel;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 
-function renderBonus(status) {
+function renderBonus(status, receivedAt = Date.now()) {
   bonusState = status;
-  bonusReadyAt = Date.now() + status.availableIn * 1000;
+  bonusReadyAt = receivedAt + status.availableIn * 1000;
   const progress = $('bonus-progress');
-  progress.replaceChildren(...Array.from({ length: status.megaEvery }, (_, i) => {
+  const marks = 5;
+  const spinsBeforeMega = status.megaEvery - 1;
+  const filled = status.nextIsMega ? marks : Math.floor(status.progress * marks / spinsBeforeMega);
+  progress.replaceChildren(...Array.from({ length: marks }, (_, i) => {
     const mark = document.createElement('span');
     mark.className = 'bonus-card__progress-bar';
-    mark.classList.toggle('bonus-card__progress-bar--filled', i < status.progress);
+    mark.classList.toggle('bonus-card__progress-bar--filled', i < filled);
     return mark;
   }));
-  progress.setAttribute('aria-label', `${status.progress} из ${status.megaEvery} до мегабонуса`);
+  progress.setAttribute('aria-label', status.nextIsMega ? 'Следующий прокрут — мегабонус'
+    : `${status.progress} из ${spinsBeforeMega} обычных прокрутов до мегабонуса`);
   drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega);
   $('bonus-frame').src = frameFor(status.nextIsMega);
   const interval = status.intervalSeconds === 10 ? '10 секунд' : '2 часа';
-  $('bonus-description').textContent = `Крути бонусное колесо каждые ${interval} и лутай PF! А на каждый 6-й прокрут забирай МЕГА бонус!`;
+  $('bonus-description').textContent = `Крути бонусное колесо каждые ${interval} и лутай PF! А на каждый ${status.megaEvery}-й прокрут забирай МЕГА бонус!`;
   clearInterval(bonusTimer);
   updateBonusTimer();
   if (status.availableIn > 0) bonusTimer = setInterval(updateBonusTimer, 250);
@@ -103,6 +107,7 @@ function renderBonus(status) {
 function updateBonusTimer() {
   const remaining = Math.max(0, Math.ceil((bonusReadyAt - Date.now()) / 1000));
   const button = $('bonus-btn');
+  button.classList.toggle('bonus-card__btn--mega', Boolean(bonusState?.nextIsMega));
   if (!remaining) {
     clearInterval(bonusTimer);
     button.textContent = bonusState?.nextIsMega ? 'Забрать мегабонус' : 'Забрать бонус';
@@ -234,20 +239,20 @@ async function animateBonus(sector, mega, sectors) {
     const initial = wheelRotation;
     const distance = ((angle - initial) * direction % 360 + 360) % 360;
     const target = initial + direction * (distance + (mega ? 6 : 5) * 360);
-    await rotateToSector(initial, target, direction, mega);
+    await rotateToSector(initial, target, mega);
+  } else {
+    disc.style.transform = `rotate(${angle}deg)`;
   }
   resetContact();
-  disc.style.transform = `rotate(${angle}deg)`;
   disc.querySelectorAll('.wheel-label')[sector]?.classList.add('wheel-label--winner');
   disc.style.setProperty('--wheel-highlight', `${(sector - 0.5) * bonusSectorDegrees}deg`);
   disc.classList.add('wheel-disc--winner');
   if (!reduce) await new Promise(resolve => setTimeout(resolve, 900));
 }
 
-function rotateToSector(initial, target, direction, mega) {
+function rotateToSector(initial, target, mega) {
   const lamps = $('wheel-lamps').children;
   const duration = mega ? 5600 : 4800;
-  const edge = target - direction * (bonusSectorDegrees / 2 + 5);
   let started;
   let previous;
   let nextFlash = 0;
@@ -258,10 +263,7 @@ function rotateToSector(initial, target, direction, mega) {
       const elapsed = Math.min(32, timestamp - (previous ?? timestamp));
       previous = timestamp;
       const progress = Math.min(1, (timestamp - started) / duration);
-      const approach = Math.min(1, progress / 0.8);
-      const settle = Math.max(0, (progress - 0.8) / 0.2);
-      const angle = initial + (edge - initial) * (1 - (1 - approach) ** 3) +
-        (target - edge) * settle ** 2 * (3 - 2 * settle);
+      const angle = initial + (target - initial) * (1 - (1 - progress) ** 3.5);
       turnWheel(angle, elapsed, mega, true);
 
       if (mega && timestamp >= nextFlash) {
@@ -294,21 +296,26 @@ async function claimBonus() {
     });
     if (!response.ok && response.status !== 425 && response.status !== 409) throw new Error('Bonus unavailable');
     const result = await response.json();
-    renderBonus(result);
+    const receivedAt = Date.now();
     if (!response.ok) {
+      renderBonus(result, receivedAt);
       setupWheel(result.sectors, result.nextIsMega);
       $('wheel-message').textContent = result.error === 'SETTINGS_CHANGED'
         ? 'Суммы обновились. Нажмите «Крутить» ещё раз.' : 'Бонус пока недоступен.';
       return;
     }
-    if (Number.isInteger(result.sector)) {
-      if (displayedWheel.mega !== result.isMega ||
-          displayedWheel.sectors.join() !== result.resultSectors.join()) {
-        setupWheel(result.resultSectors, result.isMega);
+    try {
+      if (Number.isInteger(result.sector)) {
+        if (displayedWheel.mega !== result.isMega ||
+            displayedWheel.sectors.join() !== result.resultSectors.join()) {
+          setupWheel(result.resultSectors, result.isMega);
+        }
+        $('wheel-message').textContent = '';
+        wheelSound.start();
+        await animateBonus(result.sector, result.isMega, result.resultSectors);
       }
-      $('wheel-message').textContent = '';
-      wheelSound.start();
-      await animateBonus(result.sector, result.isMega, result.resultSectors);
+    } finally {
+      renderBonus(result, receivedAt);
     }
     $('wheel-amount').textContent = profileAmount(result.amount);
     $('wheel-message').textContent = result.nominal && result.nominal !== result.amount ? 'Сработал лимит баланса.' : '';

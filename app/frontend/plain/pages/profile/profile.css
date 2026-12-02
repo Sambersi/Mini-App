@@ -36,6 +36,12 @@
 .profile-wheel .bonus-card__progress { width: 100%; }
 .profile-wheel .bonus-card__btn { width: 100%; justify-self: center; margin: 0; min-height: 44px; padding: 8px; }
 .profile-wheel .bonus-card__btn:disabled { cursor: default; opacity: .75; }
+.profile-wheel .bonus-card__btn--mega {
+  background: linear-gradient(110deg, #ffeab1, #f7c54e 52%, #ffe18a);
+  color: #301808;
+  box-shadow: 0 0 18px #ffc342b3, inset 0 0 10px #fff3c8;
+}
+.profile-wheel .bonus-card__btn--mega:disabled { box-shadow: inset 0 0 10px #fff3c8; }
 .mobile-screen[data-page="профиль"] :is(.profile-card,.currency-card,.bonus-shell,.action-card,.bottom-nav) { width: min(300px, calc(100% - 40px)); max-width: none; }
 .profile-wheel { width: 100%; }
 .profile-wheel .wheel-disc, .profile-fortune-disc { position: absolute; inset: 12%; width: 76%; height: 76%; animation: wheelSpin 40s linear infinite; }
