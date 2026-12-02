@@ -22,7 +22,9 @@ const {
   getDoubleRoundsPage,
   getDoubleBetsPage,
   getDoubleRoundDetails,
-  getUserStatuses
+  getUserStatuses,
+  listAdminJournals,
+  getAdminJournalPage
 } = require('../../db');
 const {telegramAuth,ownPlayer,adminOnly}=require('../../src/api/telegramAuth');
 
@@ -50,10 +52,15 @@ if(isAccountArchived){
     }catch(error){next(error);}
   });
 }
-app.use('/api/admin/logs',adminOnly(async id=>{
-  if(id===process.env.MAIN_ADMIN||(process.env.ADMIN_IDS||'').split(',').map(s=>s.trim()).includes(id))return true;
-  return (await getUserStatuses(id)).some(name=>['Тех администратор','Администратор'].includes(name));
-}));
+const ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+async function canReadAdminLogs(id) {
+  return id === process.env.MAIN_ADMIN || ADMIN_IDS.includes(id) ||
+    (await getUserStatuses(id)).some(name => ['Тех администратор', 'Администратор'].includes(name));
+}
+app.use('/api/admin/logs', adminOnly(canReadAdminLogs), (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 // === 4. API маршруты ===
 app.get('/api/user/:id', ownPlayer('id'), async (req, res) => {
@@ -102,14 +109,10 @@ app.get('/api/tunnel-status', (req, res) => {
   });
 });
 
-const ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
-
 app.get('/api/admin/check/:userId', ownPlayer(), async (req, res) => {
   try{
-    const id=req.auth.userId;
-    const direct=id===process.env.MAIN_ADMIN||ADMIN_IDS.includes(id);
-    const roles=direct?[]:await getUserStatuses(id);
-    res.json({isAdmin:direct||roles.some(name=>['Тех администратор','Администратор'].includes(name))});
+    res.set('Cache-Control', 'no-store');
+    res.json({isAdmin: await canReadAdminLogs(req.auth.userId)});
   }catch{res.status(503).json({error:'Authorization unavailable'});}
 });
 
@@ -174,6 +177,21 @@ async function parseLogsQuery(req) {
   };
 }
 
+app.get('/api/admin/logs/journals', (req, res) => {
+  res.json(listAdminJournals?.() ?? []);
+});
+
+app.get('/api/admin/logs/journals/:source', async (req, res) => {
+  if (!getAdminJournalPage) return res.status(503).json({ error: 'Journal unavailable' });
+  try {
+    res.json(await getAdminJournalPage(req.params.source, req.query));
+  } catch (error) {
+    if (error.code === 'INVALID_JOURNAL_QUERY') return res.status(400).json({ error: error.message });
+    console.error('[BACKEND] Journal query failed:', error.code || error.name);
+    res.status(500).json({ error: 'Journal unavailable' });
+  }
+});
+
 app.get('/api/admin/logs/finance', async (req, res) => {
   try {
     const { targetTs, searchIds, page } = (await parseLogsQuery(req));
@@ -191,10 +209,12 @@ app.get('/api/admin/logs/finance', async (req, res) => {
       total: result.total,
       page: Math.floor(result.offset / LOGS_PAGE_SIZE) + 1,
       pages: Math.max(1, Math.ceil(result.total / LOGS_PAGE_SIZE)),
+      ...(result.nextCursor !== undefined ? { nextCursor: result.nextCursor } : {}),
     });
   } catch (e) {
-    console.error('[BACKEND] Error finance logs:', e);
-    res.status(500).json({ error: e.message });
+    if (e instanceof TypeError) return res.status(400).json({ error: 'Invalid log query' });
+    console.error('[BACKEND] Error finance logs:', e.code || e.name);
+    res.status(500).json({ error: 'Journal unavailable' });
   }
 });
 

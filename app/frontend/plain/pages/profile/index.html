@@ -7,14 +7,14 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261127-1">
-  <link rel="stylesheet" href="profile.css?v=20261127-1">
+  <link rel="stylesheet" href="profile.css?v=20261202-1">
 </head>
 <body>
 <div class="mobile-screen" data-page="профиль">
 
   <!-- ВЕРХНЯЯ ПЛАШКА: только на этой странице -->
   <header id="header-profile" class="profile-card glass-card">
-    <button class="profile-card__help" data-help>?</button>
+    <button class="profile-card__help" aria-label="Помощь" data-help>?</button>
     <div class="profile-card__avatar">
       <img id="avatar-img" class="profile-card__avatar-img" src="" alt="" style="display:none">
     </div>
@@ -27,12 +27,13 @@
       <div class="profile-card__id">
         <span class="profile-card__id-label">id:</span>
         <span id="id-value" class="profile-card__id-value">—</span>
+        <span id="account-level"></span>
       </div>
     </div>
     <div class="profile-card__tickets">
       <div class="ticket-badge">
         <img class="ticket-badge__img" src="../../icons/тикет.svg" alt="">
-        <span id="ticket-count" class="ticket-badge__count">0</span>
+        <span id="ticket-count" class="ticket-badge__count" title="Билеты">—</span>
       </div>
     </div>
   </header>
@@ -41,60 +42,39 @@
 
     <div class="currency-card glass-card currency-card--to-wheels">
       <div class="currency-card__content">
-        <img class="currency-card__icon" src="../../icons/Pf.svg" alt="">
+        <img class="currency-card__icon" src="../../icons/PF.svg" alt="PF">
         <p id="pf-amount" class="currency-card__amount">—</p>
       </div>
-      <button class="currency-card__buy" data-buy>
+      <button class="currency-card__buy" aria-label="Пополнить" data-buy>
         <img class="currency-card__buy-icon" src="../../icons/plus.svg" alt="">
       </button>
     </div>
 
     <div class="currency-card glass-card currency-card--to-wheels">
       <div class="currency-card__content">
-        <img class="currency-card__icon" src="../../icons/DF.svg" alt="">
+        <img class="currency-card__icon" src="../../icons/DF.svg" alt="DF">
         <p id="df-amount" class="currency-card__amount">—</p>
       </div>
-      <button class="currency-card__buy" data-buy>
+      <button class="currency-card__buy" aria-label="Пополнить" data-buy>
         <img class="currency-card__buy-icon" src="../../icons/plus.svg" alt="">
       </button>
     </div>
 
-    <div class="bonus-shell">
-      <div class="bonus-card glass-card">
-        <button class="bonus-card__help" data-help>?</button>
-        <div class="bonus-card__wheel-wrap">
-          <img class="bonus-card__wheel-img" src="../../img/bonus-wheel.png" alt="">
-          <img class="bonus-card__frame-img" src="../../img/bonus-frame.png" alt="">
-          <img class="bonus-card__pointer-img" src="../../img/стрелка.png" alt="">
-        </div>
-        <div class="bonus-card__header">
-          <p class="bonus-card__title">колесо бонус</p>
-        </div>
-        <p class="bonus-card__description">Крути бонусное колесо каждые 2 часа и лутай PF! А на каждый 6-й прокрут забирай МЕГА бонус с удвоенными призами!</p>
-        <div class="bonus-card__footer">
-          <div id="bonus-progress" class="bonus-card__progress"></div>
-          <button id="bonus-btn" class="bonus-card__btn">
-            <span class="bonus-card__btn-text">забрать бонус</span>
-          </button>
-        </div>
+    <div class="action-card glass-card">
+      <div class="action-card__content">
+        <p class="action-card__title">Карта PF</p>
+        <p id="card-amount" class="currency-card__amount">—</p>
       </div>
     </div>
 
-    <div class="bonus-shell">
-      <div class="bonus-card glass-card">
-        <div class="bonus-card__header">
-          <p class="bonus-card__title">колесо фортуны</p>
-        </div>
-        <p class="bonus-card__description">Крути колесо фортуны за билеты и выигрывай СУПЕР призы!</p>
-        <div class="bonus-card__footer">
-          <span id="fortune-count" class="ticket-badge__count">0</span>
-          <button id="fortune-btn" class="bonus-card__btn">
-            <span class="bonus-card__btn-text">прокрутить за билет</span>
-            <img class="bonus-card__btn-ticket" src="../../icons/тикет.svg" alt="">
-            <span class="bonus-card__btn-x">x</span>
-          </button>
-        </div>
-      </div>
+    <a id="admin-enter" class="action-card glass-card profile-admin hidden" href="../admin/?from=profile">
+      <span class="action-card__title">Админ-панель</span>
+      <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
+    </a>
+
+    <div id="profile-feedback" class="action-card glass-card profile-feedback" role="status">
+      <p id="profile-message">Загрузка профиля…</p>
+      <button id="profile-retry" type="button" class="hidden">Повторить</button>
     </div>
 
     <div class="action-card glass-card">
@@ -163,6 +143,6 @@
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261127-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261127-1"></script>
-<script data-cfasync="false" src="profile.js?v=20261127-1"></script>
+<script data-cfasync="false" src="profile.js?v=20261202-1"></script>
 </body>
 </html>

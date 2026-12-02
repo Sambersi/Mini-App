@@ -7,25 +7,28 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261127-1">
-  <link rel="stylesheet" href="admin.css?v=20261127-1">
+  <link rel="stylesheet" href="admin.css?v=20261202-1">
 </head>
 <body>
 <div class="mobile-screen" data-page="admin">
 
   <div class="scroll-content">
     <div class="logs-controls">
+      <h1>Админ-панель F Bot</h1>
+      <p id="admin-health" class="logs-cell-sub"></p>
       <div class="logs-row">
-        <a id="admin-back" class="btn-mini ghost" href="../more/index.html">← назад</a>
+        <a id="admin-back" class="btn-mini ghost" href="../more/">← назад</a>
         <div class="seg">
-          <button id="mode-double" class="seg-btn">дабл</button>
-          <button id="mode-finance" class="seg-btn active">общее</button>
+          <button id="mode-double" class="seg-btn">Double</button>
+          <button id="mode-finance" class="seg-btn active">Операции</button>
+          <button id="mode-journals" class="seg-btn">Журналы</button>
         </div>
       </div>
-      <div class="logs-row">
+      <div id="logs-search-row" class="logs-row">
         <input id="logs-search" class="input logs-search" placeholder="поиск по ID...">
         <button id="logs-find" class="btn-mini">найти</button>
       </div>
-      <div class="logs-row">
+      <div id="logs-jump-row" class="logs-row">
         <button id="logs-date-btn" class="btn-mini ghost">📅 выбрать время</button>
         <button id="logs-date-reset" class="btn-mini ghost hidden">⏱ последние</button>
         <input id="logs-date-input" type="datetime-local" class="input hidden">
@@ -37,6 +40,21 @@
           <option value="bets">Ставки</option>
         </select>
       </div>
+      <select id="journal-source" class="select hidden" aria-label="Журнал"></select>
+      <form id="journal-filters" class="journal-filters">
+        <div class="logs-row">
+          <select id="journal-field" class="select" aria-label="Поле фильтра"></select>
+          <input id="journal-value" class="input logs-search" maxlength="191" aria-label="Значение фильтра" placeholder="Значение">
+        </div>
+        <div id="journal-period" class="journal-period">
+          <label>С <input id="journal-from" class="input" type="datetime-local"></label>
+          <label>По <input id="journal-to" class="input" type="datetime-local"></label>
+        </div>
+        <div class="logs-row">
+          <button class="btn-mini" type="submit">Применить</button>
+          <button class="btn-mini ghost" type="reset">Сбросить</button>
+        </div>
+      </form>
     </div>
 
     <div class="logs-table-wrap glass-card">
@@ -62,6 +80,6 @@
 </div>
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261127-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261127-1"></script>
-<script data-cfasync="false" src="admin.js?v=20261127-1"></script>
+<script data-cfasync="false" src="admin.js?v=20261202-1"></script>
 </body>
 </html>

@@ -36,6 +36,7 @@ function getTopStatusName(userId) {
 
 // Роут профиля
 router.get('/user/:id', require('../../src/api/telegramAuth').ownPlayer('id'), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const userId = req.params.id.toString();
   try {
     const user = (await getUserById(userId));
@@ -66,13 +67,15 @@ router.get('/user/:id', require('../../src/api/telegramAuth').ownPlayer('id'), a
       username: user.username,
       balance: user.balance,
       df_balance: user.df_balance,
+      card_balance: user.card_balance,
+      account_level: user.account_level,
       npf_shares: user.npf_shares,
       statuses: statusNames,
       topStatus: topStatusName, // Вот он, статус с макс приоритетом
     });
   } catch (e) {
-    console.error('[plainApi] Error /user/:id', e);
-    res.status(500).json({ error: e.message });
+    console.error('[plainApi] Profile query failed:', e.code || e.name);
+    res.status(500).json({ error: 'Profile unavailable' });
   }
 });
 

@@ -141,6 +141,11 @@ async function sendMiniAppMessage(ctx) {
   }
 
   try {
+    const url = new URL(miniAppUrl);
+    if ((url.pathname === '/' && url.hash === '#/profile') || /^\/v2\/?$/.test(url.pathname)) {
+      url.pathname = '/v2/pages/profile/';
+      url.hash = '';
+    }
     await ctx.reply('🎮 Открываю Mini App...', {
       reply_markup: {
         inline_keyboard: [
@@ -148,7 +153,7 @@ async function sendMiniAppMessage(ctx) {
             {
               text: 'Открыть приложение',
               web_app: {
-                url: miniAppUrl, // Берем ссылку из .env
+                url: url.href,
               },
             },
           ],

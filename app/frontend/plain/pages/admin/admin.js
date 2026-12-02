@@ -6,16 +6,26 @@ const AdminLogs = (() => {
     { v: '', l: 'все типы' }, { v: 'transfer', l: 'переводы' }, { v: 'donation', l: 'донаты' },
     { v: 'promo', l: 'промокоды' }, { v: 'admin_give,admin_take,admin_set', l: 'действия админов' },
     { v: 'ban,unban', l: 'баны / разбаны' }, { v: 'mute,unmute', l: 'муты / размуты' }, { v: 'kick', l: 'кики' },
-    { v: 'block_transfers,unblock_transfers', l: 'блокировки переводов' }, { v: 'message', l: 'сообщения' },
+    { v: 'block_transfers,unblock_transfers', l: 'блокировки переводов' },
   ];
-  const fmtTime = (ts) => (typeof ts === 'number' ? new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
-  const fmtDate = (ts) => (typeof ts === 'number' ? new Date(ts).toLocaleDateString('ru-RU') : '—');
-  const fmtTimeShort = (ts) => (typeof ts === 'number' ? new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—');
-  const st = { mode: 'finance', view: 'rounds', types: '', search: '', page: 1, jumpTs: null, pages: 1, inited: false, timer: null };
+  const fmtTime = (ts) => (ts != null && Number.isFinite(Number(ts)) ? new Date(Number(ts)).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
+  const fmtDate = (ts) => (ts != null && Number.isFinite(Number(ts)) ? new Date(Number(ts)).toLocaleDateString('ru-RU') : '—');
+  const fmtTimeShort = (ts) => (ts != null && Number.isFinite(Number(ts)) ? new Date(Number(ts)).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—');
+  const financeFields = {
+    actorId: 'Участник (TG ID)', targetId: 'Получатель (TG ID)', chatId: 'Чат',
+    currencies: 'Валюты через запятую', minAmount: 'Сумма от', maxAmount: 'Сумма до',
+    success: 'Успех (true/false)', operationKey: 'Ключ операции', entityType: 'Тип объекта', entityId: 'ID объекта',
+  };
+  let sources = [];
+  let source = null;
+  let request = 0;
+  let filters = {};
+  const st = { mode: 'finance', view: 'rounds', types: '', search: '', page: 1, jumpTs: null, pages: 1, inited: false };
 
-  function init(userId) {
+  async function init() {
     if (st.inited) { load(); return; }
     st.inited = true;
+    if (new URLSearchParams(location.search).get('from') === 'profile') $('admin-back').href = '../profile/';
     const sel = $('logs-types');
     sel.innerHTML = FIN_TYPES.map(t => `<option value="${esc(t.v)}">${esc(t.l)}</option>`).join('');
     sel.addEventListener('change', () => { st.types = sel.value; st.page = 1; load(); });
@@ -35,46 +45,155 @@ const AdminLogs = (() => {
     });
     $('logs-date-reset').addEventListener('click', () => {
       st.jumpTs = null; st.page = 1;
+      $('logs-date-input').value = '';
       $('logs-date-btn').textContent = '📅 выбрать время';
       $('logs-date-reset').classList.add('hidden');
       $('logs-date-input').classList.add('hidden');
       load();
     });
-    $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
-    st.timer = setInterval(() => { if (!st.jumpTs) load(); }, 20000);
+    $('mode-journals').addEventListener('click', () => setMode('journals'));
+    $('journal-source').addEventListener('change', () => {
+      source = sources.find(item => item.id === $('journal-source').value);
+      configureFilters();
+      load();
+    });
+    $('journal-filters').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = $('journal-value').value.trim();
+      const field = $('journal-field').value;
+      filters = {};
+      if (field && value) {
+        if (st.mode === 'journals') Object.assign(filters, { field, value });
+        else filters[field] = value;
+      }
+      if (st.mode === 'finance' || source?.hasTime) {
+        for (const [id, key] of [['journal-from', 'fromTs'], ['journal-to', 'toTs']]) {
+          if ($(id).value) filters[key] = new Date($(id).value).getTime();
+        }
+      }
+      st.jumpTs = null;
+      st.page = 1;
+      load();
+    });
+    $('journal-filters').addEventListener('reset', event => {
+      event.preventDefault();
+      configureFilters();
+      load();
+    });
+    $('logs-prev').addEventListener('click', () => {
+      if (st.page > 1) { st.page--; load(); }
+    });
+    $('logs-next').addEventListener('click', () => {
+      if (st.page < st.pages) { st.page++; load(); }
+    });
+    configureFilters();
+    if (await load()) {
+      try {
+        const response = await fetch('/api/health');
+        if (response.ok) {
+          const { release } = await response.json();
+          if (release?.commit) $('admin-health').textContent =
+            `Релиз ${release.commit} · ${release.activeStorage === 'mysql' ? 'MariaDB' : release.activeStorage}`;
+        }
+      } catch { /* Журналы работают независимо от проверки релиза. */ }
+    }
+  }
+
+  function configureFilters() {
+    filters = {};
+    st.page = 1;
+    $('journal-value').value = '';
+    $('journal-from').value = '';
+    $('journal-to').value = '';
+    const fields = st.mode === 'finance' ? financeFields : source?.fields ?? {};
+    $('journal-field').replaceChildren(new Option('Поле фильтра', ''),
+      ...Object.entries(fields).map(([key, label]) => new Option(label, key)));
+    $('journal-period').classList.toggle('hidden', st.mode !== 'finance' && !source?.hasTime);
+    $('journal-filters').classList.toggle('hidden', st.mode === 'double' || (st.mode === 'journals' && !source));
+  }
+
+  function setMode(mode) {
+    if (st.mode === mode) return;
+    st.mode = mode;
+    st.jumpTs = null;
+    st.search = '';
+    $('logs-search').value = '';
+    $('logs-date-btn').textContent = '📅 выбрать время';
+    $('logs-date-reset').classList.add('hidden');
+    $('logs-date-input').classList.add('hidden');
+    $('logs-date-input').value = '';
+    for (const tab of ['finance', 'double', 'journals']) {
+      $(`mode-${tab}`).classList.toggle('active', mode === tab);
+    }
+    $('logs-types').classList.toggle('hidden', mode !== 'finance');
+    $('logs-view').classList.toggle('hidden', mode !== 'double');
+    $('journal-source').classList.toggle('hidden', mode !== 'journals');
+    $('logs-search-row').classList.toggle('hidden', mode === 'journals');
+    $('logs-jump-row').classList.toggle('hidden', mode === 'journals');
+    $('logs-search').placeholder = mode === 'double' ? 'Хеш раунда или ID игрока' : 'ID игрока';
+    configureFilters();
     load();
   }
 
-  function setMode(m) {
-    if (st.mode === m) return;
-    st.mode = m; st.page = 1;
-    $('mode-finance').classList.toggle('active', m === 'finance');
-    $('mode-double').classList.toggle('active', m === 'double');
-    $('logs-types').classList.toggle('hidden', m !== 'finance');
-    $('logs-view').classList.toggle('hidden', m !== 'double');
-    $('logs-search').placeholder = m === 'double' ? (st.view === 'rounds' ? 'поиск по хешу...' : 'ID игрока...') : 'поиск по ID...';
-    load();
+  async function fetchLog(path, query) {
+    const response = await fetch(`${API}/api/admin/logs/${path}${query ? '?' + query : ''}`);
+    if (!response.ok) throw Object.assign(new Error('Journal unavailable'), { status: response.status });
+    return response.json();
   }
 
   async function load() {
-    const q = new URLSearchParams();
-    q.set('page', st.page);
-    if (st.jumpTs != null) q.set('targetTs', st.jumpTs);
-    if (st.search) q.set('search', st.search);
-    if (st.mode === 'finance' && st.types) q.set('types', st.types);
-    if (st.mode === 'double') q.set('view', st.view);
-    const url = `${API}/api/admin/logs/${st.mode === 'finance' ? 'finance' : 'double'}?${q.toString()}`;
-    $('logs-body').innerHTML = '<div class="logs-empty">Загрузка…</div>';
+    const current = ++request;
+    const box = $('logs-body');
+    $('logs-prev').disabled = true;
+    $('logs-next').disabled = true;
+    box.innerHTML = '<div class="logs-empty">Загрузка…</div>';
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      st.pages = data.pages || 1;
-      if (st.jumpTs != null && typeof data.page === 'number') { st.page = data.page; st.jumpTs = null; }
+      let path = st.mode;
+      if (st.mode === 'journals') {
+        if (!source) {
+          const catalog = await fetchLog('journals');
+          if (current !== request) return false;
+          sources = catalog;
+          source = sources[0];
+          if (!source) {
+            box.textContent = 'Журналы недоступны.';
+            return false;
+          }
+          $('journal-source').replaceChildren(...sources.map(item => new Option(item.label, item.id)));
+          configureFilters();
+        }
+        path += '/' + encodeURIComponent(source.id);
+      }
+      const q = new URLSearchParams({ ...filters, page: st.page });
+      if (st.mode !== 'journals') {
+        if (st.jumpTs != null) q.set('targetTs', st.jumpTs);
+        if (st.search) q.set('search', st.search);
+      }
+      if (st.mode === 'finance') {
+        if (st.types) q.set('types', st.types);
+        q.set('includeAuditMetadata', 'true');
+      }
+      if (st.mode === 'double') q.set('view', st.view);
+      const data = await fetchLog(path, q);
+      if (current !== request) return false;
+      st.page = data.page ?? st.page;
+      st.pages = data.pages ?? st.page + Number(Boolean(data.hasNext));
+      st.jumpTs = null;
       render(data.rows || []);
-      $('logs-page').textContent = `стр. ${st.page} из ${st.pages}`;
-    } catch (e) {
-      $('logs-body').innerHTML = `<div class="logs-empty">Ошибка: ${esc(e.message)}</div>`;
+      $('logs-prev').disabled = st.page <= 1;
+      $('logs-next').disabled = st.page >= st.pages;
+      $('logs-page').textContent = st.mode === 'journals' ? `стр. ${st.page}` : `стр. ${st.page} из ${st.pages}`;
+      return true;
+    } catch (error) {
+      if (current !== request) return false;
+      const messages = {
+        400: 'Проверьте фильтры и период.',
+        401: 'Откройте F Bot из Telegram.',
+        403: 'Админ-панель доступна администраторам.',
+      };
+      box.textContent = messages[error.status] || 'Не удалось загрузить журнал.';
+      $('logs-page').textContent = '—';
+      return false;
     }
   }
 
@@ -84,13 +203,24 @@ const AdminLogs = (() => {
     const box = $('logs-body');
     if (!rows.length) { box.innerHTML = '<div class="logs-empty">Нет записей под текущие фильтры</div>'; return; }
     let html = '';
-    if (st.mode === 'finance') {
+    if (st.mode === 'journals') {
+      html = rows.map(log => {
+        const fields = Object.entries(source.fields).map(([field, label]) =>
+          `<dt>${esc(label)}</dt><dd>${esc(log[field] ?? '—')}</dd>`).join('');
+        const time = source.hasTime ? `<dt>Время</dt><dd>${fmtTime(log.ts)}</dd>` : '';
+        return `<article class="logs-rowline logs-entry"><dl>${time}${fields}</dl></article>`;
+      }).join('');
+    } else if (st.mode === 'finance') {
       html += head('cols-4', ['Пользователь', 'Цель / Чат', 'Действие', 'Время']);
       for (const r of rows) {
         html += `<div class="logs-rowline cols-4">
           <div><div class="logs-cell-name">${esc(r.actor_name || '—')}</div><div class="logs-cell-sub">ID: ${esc(r.actor_num ?? '—')}</div><div class="logs-cell-sub">TG: ${esc(r.actor_user_id ?? '—')}</div></div>
           <div>${r.chat_type ? `<div class="logs-cell-name">${r.chat_type === 'private' ? 'Личка' : r.chat_type === 'supergroup' ? 'Супергруппа' : esc(r.chat_type)}</div>${r.chat_title ? `<div class="logs-cell-sub">${esc(r.chat_title)}</div>` : ''}` : `<div class="logs-cell-name">${esc(r.target_name || '—')}</div><div class="logs-cell-sub">ID: ${esc(r.target_num ?? '—')}</div><div class="logs-cell-sub">TG: ${esc(r.target_user_id ?? '—')}</div>`}</div>
-          <div class="logs-cell-action">${esc(r.action)}</div>
+          <div class="logs-cell-action">
+            <div>${esc(r.action || r.type)}</div>
+            <div class="logs-cell-sub">${esc(r.type)}${r.amount != null ? ` · ${esc(r.amount)} ${esc(r.currency)}` : ''}${Number(r.success) === 0 ? ' · Ошибка' : ''}</div>
+            ${r.operation_key ? `<div class="logs-cell-sub">${esc(r.operation_key)}</div>` : ''}
+          </div>
           <div class="logs-cell-sub">${fmtTime(r.ts)}</div>
         </div>`;
       }
@@ -120,8 +250,8 @@ const AdminLogs = (() => {
           : sts.every(s => s === 'paid') ? 'paid'
           : sts.every(s => s === 'lost') ? 'lost'
           : r.round_status === 'finished' ? (bets.some(b => b.is_win === 1) ? 'paid' : 'lost') : 'pending';
-        const totalWin = bets.reduce((s, b) => s + (b.is_win === 1 ? (b.win_amount || 0) : 0), 0);
-        const payoutHtml = payout === 'paid' ? `<span class="bet-win">💰 Выплачено${totalWin ? `: ${totalWin} PF` : ''}</span>`
+        const totalWin = bets.reduce((sum, bet) => sum + (bet.is_win === 1 ? BigInt(bet.win_amount || 0) : 0n), 0n);
+        const payoutHtml = payout === 'paid' ? `<span class="bet-win">💰 Выплачено${totalWin ? `: ${totalWin.toLocaleString('ru-RU')} PF` : ''}</span>`
           : payout === 'failed' ? '<span class="bet-loss">⚠️ Ошибка выплаты</span>'
           : payout === 'lost' ? '<span class="bet-loss">❌ Проигрыш</span>' : '<span>⏳ Ожидание</span>';
         html += `<div class="logs-rowline cols-5">
@@ -163,7 +293,7 @@ const AdminLogs = (() => {
   return { init };
 })();
 
-// Самоинициализация на своей странице (userId приходит из app.js)
+
 document.addEventListener('DOMContentLoaded', () => {
-  AdminLogs.init(userId || null);
+  AdminLogs.init();
 });

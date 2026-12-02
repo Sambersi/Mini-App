@@ -1,56 +1,72 @@
 document.addEventListener('DOMContentLoaded', () => {
-  buildBonusProgress();
   bindProfileUI();
-  if (userId) { loadUser(); loadTickets(); }
+  $('profile-retry').addEventListener('click', loadProfile);
+  loadProfile();
 });
 
-async function loadUser() {
+const profileAmount = value => value == null ? '—' : BigInt(value).toLocaleString('ru-RU');
+
+function profileFeedback(message, retry = false) {
+  $('profile-message').textContent = message;
+  $('profile-feedback').classList.toggle('hidden', !message);
+  $('profile-retry').classList.toggle('hidden', !retry);
+}
+
+async function loadProfile() {
+  if (!userId || !TG?.initData) {
+    profileFeedback('Откройте F Bot из Telegram.');
+    return;
+  }
+
+  profileFeedback('Загрузка профиля…');
   try {
-    const r = await fetch(`${API}/api/v2/user/${userId}`);
-    if (!r.ok) return;
-    const u = await r.json();
-    $('nickname').textContent = u.username || '—';
-    $('id-value').textContent = u.numeric_id ?? '—';
-    $('status-value').textContent = u.topStatus || '—';
-    const pf = Number(u.balance || 0).toLocaleString('ru-RU');
-    $('pf-amount').textContent = pf;
-    $('df-amount').textContent = Number(u.df_balance || 0).toLocaleString('ru-RU');
-    const admin = (u.statuses || []).some(s => s === 'Администратор' || s === 'Тех администратор');
-    if (admin) {
-      const btn = $('admin-enter');
-      if (btn) btn.classList.remove('hidden');
+    const response = await fetch(`${API}/api/v2/user/${encodeURIComponent(userId)}`);
+    if (response.status === 404) {
+      profileFeedback('Зарегистрируйтесь в F Bot командой «рег».');
+      return;
     }
-  } catch (e) { console.error(e); }
-}
+    if (response.status === 401) {
+      profileFeedback('Закройте приложение и откройте его снова из F Bot.');
+      return;
+    }
+    if (response.status === 403) {
+      profileFeedback('Профиль недоступен для этого аккаунта.');
+      return;
+    }
+    if (!response.ok) throw new Error('Profile unavailable');
+    const profile = await response.json();
+    $('nickname').textContent = profile.username || '—';
+    $('id-value').textContent = profile.numeric_id ?? '—';
+    $('status-value').textContent = profile.topStatus || '—';
+    $('account-level').textContent = profile.account_level == null ? '' : `Ур. ${profile.account_level}`;
+    $('pf-amount').textContent = profileAmount(profile.balance);
+    $('df-amount').textContent = profileAmount(profile.df_balance);
+    $('card-amount').textContent = profileAmount(profile.card_balance);
 
-async function loadTickets() {
-  try {
-    const d = await (await fetch(`${API}/api/fortune/tickets/${userId}`)).json();
-    $('ticket-count').textContent = d.tickets;
-    $('fortune-count').textContent = d.tickets;
-  } catch (e) { console.error(e); }
-}
-
-function buildBonusProgress() {
-  const box = $('bonus-progress');
-  if (!box) return;
-  box.innerHTML = '';
-  for (let i = 0; i < 6; i++) {
-    const b = document.createElement('span');
-    b.className = 'bonus-card__progress-bar';
-    box.appendChild(b);
+    const results = await Promise.allSettled([
+      fetch(`${API}/api/fortune/tickets/${userId}`).then(async result => {
+        if (!result.ok) throw new Error('Tickets unavailable');
+        $('ticket-count').textContent = profileAmount((await result.json()).tickets);
+      }),
+      fetch(`${API}/api/admin/check/${userId}`).then(async result => {
+        if (!result.ok) throw new Error('Role unavailable');
+        $('admin-enter').classList.toggle('hidden', !(await result.json()).isAdmin);
+      }),
+    ]);
+    const partial = results.some(result => result.status === 'rejected');
+    profileFeedback(partial ? 'Часть данных недоступна.' : '', partial);
+  } catch {
+    profileFeedback('Не удалось загрузить профиль.', true);
   }
 }
 
 function bindProfileUI() {
-  $('bonus-btn').addEventListener('click', () => showModal('Функция временно недоступна'));
-  $('fortune-btn').addEventListener('click', () => showModal('Функция временно недоступна'));
-  document.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => showModal('Покупка валюты — через бота, команда «донат».')));
-  document.querySelectorAll('[data-help]').forEach(b => b.addEventListener('click', () => showModal('Справка: команда «помощь» в боте.')));
-  $('promo-open').addEventListener('click', () => showModal('Промокод активируется в боте: команда «промо [код]».'));
+  document.querySelectorAll('[data-buy]').forEach(button => button.addEventListener('click', () => showModal('Покупка валюты в боте через команду «донат».')));
+  document.querySelectorAll('[data-help]').forEach(button => button.addEventListener('click', () => showModal('Справка в боте по команде «помощь».')));
+  $('promo-open').addEventListener('click', () => showModal('Для активации отправьте боту «промо [код]».'));
   $('channel-open').addEventListener('click', () => {
     const url = 'https://t.me/FBot42';
-    if (TG && TG.openTelegramLink) TG.openTelegramLink(url);
-    else window.open(url, '_blank');
+    if (TG?.openTelegramLink) TG.openTelegramLink(url);
+    else window.open(url, '_blank', 'noopener');
   });
 }

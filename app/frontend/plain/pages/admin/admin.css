@@ -27,4 +27,18 @@
 .status-finished { background: rgba(125,255,175,.15); color: #7DFFAF; }
 .status-active { background: rgba(251,251,51,.15); color: #FBFB33; }
 .logs-pager { display: flex; gap: 10px; align-items: center; color: rgba(245,243,255,.6); font-size: 12px; }
-.logs-empty { padding: 20px; text-align: center; color: rgba(245,243,255,.5); font-size: 12px; }
+.logs-empty { padding: 20px; text-align: center; color: rgba(245,243,255,.5); font-size: 12px; }.logs-controls, .logs-table-wrap { max-width: 640px; }
+.logs-controls h1 { color: #f5f3ff; font-size: 18px; margin: 0; }
+#admin-health { margin: 0; }
+.journal-filters, .journal-period { display: grid; gap: 8px; }
+.journal-period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.journal-period label { color: #f5f3ff; font-size: 12px; }
+.journal-period input { width: 100%; min-width: 0; }
+#journal-field { max-width: 55%; }
+.logs-rowline { overflow-wrap: anywhere; }
+.logs-entry { grid-template-columns: 1fr; }
+.logs-entry dl { display: grid; grid-template-columns: minmax(70px, 1fr) minmax(0, 2fr); gap: 4px 10px; margin: 0; }
+.logs-entry dt { color: rgba(245,243,255,.65); }
+.logs-entry dd { margin: 0; white-space: pre-wrap; }
+.btn-mini:disabled { opacity: .4; cursor: default; }
+.seg-btn { padding-inline: 8px; }

@@ -11,9 +11,19 @@ const frontend = path.resolve(__dirname, '../app/frontend/plain');
 
 async function serve(t) {
   const app = express();
-  app.get('/api/v2/user/1234', (req, res) => res.json({ username: 'Тестовый игрок', numeric_id: 42, balance: 12345, df_balance: 100, topStatus: 'Player' }));
+  app.get('/api/v2/user/1234', (req, res) => res.json({ username: 'Тестовый игрок', numeric_id: 42, balance: '9007199254740993', card_balance: 120, account_level: 4, df_balance: 100, topStatus: 'Player' }));
   app.get('/api/fortune/tickets/1234', (req, res) => res.json({ tickets: 2 }));
   app.get('/api/v2/bonus/status/1234', (req, res) => res.json({ availableIn: 3600, progress: 2, megaEvery: 6 }));
+  app.get('/api/admin/check/1234', (req, res) => res.json({ isAdmin: true }));
+  app.get('/api/admin/logs/finance', (req, res) => res.json({ rows: [], pages: 1 }));
+  app.get('/api/admin/logs/journals', (req, res) => res.json([
+    { id: 'messages', label: 'Сообщения', hasTime: true, fields: { message_text: 'Текст' } },
+  ]));
+  app.get('/api/admin/logs/journals/messages', (req, res) => {
+    const page = Number(req.query.page);
+    const message = req.query.value ?? (page === 1 ? '<b>Первая запись</b>' : 'Вторая запись');
+    res.json({ rows: [{ ts: 1700000000000, message_text: message }], page, hasNext: page === 1 });
+  });
   app.use('/v2', createPlainFrontendRouter(frontend));
   app.use((req, res) => res.type('html').send('<html>React fallback</html>'));
   const server = app.listen(0, '127.0.0.1');
@@ -84,5 +94,35 @@ test('mobile browser renders and loads profile when Google Fonts, Rocket Loader 
     assert.equal(await browser.evaluate('document.getElementById("modalOverlay").classList.contains("active")'), true);
     await browser.evaluate('document.getElementById("modalClose").click()');
     assert.equal(await browser.evaluate('document.getElementById("modalOverlay").classList.contains("active")'), false);
+    assert.equal(browser.events.filter(e => e.method === 'Runtime.exceptionThrown').length, 0);
+  });
+
+
+test('mobile player profile preserves exact balances and opens the journal with working filters and pagination',
+  { skip: !findChrome(), timeout: 30000 }, async t => {
+    const base = await serve(t);
+    const browser = await openBrowser({
+      blockedUrls: ['*telegram.org/js/*'],
+      initScript: 'window.Telegram={WebApp:{ready(){},expand(){},initData:"fixture",initDataUnsafe:{user:{id:1234}}}};',
+    });
+    t.after(() => browser.close());
+    await browser.navigate(base + '/v2/pages/profile/');
+    await browser.waitFor('!document.getElementById("admin-enter").classList.contains("hidden")');
+    assert.equal(await browser.evaluate('document.getElementById("pf-amount").textContent.replace(/\\s/g, "")'), '9007199254740993');
+    assert.equal(await browser.evaluate('document.getElementById("card-amount").textContent'), '120');
+    assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
+    await browser.evaluate('document.getElementById("admin-enter").click()');
+    await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Нет записей")');
+    await browser.evaluate('document.getElementById("mode-journals").click()');
+    await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("<b>Первая запись</b>")');
+    assert.equal(await browser.evaluate('!!document.querySelector("#logs-body b")'), false);
+    await browser.evaluate('document.getElementById("logs-next").click()');
+    await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Вторая запись")');
+    await browser.evaluate(`(() => {
+      document.getElementById('journal-field').value = 'message_text';
+      document.getElementById('journal-value').value = 'Поиск';
+      document.getElementById('journal-filters').requestSubmit();
+    })()`);
+    await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Поиск")');
     assert.equal(browser.events.filter(e => e.method === 'Runtime.exceptionThrown').length, 0);
   });
