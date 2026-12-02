@@ -164,8 +164,11 @@ test('mobile player profile preserves exact balances and opens the journal with 
         assert.ok(await browser.evaluate(`(() => {
           const button = document.getElementById('bonus-btn');
           const card = button.closest('.bonus-card');
-          const gap = card.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
-          return Math.abs(gap - 20) <= 1;
+          const fortune = document.querySelector('[aria-labelledby="fortune-title"] .bonus-card');
+          const bottomGap = (container, control) => container.getBoundingClientRect().bottom - control.getBoundingClientRect().bottom;
+          const bonusGap = bottomGap(card, button);
+          const fortuneGap = bottomGap(fortune, fortune.querySelector('button'));
+          return Math.abs(bonusGap - 20) <= 1 && Math.abs(fortuneGap - bonusGap) < 1;
         })()`));
       }
       await browser.evaluate('document.getElementById("bonus-btn").click()');

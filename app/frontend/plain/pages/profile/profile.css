@@ -28,8 +28,11 @@
 #account-level { margin-inline-start: 6px; }
 .mobile-screen[data-page="профиль"] .currency-card__amount { overflow-wrap: anywhere; }
 
-.profile-wheel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; isolation: isolate; }
-.bonus-shell[aria-labelledby="bonus-title"] .profile-wheel {
+.profile-wheel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  isolation: isolate;
   height: auto;
   min-height: 260px;
   align-content: space-between;
