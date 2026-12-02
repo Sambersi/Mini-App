@@ -1,18 +1,18 @@
 const API = '';
 const TG = window.Telegram?.WebApp;
-const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const $ = (id) => document.getElementById(id);
 let userId = null;
 let ws = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   if (TG) {
-    TG.ready(); TG.expand();
-    userId = TG.initDataUnsafe?.user?.id || null;
-    const photo = TG.initDataUnsafe?.user?.photo_url;
+    TG.ready?.();
+    TG.expand?.();
+    const photo = (TG.initDataUnsafe?.user ?? telegramLaunchUser())?.photo_url;
     if (photo) { const img = $('avatar-img'); if (img) { img.src = photo; img.style.display = 'block'; } }
   }
-  if (!userId && isLocal) userId = '768451950'; // тестовый id как в старом App.jsx
+  const player = TG?.initDataUnsafe?.user ?? telegramLaunchUser();
+  userId = player?.id ?? null;
   bindModal();
   connectOnlineWS();
 });

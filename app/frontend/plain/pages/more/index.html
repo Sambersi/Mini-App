@@ -2,27 +2,39 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>F Bot — Ещё</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261127-1">
+  <link rel="stylesheet" href="../../tg.css?v=20261202-2">
 </head>
 <body>
 <div class="mobile-screen" data-page="еще">
 
   <div class="scroll-content">
-    <div class="info-card glass-card">
-      <p class="info-card__title">валюты</p>
-      <p class="info-card__text">PF — игровая валюта. DF — донатная валюта.</p>
+    <div class="info-card glass-card more-links">
+      <h1 class="info-card__title">Ещё</h1>
+      <a href="#about" class="more-link">О проекте</a>
+      <a id="privacy-link" class="more-link" href="#privacy">Политика конфиденциальности</a>
+      <a href="#promo" class="more-link">Промокод</a>
+      <a id="admin-enter" class="more-link hidden" href="../admin/">Техпанель</a>
     </div>
-    <div class="info-card glass-card">
-      <p class="info-card__title">поддержка</p>
-      <p class="info-card__text">Команда «репорт [текст]» в боте — и админы ответят в течение суток.</p>
-    </div>
-    <div class="info-card glass-card">
-      <a id="admin-enter" class="modal-btn hidden" href="../admin/index.html" style="display:block; text-decoration:none; line-height:40px;">админ-панель</a>
-    </div>
+    <section id="about" class="info-card glass-card more-section" tabindex="-1">
+      <h2 class="info-card__title">F Bot</h2>
+      <p class="info-card__text">Игровой бот Telegram. PF — игровая валюта, DF — донатная.</p>
+      <p class="info-card__text">Вопросы можно отправить в боте командой «репорт [текст]».</p>
+    </section>
+    <section id="privacy" class="info-card glass-card more-section" tabindex="-1">
+      <p class="info-card__text">Ссылка на политику пока недоступна.</p>
+    </section>
+    <section id="promo" class="info-card glass-card more-section" tabindex="-1">
+      <h2 class="info-card__title">Промокод</h2>
+      <form id="promo-form">
+        <input id="promo-code" class="promo-input" aria-label="Промокод" placeholder="Введите код" maxlength="191" required>
+        <button class="more-link" type="submit">Активировать</button>
+      </form>
+      <p id="promo-result" class="info-card__text" role="status"></p>
+    </section>
   </div>
 
   <div id="online-status" class="online-status online-status--fixed">
@@ -47,7 +59,7 @@
       <span class="bottom-nav__btn"><img class="bottom-nav__btn-icon" src="../../icons/профиль_off.svg" alt=""></span>
       <span class="bottom-nav__label">профиль</span>
     </a>
-    <a class="bottom-nav__item bottom-nav__item--active" href="index.html">
+    <a class="bottom-nav__item bottom-nav__item--active" aria-current="page" href="index.html">
       <span class="bottom-nav__btn bottom-nav__btn--active"><img class="bottom-nav__btn-icon" src="../../icons/еще.svg" alt=""></span>
       <span class="bottom-nav__label bottom-nav__label--active">еще</span>
     </a>
@@ -63,8 +75,8 @@
   </div>
 </div>
 
-<script data-cfasync="false" src="../../auth-fetch.js?v=20261127-2"></script>
-<script data-cfasync="false" src="../../app.js?v=20261127-1"></script>
-<script data-cfasync="false" src="more.js?v=20261202-1"></script>
+<script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
+<script data-cfasync="false" src="../../app.js?v=20261202-2"></script>
+<script data-cfasync="false" src="more.js?v=20261202-2"></script>
 </body>
 </html>

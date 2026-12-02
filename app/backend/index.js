@@ -14,6 +14,8 @@ const {
   takeTickets,
   getUserById,
   isAccountArchived,
+  isUserBanned,
+  logFinance,
   getPhysicsPlayers,
   awardPrizeToUser,
   fortuneAvailable,
@@ -26,7 +28,7 @@ const {
   listAdminJournals,
   getAdminJournalPage
 } = require('../../db');
-const {telegramAuth,ownPlayer,adminOnly}=require('../../src/api/telegramAuth');
+const {telegramAuth,ownPlayer}=require('../../src/api/telegramAuth');
 
 // === 2. Настройка путей и инициализация БД ===
 const frontendBuildPath = path.join(__dirname, '../frontend/react/dist');
@@ -43,24 +45,51 @@ const PORT = process.env.PORT || 25067;
 app.use(cors());
 app.use(express.json());
 const authenticate=telegramAuth({botToken:process.env.BOT_TOKEN});
-app.use('/api',(req,res,next)=>req.path==='/health'?next():authenticate(req,res,next));
+const publicApi=(req)=>req.method==='GET'&&['/health','/v2/links'].includes(req.path);
+app.use('/api',(req,res,next)=>publicApi(req)?next():authenticate(req,res,next));
 if(isAccountArchived){
   app.use('/api',async (req,res,next)=>{
     try{
-      if(req.path==='/health'||!await isAccountArchived(req.auth.userId))return next();
+      if(publicApi(req)||!await isAccountArchived(req.auth.userId))return next();
       return res.status(403).json({error:'Account archived'});
     }catch(error){next(error);}
   });
 }
-const ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
-async function canReadAdminLogs(id) {
-  return id === process.env.MAIN_ADMIN || ADMIN_IDS.includes(id) ||
-    (await getUserStatuses(id)).some(name => ['Тех администратор', 'Администратор'].includes(name));
+const { createTechAccess } = require('../../src/api/techAccess');
+const { sendTelegramMessage } = require('../../src/api/sendTelegramMessage');
+const notify = (id, text, options) => sendTelegramMessage(process.env.BOT_TOKEN, id, text, options);
+const mainAdmin = process.env.MAIN_ADMIN;
+const adminRoles = ['Тех администратор', 'Главный админ'];
+async function canAccessTechPanel(id) {
+  const allowed = id === mainAdmin || (await getUserStatuses(id)).some(name => adminRoles.includes(name));
+  return allowed && !await isUserBanned(id);
 }
-app.use('/api/admin/logs', adminOnly(canReadAdminLogs), (req, res, next) => {
-  res.set('Cache-Control', 'no-store');
-  next();
+const techAccess = createTechAccess({
+  env: process.env,
+  canAccess: canAccessTechPanel,
+  async audit({ id, foreign, outcome, success }) {
+    const action = { own: 'Вход по своему паролю', foreign: 'Попытка входа по чужому паролю', invalid: 'Неверный пароль' }[outcome];
+    const record = await logFinance({ type: 'tech_panel_login', actorUserId: id, targetUserId: foreign, action, success });
+    if (!record.success) throw new Error('TECH_AUDIT_FAILED');
+  },
+  notify: (id, owner) => notify(mainAdmin, `Техпанель F Bot: Telegram ID ${id} использовал пароль, выданный Telegram ID ${owner}. Доступ отклонён.`),
 });
+
+app.post('/api/admin/session', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { status, token } = await techAccess.login(req.auth.userId, req.body?.password);
+    return res.status(status).json(token ? { token } : {});
+  } catch {
+    return res.status(503).json({});
+  }
+});
+app.delete('/api/admin/session', techAccess.authorize, (req, res) => {
+  techAccess.logout(req.auth.userId);
+  res.sendStatus(204);
+});
+app.use('/api/admin/logs', techAccess.authorize);
+app.use('/api/admin/tech', techAccess.authorize, require('./techPanel')({ notify, mainAdmin }));
 
 // === 4. API маршруты ===
 app.get('/api/user/:id', ownPlayer('id'), async (req, res) => {
@@ -112,7 +141,7 @@ app.get('/api/tunnel-status', (req, res) => {
 app.get('/api/admin/check/:userId', ownPlayer(), async (req, res) => {
   try{
     res.set('Cache-Control', 'no-store');
-    res.json({isAdmin: await canReadAdminLogs(req.auth.userId)});
+    res.json({isAdmin: await canAccessTechPanel(req.auth.userId)});
   }catch{res.status(503).json({error:'Authorization unavailable'});}
 });
 
@@ -221,12 +250,13 @@ app.get('/api/admin/logs/finance', async (req, res) => {
 app.get('/api/admin/logs/double', async (req, res) => {
   try {
     const { targetTs, searchIds, page } = (await parseLogsQuery(req));
+    const { fromTs, toTs } = require('../../src/api/logsQuery').parseFinanceFilters(req.query);
     const view = req.query.view === 'bets' ? 'bets' : 'rounds';
     const searchRaw = String(req.query.search || '').trim();
     let result;
     if (view === 'bets') {
       result = await getDoubleBetsPage({
-        targetTs,
+        targetTs, fromTs, toTs,
         searchIds,
         hash: searchRaw || null,
         limit: LOGS_PAGE_SIZE,
@@ -234,7 +264,7 @@ app.get('/api/admin/logs/double', async (req, res) => {
       });
     } else {
       result = await getDoubleRoundsPage({
-        targetTs,
+        targetTs, fromTs, toTs,
         hash: searchRaw || null,
         limit: LOGS_PAGE_SIZE,
         offset: (page - 1) * LOGS_PAGE_SIZE,
@@ -247,8 +277,9 @@ app.get('/api/admin/logs/double', async (req, res) => {
       pages: Math.max(1, Math.ceil(result.total / LOGS_PAGE_SIZE)),
     });
   } catch (e) {
-    console.error('[BACKEND] Error double logs:', e);
-    res.status(500).json({ error: e.message });
+    if (e instanceof TypeError) return res.status(400).json({ error: 'Invalid log query' });
+    console.error('[BACKEND] Error double logs:', e.code || e.name);
+    res.status(500).json({ error: 'Journal unavailable' });
   }
 });
 

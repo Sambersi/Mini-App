@@ -1,0 +1,361 @@
+(() => {
+  const sessionKey = 'fbot-tech-session';
+  const prizes = [
+    ['balance', 'PF'], ['df_balance', 'DF'], ['npf_shares', 'NPF'],
+    ['container_type_3', 'GOLD-контейнер'], ['tickets', 'Билеты'],
+  ];
+  const promoRoles = [
+    ['0', 'Любой'], ['1', 'Администратор'], ['2', 'Тех администратор'], ['3', 'Модератор'],
+    ['4', 'DIAMOND'], ['5', 'PLATINUM'], ['6', 'GOLD'], ['7', 'Beto-tester'],
+  ];
+  const capabilities = {
+    'Главный админ': 'Журналы, репорты, ЧС, промокоды.',
+    'Тех администратор': 'Журналы, репорты, ЧС, промокоды.',
+    'Администратор': 'В боте: список репортов, ответить, бан, разбан, ЧС, /id, /prof.',
+    'Модератор': 'В боте: мут, размут, мутлист.',
+    'Руководитель партнёрки': 'В боте: меню партнёрства.',
+  };
+  let active;
+  let viewRequest = 0;
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value != null) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, action, className = 'btn-mini ghost') {
+    const node = element('button', label, className);
+    node.type = 'button';
+    if (action) node.addEventListener('click', action);
+    return node;
+  }
+
+  const status = text => { $('tech-status').textContent = text; };
+
+  function lock(message = '') {
+    ++viewRequest;
+    AdminLogs.clear();
+    active = undefined;
+    sessionStorage.removeItem(sessionKey);
+    $('tech-login').classList.toggle('hidden', !telegramInitData());
+    $('tech-nav').classList.add('hidden');
+    $('tech-content').classList.add('hidden');
+    $('tech-logs').classList.add('hidden');
+    $('tech-content').replaceChildren();
+    $('logs-body').replaceChildren();
+    $('admin-health').textContent = '';
+    closeModal();
+    status(telegramInitData() ? message : 'Откройте F Bot из Telegram.');
+  }
+
+  async function request(path, options) {
+    const response = await fetch('/api/admin/tech/' + path, options);
+    if (response.status === 401) lock('Введите пароль заново.');
+    if (!response.ok) throw Object.assign(new Error('Request failed'), { status: response.status });
+    return response.json();
+  }
+
+  const post = (path, values) => request(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
+  });
+
+  function reportError(error) {
+    const labels = { 400: 'Проверьте введённые данные.', 403: 'Действие недоступно.', 404: 'Игрок не найден.',
+      409: 'Операция уже выполнена или запись изменилась.', 503: 'Сервис временно недоступен.' };
+    if (error.status !== 401) status(labels[error.status] || 'Не удалось выполнить запрос.');
+  }
+
+  function card(title) {
+    const node = element('section', '', 'tech-card glass-card');
+    if (title) node.append(element('h2', title));
+    return node;
+  }
+
+  function field(label, name, options = {}) {
+    const row = element('label', label);
+    const input = element(options.choices ? 'select' : options.multiline ? 'textarea' : 'input', null, 'input');
+    input.name = name;
+    if (options.choices) input.append(...options.choices.map(([value, text]) => new Option(text, value)));
+    input.required = !options.optional;
+    if (options.max) input.maxLength = options.max;
+    if (options.numeric) {
+      input.inputMode = 'numeric';
+      input.pattern = '[1-9][0-9]*';
+    }
+    row.append(input);
+    return row;
+  }
+
+  function form(fields, label, submit) {
+    const node = element('form', '', 'tech-form');
+    const submitButton = button(label, null, 'btn-mini');
+    submitButton.type = 'submit';
+    node.append(...fields, submitButton);
+    node.addEventListener('submit', async event => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(node));
+      submitButton.disabled = true;
+      status('');
+      try { await submit(values, node); } catch (error) { reportError(error); }
+      finally { submitButton.disabled = false; }
+    });
+    return node;
+  }
+
+  function confirmed(title, description, submit) {
+    const preview = card(title);
+    preview.append(element('p', description));
+    const confirmButton = button('Подтвердить', async () => {
+      confirmButton.disabled = true;
+      try { await submit(); preview.remove(); }
+      catch (error) { reportError(error); }
+      finally { confirmButton.disabled = false; }
+    }, 'btn-mini');
+    preview.append(confirmButton, button('Отмена', () => preview.remove()));
+    $('tech-content').querySelector('[data-preview]')?.remove();
+    preview.dataset.preview = '';
+    $('tech-content').prepend(preview);
+    preview.scrollIntoView({ block: 'nearest' });
+  }
+
+  function writeOverview(data, target) {
+    const overview = card('Статистика');
+    const money = value => BigInt(value ?? 0).toLocaleString('ru-RU');
+    const total = (asset, bucket) => money(data.balances.find(row => row.asset === asset && row.bucket === bucket)?.amount);
+    for (const [label, value] of [
+      ['Игроки', money(data.players)], ['На основном балансе', total('PF', 'main') + ' PF'],
+      ['На картах', total('PF', 'card') + ' PF'], ['Донатная валюта', total('DF', 'main') + ' DF'],
+      ['Память API', (data.apiMemoryBytes / 1048576).toFixed(1) + ' МБ'],
+    ]) {
+      overview.append(element('p', label + ' · ' + value));
+    }
+    target.append(overview);
+  }
+
+  function writeAdmins(rows, target) {
+    const section = card('Администраторы');
+    if (!rows.length) section.append(element('p', 'Список пуст.'));
+    for (const admin of rows) {
+      const row = element('article', '', 'tech-entry');
+      row.append(element('strong', admin.username || 'Игрок'), element('p', 'ID ' + (admin.numeric_id ?? '—') + ' · Telegram ' + admin.id));
+      for (const role of admin.roles) {
+        const details = element('details');
+        details.append(element('summary', role), element('p', capabilities[role] || 'См. команды в боте.'));
+        row.append(details);
+      }
+      section.append(row);
+    }
+    target.append(section);
+  }
+
+  async function writePaged(target, path, writeRow) {
+    const sequence = ++viewRequest;
+    const [endpoint, filters] = path.split('?');
+    const cursors = [undefined];
+    let index = 0;
+    const records = element('div', '', 'tech-card glass-card');
+    target.append(records);
+
+    async function load() {
+      const query = new URLSearchParams(filters);
+      if (cursors[index]) query.set('cursor', cursors[index]);
+      const data = await request(endpoint + '?' + query);
+      if (sequence !== viewRequest) return;
+      records.replaceChildren();
+      if (!data.items.length) records.append(element('p', 'Записей нет.'));
+      for (const row of data.items) records.append(writeRow(row));
+      const pager = element('div', '', 'tech-pager');
+      const prev = button('←', () => { index--; load().catch(reportError); });
+      const next = button('→', () => { cursors[++index] = data.next; load().catch(reportError); });
+      prev.disabled = !index;
+      next.disabled = !data.next;
+      pager.append(prev, element('span', 'Страница ' + (index + 1)), next);
+      records.append(pager);
+    }
+    await load();
+  }
+
+  function reports(target) {
+    const controls = card('Репорты');
+    const holder = element('div', '', 'tech-content');
+    target.append(controls, holder);
+    const pending = element('input');
+    pending.type = 'checkbox';
+    pending.checked = true;
+    const label = element('label', ' Только без ответа');
+    label.prepend(pending);
+    controls.append(label);
+    const refresh = () => {
+      holder.replaceChildren();
+      return writePaged(holder, 'reports?pending=' + pending.checked, row => {
+        const entry = element('article', '', 'tech-entry');
+        entry.append(element('strong', '#' + row.id + ' · ' + (row.username || 'Игрок') + ' · ID ' + (row.numeric_id ?? '—')),
+          element('p', row.report_text));
+        if (row.status === 'answered') {
+          const answer = element('details');
+          answer.append(element('summary', 'Посмотреть ответ'), element('p', (row.admin_username || '') + '\n' + row.admin_response));
+          entry.append(answer);
+        } else {
+          entry.append(form([field('Ответ', 'answer', { multiline: true, max: 2000 })], 'Проверить ответ', ({ answer }) => {
+            confirmed('Отправить ответ на репорт №' + row.id, answer, async () => {
+              const result = await post('reports/' + row.id, { answer });
+              await refresh();
+              status(result.delivered ? 'Ответ отправлен.' : 'Ответ сохранён. Telegram не доставил сообщение.');
+            });
+          }));
+        }
+        return entry;
+      });
+    };
+    pending.addEventListener('change', () => refresh().catch(reportError));
+    return refresh();
+  }
+
+  function blacklist(target) {
+    const controls = card('Чёрный список');
+    const holder = element('div', '', 'tech-content');
+    let search = '';
+    target.append(controls, holder);
+    controls.append(
+      form([field('Поиск по ID игрока', 'numericId', { numeric: true, optional: true })], 'Найти', ({ numericId }) => {
+        search = numericId;
+        return refresh();
+      }),
+      form([
+        field('ID игрока', 'numericId', { numeric: true, max: 16 }), field('Причина', 'reason', { max: 500 }),
+        field('Срок в часах', 'hours', { numeric: true, max: 4 }),
+      ], 'Проверить блокировку', (values, node) => {
+        confirmed('Заблокировать игрока', 'ID ' + values.numericId + ' · ' + values.hours + ' ч\n' + values.reason, async () => {
+          const result = await post('bans', { action: 'ban', ...values });
+          node.reset();
+          await refresh();
+          status('Блокировка до ' + new Date(result.until * 1000).toLocaleString('ru-RU') + (result.delivered ? '.' : '. Уведомление не доставлено.'));
+        });
+      }),
+    );
+    const refresh = () => {
+      holder.replaceChildren();
+      return writePaged(holder, 'bans' + (search ? '?numericId=' + encodeURIComponent(search) : ''), row => {
+        const entry = element('article', '', 'tech-entry');
+        const expiry = Number(row.banned_until) ? new Date(Number(row.banned_until) * 1000).toLocaleString('ru-RU') : 'Бессрочно';
+        entry.append(element('strong', (row.username || 'Игрок') + ' · ID ' + (row.numeric_id ?? '—')),
+          element('p', row.reason || 'Причина не указана'), element('p', 'Администратор: ' + (row.admin_name || '—')),
+          element('p', 'Срок: ' + expiry));
+        if (row.numeric_id != null) entry.append(button('Разблокировать', () => {
+          confirmed('Снять блокировку', 'ID ' + row.numeric_id, async () => {
+            const result = await post('bans', { action: 'unban', numericId: String(row.numeric_id) });
+            await refresh();
+            status(result.delivered ? 'Блокировка снята.' : 'Блокировка снята. Уведомление не доставлено.');
+          });
+        }));
+        return entry;
+      });
+    };
+    return refresh();
+  }
+
+  function promo(target) {
+    const section = card('Создание промокода');
+    section.append(form([
+      field('Название', 'name', { max: 100 }), field('Активаций', 'count', { numeric: true, max: 19 }),
+      field('Тип приза', 'prize', { choices: prizes }), field('Размер приза', 'amount', { numeric: true, max: 19 }),
+      field('Статус получателя', 'role', { choices: promoRoles }),
+    ], 'Проверить промокод', (values, node) => {
+      const label = (choices, value) => choices.find(([key]) => key === value)?.[1];
+      confirmed('Создать промокод', values.name + '\nАктиваций: ' + values.count + '\nПриз: ' + values.amount + ' ' + label(prizes, values.prize) +
+        '\nСтатус: ' + label(promoRoles, values.role), async () => {
+        await post('promos', values);
+        node.reset();
+        status('Промокод создан.');
+      });
+    }));
+    target.append(section);
+  }
+
+  function manage(target) {
+    const menu = card('Управление');
+    const content = element('div', '', 'tech-content');
+    const open = view => {
+      ++viewRequest;
+      target.querySelector('[data-preview]')?.remove();
+      content.replaceChildren();
+      status('');
+      Promise.resolve(view(content)).catch(reportError);
+    };
+    menu.append(button('Репорты', () => open(reports)), button('Чёрный список', () => open(blacklist)),
+      button('Создать промокод', () => open(promo)));
+    target.append(menu, content);
+  }
+
+  async function select(view) {
+    active = view;
+    const sequence = ++viewRequest;
+    status('');
+    for (const item of $('tech-nav').querySelectorAll('[data-tech]')) {
+      if (item.dataset.tech === view) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    const target = $('tech-content');
+    target.replaceChildren();
+    target.classList.toggle('hidden', view === 'logs');
+    $('tech-logs').classList.toggle('hidden', view !== 'logs');
+    if (view === 'logs') return AdminLogs.init();
+    if (view === 'manage') return manage(target);
+    try {
+      const data = await request(view);
+      if (sequence !== viewRequest) return;
+      if (view === 'overview') writeOverview(data, target);
+      else writeAdmins(data, target);
+    } catch (error) { reportError(error); }
+  }
+
+  function unlock() {
+    $('tech-login').classList.add('hidden');
+    $('tech-nav').classList.remove('hidden');
+    fetch('/api/health').then(async response => {
+      if (!response.ok) return;
+      const { release } = await response.json();
+      if (active && release?.commit) $('admin-health').textContent =
+        'Релиз ' + release.commit + ' · ' + (release.activeStorage === 'mysql' ? 'MariaDB' : release.activeStorage);
+    }).catch(() => {});
+    select('overview');
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (new URLSearchParams(location.search).get('from') === 'profile') $('admin-back').href = '../profile/';
+    window.addEventListener('tech-session-expired', () => lock('Введите пароль заново.'));
+    for (const item of $('tech-nav').querySelectorAll('[data-tech]')) item.addEventListener('click', () => select(item.dataset.tech));
+    $('tech-logout').addEventListener('click', async () => {
+      try {
+        const response = await fetch('/api/admin/session', { method: 'DELETE' });
+        if (response.ok || response.status === 401 || response.status === 403) lock('Вы вышли.');
+        else status('Выход не подтверждён. Повторите.');
+      } catch { status('Выход не подтверждён. Повторите.'); }
+    });
+    $('tech-login').addEventListener('submit', async event => {
+      event.preventDefault();
+      const input = $('tech-password');
+      const submit = $('tech-login').querySelector('button');
+      submit.disabled = true;
+      status('');
+      try {
+        const response = await fetch('/api/admin/session', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }),
+        });
+        if (response.ok) {
+          sessionStorage.setItem(sessionKey, (await response.json()).token);
+          unlock();
+        } else {
+          const messages = { 401: 'Не удалось войти. Проверьте пароль и откройте приложение заново при необходимости.',
+            403: 'Нет доступа к техпанели.', 429: 'Слишком много попыток. Подождите 15 минут.', 503: 'Личный пароль пока не настроен или сервис недоступен.' };
+          status(messages[response.status] || 'Введите личный пароль.');
+        }
+      } catch { status('Не удалось связаться с сервером.'); }
+      finally { input.value = ''; submit.disabled = false; }
+    });
+    if (telegramInitData() && sessionStorage.getItem(sessionKey)) unlock();
+    else lock();
+  });
+})();

@@ -42,3 +42,37 @@
 .logs-entry dd { margin: 0; white-space: pre-wrap; }
 .btn-mini:disabled { opacity: .4; cursor: default; }
 .seg-btn { padding-inline: 8px; }
+
+.tech-content, .tech-nav, .tech-card, .tech-status { width: min(calc(100% - 24px), 900px); }
+.tech-content { display: grid; justify-items: stretch; gap: 12px; }
+.tech-content .logs-controls, .tech-content .logs-table-wrap { max-width: none; }
+.tech-card { display: grid; gap: 10px; padding: 14px; color: #f5f3ff; font-size: 13px; }
+.tech-content .tech-card { width: 100%; }
+.tech-status { color: #eee5ff; font-size: 13px; }
+.tech-status:empty, #admin-health:empty { display: none; }
+.tech-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.tech-nav [aria-current="page"] { background: #DCCDFF; color: #180F2A; }
+.tech-back { align-self: start; }
+.tech-card p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.tech-card button { justify-self: start; }
+.tech-card form, .tech-form, .tech-fields { display: grid; gap: 8px; }
+.tech-form label { display: grid; gap: 5px; }
+.tech-fields { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.tech-card input, .tech-card textarea, .tech-card select { min-width: 0; width: 100%; }
+.tech-entry { padding: 10px; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; display: grid; gap: 6px; }
+.tech-pager { display: flex; flex-wrap: wrap; gap: 8px; }
+.tech-entry details { padding: 4px 0; }
+.tech-entry summary { cursor: pointer; }
+.logs-scroll { max-height: none; overflow: visible; }
+.logs-controls .logs-row { flex-wrap: wrap; }
+.round-button { border: 0; background: none; font: inherit; text-align: left; overflow-wrap: anywhere; }
+@media (min-width: 650px) {
+  .mobile-screen[data-page="admin"] .logs-controls { max-width: 900px; }
+  .cols-4, .cols-5 { gap: 12px; }
+  .logs-head, .logs-rowline { font-size: 13px; }
+}
+@media (max-width: 520px) {
+  .logs-head { display: none; }
+  .logs-rowline.cols-4, .logs-rowline.cols-5 { grid-template-columns: 1fr 1fr; }
+  .logs-rowline.cols-4 > :nth-child(3), .logs-rowline.cols-5 > :nth-child(4) { grid-column: 1 / -1; }
+}

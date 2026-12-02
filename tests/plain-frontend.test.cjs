@@ -11,10 +11,14 @@ const frontend = path.resolve(__dirname, '../app/frontend/plain');
 
 async function serve(t) {
   const app = express();
+  app.use(express.json());
   app.get('/api/v2/user/1234', (req, res) => res.json({ username: 'Тестовый игрок', numeric_id: 42, balance: '9007199254740993', card_balance: 120, account_level: 4, df_balance: 100, topStatus: 'Player' }));
   app.get('/api/fortune/tickets/1234', (req, res) => res.json({ tickets: 2 }));
-  app.get('/api/v2/bonus/status/1234', (req, res) => res.json({ availableIn: 3600, progress: 2, megaEvery: 6 }));
+  app.get('/api/v2/bonus/status/1234', (req, res) => res.json({ spin: '2', availableIn: 7200, progress: 2, megaEvery: 6 }));
   app.get('/api/admin/check/1234', (req, res) => res.json({ isAdmin: true }));
+  app.post('/api/admin/session', (req, res) => res.status(req.body.password === 'fixture' ? 200 : 401).json({ token: 'fixture-session' }));
+  app.get('/api/admin/tech/overview', (req, res) => res.json({ players: '1', balances: [], apiMemoryBytes: 1048576 }));
+  app.get('/api/v2/links', (req, res) => res.json({ privacyPolicy: 'https://fixture.example/privacy' }));
   app.get('/api/admin/logs/finance', (req, res) => res.json({ rows: [], pages: 1 }));
   app.get('/api/admin/logs/journals', (req, res) => res.json([
     { id: 'messages', label: 'Сообщения', hasTime: true, fields: { message_text: 'Текст' } },
@@ -77,19 +81,22 @@ test('static responses have correct MIME types and missing Mini App assets canno
   }
 });
 
-test('mobile browser renders and loads profile when Google Fonts, Rocket Loader and Telegram SDK are unavailable',
+test('desktop browser renders and loads profile when Google Fonts, Rocket Loader and Telegram SDK are unavailable',
   { skip: !findChrome(), timeout: 30000 }, async t => {
     const base = await serve(t);
     const browser = await openBrowser({
       blockedUrls: ['*fonts.googleapis.com*', '*fonts.gstatic.com*', '*cloudflare*', '*telegram.org/js/*'],
-      initScript: 'window.Telegram={WebApp:{ready(){},expand(){},initDataUnsafe:{user:{id:1234}}}};',
+      viewport: { width: 1024, height: 490, mobile: false },
     });
     t.after(() => browser.close());
-    await browser.navigate(base + '/v2/');
+    const launch = new URLSearchParams({ user: JSON.stringify({ id: 1234 }) });
+    await browser.navigate(base + '/v2/#tgWebAppData=' + encodeURIComponent(String(launch)));
     await browser.waitFor('document.getElementById("nickname")?.textContent === "Тестовый игрок"');
     assert.equal(await browser.evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(24, 15, 42)');
     assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".profile-card")).display'), 'flex');
     assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
+    assert.equal(await browser.evaluate('document.querySelector(".bottom-nav").getBoundingClientRect().bottom <= innerHeight'), true);
+    assert.equal(await browser.evaluate('document.querySelector(".scroll-content").scrollHeight > document.querySelector(".scroll-content").clientHeight'), true);
     await browser.evaluate('document.querySelector(".profile-card__help").click()');
     assert.equal(await browser.evaluate('document.getElementById("modalOverlay").classList.contains("active")'), true);
     await browser.evaluate('document.getElementById("modalClose").click()');
@@ -111,7 +118,18 @@ test('mobile player profile preserves exact balances and opens the journal with 
     assert.equal(await browser.evaluate('document.getElementById("pf-amount").textContent.replace(/\\s/g, "")'), '9007199254740993');
     assert.equal(await browser.evaluate('document.getElementById("card-amount").textContent'), '120');
     assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
+    await browser.waitFor('document.getElementById("bonus-btn")?.textContent.startsWith("Через")');
+    assert.match(await browser.evaluate('document.getElementById("bonus-btn").textContent'), /^Через (?:02:00:00|01:59:\d{2})$/);
+    for (const tab of ['referrals', 'donate', 'play', 'more', 'profile']) {
+      await browser.evaluate(`document.querySelector('.bottom-nav a[href*="/${tab}/"]').click()`);
+      await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
+    }
+    await browser.waitFor('!document.getElementById("admin-enter").classList.contains("hidden")');
     await browser.evaluate('document.getElementById("admin-enter").click()');
+    await browser.waitFor('!!document.getElementById("tech-password")');
+    await browser.evaluate('document.getElementById("tech-password").value = "fixture"; document.getElementById("tech-login").requestSubmit()');
+    await browser.waitFor('document.getElementById("tech-content").textContent.includes("Статистика")');
+    await browser.evaluate('document.querySelector("[data-tech=logs]").click()');
     await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("Нет записей")');
     await browser.evaluate('document.getElementById("mode-journals").click()');
     await browser.waitFor('document.getElementById("logs-body")?.textContent.includes("<b>Первая запись</b>")');

@@ -2,12 +2,12 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>F Bot — Профиль</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261127-1">
-  <link rel="stylesheet" href="profile.css?v=20261202-1">
+  <link rel="stylesheet" href="../../tg.css?v=20261202-2">
+  <link rel="stylesheet" href="profile.css?v=20261202-2">
 </head>
 <body>
 <div class="mobile-screen" data-page="профиль">
@@ -67,8 +67,29 @@
       </div>
     </div>
 
+    <section class="bonus-shell" aria-labelledby="bonus-title">
+      <div class="bonus-card glass-card profile-wheel">
+        <div class="bonus-card__wheel-wrap" aria-hidden="true">
+          <img class="wheel-art" src="../../img/bonus-wheel.png" alt="">
+        </div>
+        <h2 id="bonus-title" class="bonus-card__title">Бонусное<br> колесо</h2>
+        <p class="bonus-card__description">Бонус каждые 2 часа. Каждый шестой — двойной.</p>
+        <div id="bonus-progress" class="bonus-card__progress" aria-label="Прогресс до двойного бонуса"></div>
+        <button id="bonus-btn" class="bonus-card__btn" type="button" disabled>Загрузка…</button>
+      </div>
+    </section>
+    <section class="bonus-shell" aria-labelledby="fortune-title">
+      <div class="bonus-card glass-card profile-wheel">
+        <div class="bonus-card__wheel-wrap" aria-hidden="true">
+          <img class="wheel-art" src="../../img/fortune-wheel.png" alt="">
+        </div>
+        <h2 id="fortune-title" class="bonus-card__title">Колесо<br> фортуны</h2>
+        <p class="bonus-card__description">Пока закрыто</p>
+      </div>
+    </section>
+
     <a id="admin-enter" class="action-card glass-card profile-admin hidden" href="../admin/?from=profile">
-      <span class="action-card__title">Админ-панель</span>
+      <span class="action-card__title">Техпанель</span>
       <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
     </a>
 
@@ -77,16 +98,11 @@
       <button id="profile-retry" type="button" class="hidden">Повторить</button>
     </div>
 
-    <div class="action-card glass-card">
+    <a class="action-card glass-card profile-admin" href="../more/#promo">
       <img class="action-card__icon" src="../../icons/promo.svg" alt="">
-      <div class="action-card__content">
-        <p class="action-card__title">промокод</p>
-        <input id="promo-input" class="promo-input" placeholder="Введите код">
-      </div>
-      <button id="promo-open" class="action-card__btn">
-        <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
-      </button>
-    </div>
+      <span class="action-card__title">Промокод</span>
+      <img class="action-card__btn-icon" src="../../icons/arrow.svg" alt="">
+    </a>
 
     <div class="action-card glass-card">
       <img class="action-card__icon" src="../../icons/channel.svg" alt="">
@@ -120,7 +136,7 @@
       <span class="bottom-nav__btn"><img class="bottom-nav__btn-icon" src="../../icons/играть_off.svg" alt=""></span>
       <span class="bottom-nav__label">играть</span>
     </a>
-    <a class="bottom-nav__item bottom-nav__item--active" href="index.html">
+    <a class="bottom-nav__item bottom-nav__item--active" aria-current="page" href="index.html">
       <span class="bottom-nav__btn bottom-nav__btn--active"><img class="bottom-nav__btn-icon" src="../../icons/профиль.svg" alt=""></span>
       <span class="bottom-nav__label bottom-nav__label--active">профиль</span>
     </a>
@@ -141,8 +157,8 @@
   </div>
 </div>
 
-<script data-cfasync="false" src="../../auth-fetch.js?v=20261127-2"></script>
-<script data-cfasync="false" src="../../app.js?v=20261127-1"></script>
-<script data-cfasync="false" src="profile.js?v=20261202-1"></script>
+<script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
+<script data-cfasync="false" src="../../app.js?v=20261202-2"></script>
+<script data-cfasync="false" src="profile.js?v=20261202-2"></script>
 </body>
 </html>

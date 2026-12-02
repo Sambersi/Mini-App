@@ -2,22 +2,39 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>F Bot — Админ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>F Bot — Техпанель</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
-  <link rel="stylesheet" href="../../tg.css?v=20261127-1">
-  <link rel="stylesheet" href="admin.css?v=20261202-1">
+  <link rel="stylesheet" href="../../tg.css?v=20261202-2">
+  <link rel="stylesheet" href="admin.css?v=20261202-2">
 </head>
 <body>
 <div class="mobile-screen" data-page="admin">
 
   <div class="scroll-content">
-    <div class="logs-controls">
-      <h1>Админ-панель F Bot</h1>
+    <header class="logs-controls">
+      <a id="admin-back" class="btn-mini ghost tech-back" href="../more/">← Назад</a>
+      <h1>Техпанель F Bot</h1>
       <p id="admin-health" class="logs-cell-sub"></p>
+    </header>
+    <form id="tech-login" class="tech-card glass-card">
+      <label for="tech-password">Личный пароль</label>
+      <input id="tech-password" class="input" type="password" placeholder="Введите пароль" maxlength="128" autocomplete="current-password" required>
+      <button class="btn-mini" type="submit">Войти</button>
+    </form>
+    <p id="tech-status" class="tech-status" role="status"></p>
+    <nav id="tech-nav" class="tech-nav hidden" aria-label="Разделы техпанели">
+      <button type="button" class="btn-mini ghost" data-tech="overview">Обзор</button>
+      <button type="button" class="btn-mini ghost" data-tech="logs">Логи</button>
+      <button type="button" class="btn-mini ghost" data-tech="admins">Администраторы</button>
+      <button type="button" class="btn-mini ghost" data-tech="manage">Управление</button>
+      <button type="button" class="btn-mini ghost" id="tech-logout">Выйти</button>
+    </nav>
+    <div id="tech-content" class="tech-content hidden"></div>
+    <section id="tech-logs" class="tech-content hidden" aria-label="Логи">
+    <div class="logs-controls">
       <div class="logs-row">
-        <a id="admin-back" class="btn-mini ghost" href="../more/">← назад</a>
         <div class="seg">
           <button id="mode-double" class="seg-btn">Double</button>
           <button id="mode-finance" class="seg-btn active">Операции</button>
@@ -42,7 +59,7 @@
       </div>
       <select id="journal-source" class="select hidden" aria-label="Журнал"></select>
       <form id="journal-filters" class="journal-filters">
-        <div class="logs-row">
+        <div id="journal-field-row" class="logs-row">
           <select id="journal-field" class="select" aria-label="Поле фильтра"></select>
           <input id="journal-value" class="input logs-search" maxlength="191" aria-label="Значение фильтра" placeholder="Значение">
         </div>
@@ -67,6 +84,7 @@
         <button id="logs-next" class="btn-mini ghost">→</button>
       </div>
     </div>
+    </section>
   </div>
 
   <div class="modal-overlay" id="modalOverlay">
@@ -78,8 +96,9 @@
   </div>
 
 </div>
-<script data-cfasync="false" src="../../auth-fetch.js?v=20261127-2"></script>
-<script data-cfasync="false" src="../../app.js?v=20261127-1"></script>
-<script data-cfasync="false" src="admin.js?v=20261202-1"></script>
+<script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
+<script data-cfasync="false" src="../../app.js?v=20261202-2"></script>
+<script data-cfasync="false" src="admin.js?v=20261202-2"></script>
+<script data-cfasync="false" src="tech.js?v=20261202-2"></script>
 </body>
 </html>

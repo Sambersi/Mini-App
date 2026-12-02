@@ -14,7 +14,7 @@ function findChrome() {
   ].find(file => file && fs.existsSync(file));
 }
 
-async function openBrowser({ blockedUrls = [], initScript = '', http1 = false } = {}) {
+async function openBrowser({ blockedUrls = [], initScript = '', http1 = false, viewport = { width: 430, height: 900, mobile: true } } = {}) {
   const executable = findChrome();
   if (!executable) throw new Error('Set CHROME_BIN to a Chromium browser executable');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mybot-browser-test-'));
@@ -72,7 +72,7 @@ async function openBrowser({ blockedUrls = [], initScript = '', http1 = false } 
     await page('Page.enable');
     await page('Network.enable');
     await page('Runtime.enable');
-    await page('Emulation.setDeviceMetricsOverride', { width: 430, height: 900, deviceScaleFactor: 1, mobile: true });
+    await page('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1 });
     if (blockedUrls.length) await page('Network.setBlockedURLs', { urls: blockedUrls });
     if (initScript) await page('Page.addScriptToEvaluateOnNewDocument', { source: initScript });
     async function evaluate(expression) {

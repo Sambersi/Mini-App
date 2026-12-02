@@ -1,41 +1,10 @@
 // app/backend/plainApi.js — API под новый фронтенд (дизайн RODI.DSGN)
 const express = require('express');
-const {
-  getUserById,
-  getUserStatuses, // Используем готовую функцию из db.js для получения списка имен
-  updateLastBonusTime,
-  updateUserBalance,
-  updateUserData,
-  logFinance,
-  getAllStatuses // Добавим эту функцию, чтобы знать приоритеты
-} = require('../../db');
-
+const { getUserById, getUserStatuses, getAllStatuses, getWebBonus, claimWebBonus, redeemPromo, isUserBanned } = require('../../db');
+const { ownPlayer } = require('../../src/api/telegramAuth');
 const router = express.Router();
 
-// === КОНФИГ веб-бонуса ===
-const BONUS_COOLDOWN_SEC = 2 * 60 * 60;
-const MEGA_EVERY = 6;
-const MEGA_MULTIPLIER = 2;
-const WEB_BONUS_PF_MIN = 1000;
-const WEB_BONUS_PF_MAX = 5000;
-
-// Функция получения статуса с максимальным приоритетом
-// Мы не можем сделать это одним SQL-запросом легко из-за JSON в status_ids,
-// поэтому делаем это в JS, используя данные из db.js
-function getTopStatusName(userId) {
-  try {
-    // 1. Получаем список имен статусов пользователя (уже реализовано в db.js)
-    // getUserStatuses - асинхронная в db.js? Нет, в db.js она async, но здесь нам нужна синхронность или await.
-    // В db.js getUserStatuses объявлена как async function.
-    // Но plainApi роут тоже async.
-    return null; // Заглушка, реализуем ниже в роуте через await
-  } catch (e) {
-    return null;
-  }
-}
-
-// Роут профиля
-router.get('/user/:id', require('../../src/api/telegramAuth').ownPlayer('id'), async (req, res) => {
+router.get('/user/:id', ownPlayer('id'), async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const userId = req.params.id.toString();
   try {
@@ -79,58 +48,56 @@ router.get('/user/:id', require('../../src/api/telegramAuth').ownPlayer('id'), a
   }
 });
 
-// --- Остальные роуты бонуса остаются без изменений ---
-
-router.get('/bonus/status/:userId', require('../../src/api/telegramAuth').ownPlayer(), async (req, res) => {
-  const user = (await getUserById(req.params.userId.toString()));
-  if (!user) return res.status(404).json({ error: 'User not found' });
-  const now = Math.floor(Date.now() / 1000);
-  const last = user.last_private_bonus_time || 0;
-  res.json({
-    availableIn: Math.max(0, last + BONUS_COOLDOWN_SEC - now),
-    progress: (user.web_bonus_spins || 0) % MEGA_EVERY,
-    megaEvery: MEGA_EVERY,
-  });
+router.get('/bonus/status/:userId', ownPlayer(), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!getWebBonus) return res.sendStatus(503);
+  try {
+    const result = await getWebBonus(req.auth.userId);
+    return result ? res.json(result) : res.sendStatus(404);
+  } catch {
+    return res.sendStatus(503);
+  }
 });
 
 router.post('/bonus/spin', async (req, res) => {
-  const userId = req.auth.userId;
-  if(req.body?.userId!==undefined&&String(req.body.userId)!==userId)return res.status(403).json({error:'FORBIDDEN'});
-  if (!userId) return res.status(400).json({ error: 'userId required' });
-  const user = (await getUserById(userId));
-  if (!user) return res.status(404).json({ error: 'User not found' });
-  const now = Math.floor(Date.now() / 1000);
-  const last = user.last_private_bonus_time || 0;
-  if (now - last < BONUS_COOLDOWN_SEC) {
-    return res.status(425).json({ error: 'cooldown', availableIn: last + BONUS_COOLDOWN_SEC - now });
-  }
-  const spins = (user.web_bonus_spins || 0) + 1;
-  const isMega = spins % MEGA_EVERY === 0;
-  let amount = WEB_BONUS_PF_MIN + Math.floor(Math.random() * (WEB_BONUS_PF_MAX - WEB_BONUS_PF_MIN + 1));
-  if (isMega) amount *= MEGA_MULTIPLIER;
+  res.set('Cache-Control', 'no-store');
+  const { spin, userId } = req.body ?? {};
+  if (userId !== undefined && String(userId) !== req.auth.userId) return res.sendStatus(403);
+  if (typeof spin !== 'string' || !/^(0|[1-9]\d{0,18})$/.test(spin)) return res.sendStatus(400);
+  if (!claimWebBonus) return res.sendStatus(503);
   try {
-    (await updateUserBalance(userId, amount));
-  } catch (e) {
-    return res.status(500).json({ error: e.message });
+    if (await isUserBanned(req.auth.userId)) return res.sendStatus(403);
+    const result = await claimWebBonus(req.auth.userId, BigInt(spin));
+    if (!result) return res.sendStatus(404);
+    return res.status({ COOLDOWN: 425, STALE: 409 }[result.error] || 200).json(result);
+  } catch {
+    return res.sendStatus(503);
   }
-  (await updateLastBonusTime(userId, now, true));
-  (await updateUserData(userId, { web_bonus_spins: spins }));
-  (await logFinance({
-    type: 'web_bonus',
-    actorUserId: userId,
-    targetUserId: null,
-    amount,
-    currency: 'PF',
-    ref: null,
-    chatId: null,
-    chatTitle: null,
-    chatType: null,
-    reason: null,
-    action: `${user.username} забрал веб-бонус → +${amount.toLocaleString('ru-RU')} PF${isMega ? ' (MEGA)' : ''}`,
-    payload: { spins, isMega },
-    success: 1,
-  }));
-  res.json({ amount, isMega, progress: spins % MEGA_EVERY, availableIn: BONUS_COOLDOWN_SEC });
+});
+
+router.get('/links', (req, res) => {
+  let privacyPolicy = null;
+  try {
+    const url = new URL(process.env.PRIVACY_POLICY_URL);
+    if (url.protocol === 'https:') privacyPolicy = url.href;
+  } catch {}
+  res.json({ privacyPolicy });
+});
+
+router.post('/promo', async (req, res) => {
+  const { name, attempt } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim() || name.length > 191 ||
+      typeof attempt !== 'string' || !/^[a-f0-9-]{36}$/.test(attempt)) return res.sendStatus(400);
+  if (!redeemPromo) return res.sendStatus(503);
+  const playerId = req.auth.userId;
+  try {
+    if (await isUserBanned(playerId) || !(await getUserById(playerId))?.is_registered) return res.sendStatus(403);
+    const { prizeAmount, prizeType } = await redeemPromo({ playerId, name: name.trim(), operationKey: 'web:' + playerId + ':' + attempt });
+    return res.json({ prizeAmount, prizeType });
+  } catch (error) {
+    if (error.code?.startsWith('PROMO_')) return res.status(409).json({ error: error.code });
+    return res.sendStatus(503);
+  }
 });
 
 module.exports = router;

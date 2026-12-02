@@ -3,7 +3,7 @@ const AdminLogs = (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FIN_TYPES = [
-    { v: '', l: 'все типы' }, { v: 'transfer', l: 'переводы' }, { v: 'donation', l: 'донаты' },
+    { v: '', l: 'Все типы' }, { v: 'tech_panel_login', l: 'Вход в техпанель' }, { v: 'transfer', l: 'переводы' }, { v: 'donation', l: 'донаты' },
     { v: 'promo', l: 'промокоды' }, { v: 'admin_give,admin_take,admin_set', l: 'действия админов' },
     { v: 'ban,unban', l: 'баны / разбаны' }, { v: 'mute,unmute', l: 'муты / размуты' }, { v: 'kick', l: 'кики' },
     { v: 'block_transfers,unblock_transfers', l: 'блокировки переводов' },
@@ -23,9 +23,8 @@ const AdminLogs = (() => {
   const st = { mode: 'finance', view: 'rounds', types: '', search: '', page: 1, jumpTs: null, pages: 1, inited: false };
 
   async function init() {
-    if (st.inited) { load(); return; }
+    if (st.inited) return load();
     st.inited = true;
-    if (new URLSearchParams(location.search).get('from') === 'profile') $('admin-back').href = '../profile/';
     const sel = $('logs-types');
     sel.innerHTML = FIN_TYPES.map(t => `<option value="${esc(t.v)}">${esc(t.l)}</option>`).join('');
     sel.addEventListener('change', () => { st.types = sel.value; st.page = 1; load(); });
@@ -66,7 +65,7 @@ const AdminLogs = (() => {
         if (st.mode === 'journals') Object.assign(filters, { field, value });
         else filters[field] = value;
       }
-      if (st.mode === 'finance' || source?.hasTime) {
+      if (st.mode !== 'journals' || source?.hasTime) {
         for (const [id, key] of [['journal-from', 'fromTs'], ['journal-to', 'toTs']]) {
           if ($(id).value) filters[key] = new Date($(id).value).getTime();
         }
@@ -87,16 +86,7 @@ const AdminLogs = (() => {
       if (st.page < st.pages) { st.page++; load(); }
     });
     configureFilters();
-    if (await load()) {
-      try {
-        const response = await fetch('/api/health');
-        if (response.ok) {
-          const { release } = await response.json();
-          if (release?.commit) $('admin-health').textContent =
-            `Релиз ${release.commit} · ${release.activeStorage === 'mysql' ? 'MariaDB' : release.activeStorage}`;
-        }
-      } catch { /* Журналы работают независимо от проверки релиза. */ }
-    }
+    return load();
   }
 
   function configureFilters() {
@@ -108,8 +98,9 @@ const AdminLogs = (() => {
     const fields = st.mode === 'finance' ? financeFields : source?.fields ?? {};
     $('journal-field').replaceChildren(new Option('Поле фильтра', ''),
       ...Object.entries(fields).map(([key, label]) => new Option(label, key)));
-    $('journal-period').classList.toggle('hidden', st.mode !== 'finance' && !source?.hasTime);
-    $('journal-filters').classList.toggle('hidden', st.mode === 'double' || (st.mode === 'journals' && !source));
+    $('journal-period').classList.toggle('hidden', st.mode === 'journals' && !source?.hasTime);
+    $('journal-field-row').classList.toggle('hidden', st.mode === 'double');
+    $('journal-filters').classList.toggle('hidden', st.mode === 'journals' && !source);
   }
 
   function setMode(mode) {
@@ -137,6 +128,7 @@ const AdminLogs = (() => {
 
   async function fetchLog(path, query) {
     const response = await fetch(`${API}/api/admin/logs/${path}${query ? '?' + query : ''}`);
+    if (response.status === 401) window.dispatchEvent(new Event('tech-session-expired'));
     if (!response.ok) throw Object.assign(new Error('Journal unavailable'), { status: response.status });
     return response.json();
   }
@@ -230,8 +222,8 @@ const AdminLogs = (() => {
         const finished = r.status === 'finished';
         html += `<div class="logs-rowline cols-5">
           <div><div class="logs-cell-name">${fmtDate(r.start_ts)}</div><div class="logs-cell-sub">${fmtTimeShort(r.start_ts)}</div>${finished ? `<div class="logs-cell-sub">End: ${fmtTimeShort(r.end_ts)}</div>` : ''}</div>
-          <div class="logs-cell-sub" style="cursor:pointer" title="${esc(r.round_id)}" data-copy="${esc(r.round_id)}">${esc(String(r.round_id).slice(0, 12))}…</div>
-          <div><span class="logs-stat-link" data-round="${esc(r.round_id)}">👥 ${r.participants_count ?? 0} · 💬 ${r.chats_count ?? 0} · 🎲 ${r.bets_count ?? 0}</span></div>
+          <div class="logs-cell-sub" style="cursor:pointer" title="${esc(r.round_id)}" data-copy="${esc(r.round_id)}">${esc(r.round_id)}</div>
+          <div><span class="logs-stat-link" data-round="${esc(r.round_id)}">Участники: ${esc(r.participants_count ?? 0)}<br>Чаты: ${esc(r.chats_count ?? 0)}<br>Ставки: ${esc(r.bets_count ?? 0)}</span></div>
           <div><div class="logs-cell-name">${esc(r.result_multiplier || '—')}</div><div class="logs-cell-sub">Соль: ${esc(r.salt || '—')}</div></div>
           <div>${finished ? '<span class="status-badge status-finished">✅ Завершен</span>' : '<span class="status-badge status-active">⏳ Активен</span>'}</div>
         </div>`;
@@ -241,22 +233,22 @@ const AdminLogs = (() => {
       for (const r of rows) {
         const bets = Array.isArray(r.bets) ? r.bets : [];
         const betsHtml = bets.map(b => {
-          let v = b.is_win === 1 ? 'win' : b.is_win === 0 ? 'loss' : (r.round_status === 'finished' ? (b.multiplier === r.result_multiplier ? 'win' : 'loss') : 'pend');
+          const v = b.is_win === 1 ? 'win' : b.is_win === 0 ? 'loss' : 'pend';
           return `<div class="bet-${v}">${esc(b.amount)} на ${esc(b.multiplier)}${b.game_choice ? ` (${esc(b.game_choice)})` : ''}${v === 'win' && b.win_amount ? ` → +${esc(b.win_amount)}` : ''}</div>`;
         }).join('') || '<div class="bet-pend">нет ставок</div>';
         const sts = bets.map(b => b.payout_status);
-        const payout = !bets.length ? 'pending'
-          : sts.some(s => s === 'failed') ? 'failed'
-          : sts.every(s => s === 'paid') ? 'paid'
-          : sts.every(s => s === 'lost') ? 'lost'
-          : r.round_status === 'finished' ? (bets.some(b => b.is_win === 1) ? 'paid' : 'lost') : 'pending';
-        const totalWin = bets.reduce((sum, bet) => sum + (bet.is_win === 1 ? BigInt(bet.win_amount || 0) : 0n), 0n);
-        const payoutHtml = payout === 'paid' ? `<span class="bet-win">💰 Выплачено${totalWin ? `: ${totalWin.toLocaleString('ru-RU')} PF` : ''}</span>`
-          : payout === 'failed' ? '<span class="bet-loss">⚠️ Ошибка выплаты</span>'
-          : payout === 'lost' ? '<span class="bet-loss">❌ Проигрыш</span>' : '<span>⏳ Ожидание</span>';
+        const totalWin = bets.reduce((sum, bet) => sum + (bet.payout_status === 'paid' && bet.is_win === 1 ? BigInt(bet.win_amount || 0) : 0n), 0n);
+        const payoutHtml = [
+          r.credited != null ? `<span class="bet-win">Начислено ${BigInt(r.credited).toLocaleString('ru-RU')} PF</span>`
+            : sts.includes('paid') ? `<span class="bet-win">По журналу: ${totalWin.toLocaleString('ru-RU')} PF</span>` : '',
+          sts.includes('failed') ? '<span class="bet-loss">Ошибка выплаты</span>' : '',
+          sts.includes('refunded') ? '<span>Возврат</span>' : '',
+          sts.includes('pending') ? '<span>Ожидание</span>' : '',
+          sts.length && sts.every(status => status === 'lost') ? '<span class="bet-loss">Проигрыш</span>' : '',
+        ].filter(Boolean).join('<br>') || '—';
         html += `<div class="logs-rowline cols-5">
           <div><div class="logs-cell-name">${esc(r.user_name || '—')}</div><div class="logs-cell-sub">ID: ${esc(r.user_num ?? '—')}</div><div class="logs-cell-sub">TG: ${esc(r.user_id)}</div></div>
-          <div class="logs-cell-sub"><div>${fmtDate(r.round_start_ts)}</div><div>${fmtTimeShort(r.round_start_ts)} – ${fmtTimeShort(r.round_end_ts)}</div><div>Мн: ${esc(r.result_multiplier || '—')}</div></div>
+          <div class="logs-cell-sub"><button class="logs-stat-link round-button" data-round="${esc(r.round_id)}">${esc(r.round_id)}</button><div>${fmtDate(r.round_start_ts)}</div><div>${fmtTimeShort(r.round_start_ts)} – ${fmtTimeShort(r.round_end_ts)}</div><div>Мн: ${esc(r.result_multiplier || '—')}</div></div>
           <div><div class="logs-cell-name">${esc(r.chat_title || 'Чат без названия')}</div><div class="logs-cell-sub">${esc(r.chat_id)}</div></div>
           <div>${betsHtml}</div>
           <div class="logs-cell-sub">${payoutHtml}</div>
@@ -271,9 +263,7 @@ const AdminLogs = (() => {
   async function openRound(roundId) {
     showModal('Раунд ' + String(roundId).slice(0, 8) + '…', '<div class="logs-empty">Загрузка…</div>');
     try {
-      const res = await fetch(`${API}/api/admin/logs/double/round/${encodeURIComponent(roundId)}`);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const d = await res.json();
+      const d = await fetchLog('double/round/' + encodeURIComponent(roundId));
       const row = (k, v) => `<div class="row"><span>${esc(k)}</span><span class="val">${v}</span></div>`;
       let body = row('Начало', fmtTime(d.round?.start_ts));
       body += row('Конец', d.round?.end_ts ? fmtTime(d.round.end_ts) : '—');
@@ -290,10 +280,5 @@ const AdminLogs = (() => {
     }
   }
 
-  return { init };
+  return { init, clear: () => { request++; } };
 })();
-
-
-document.addEventListener('DOMContentLoaded', () => {
-  AdminLogs.init();
-});

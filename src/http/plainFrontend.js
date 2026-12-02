@@ -4,6 +4,11 @@ const express = require('express');
 
 function createPlainFrontendRouter(frontendPath) {
   const router = express.Router();
+  router.get(['/', '/index.html'], (req, res) => {
+    const search = new URL(req.originalUrl, 'http://localhost').search;
+    res.set('Cache-Control', 'no-store');
+    res.redirect(302, req.baseUrl + '/pages/profile/' + search);
+  });
   router.use(express.static(frontendPath, {
     setHeaders(res, filePath) {
       // HTML/script ordering must survive CDN optimization and WebView caching.

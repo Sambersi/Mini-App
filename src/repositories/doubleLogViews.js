@@ -16,6 +16,18 @@ const cleanHash=value=>String(value??'').replace(/[%_]/g,'');
 const roundSort=(a,b)=>Number(b.start_ts)-Number(a.start_ts);
 const pageOffset=(newer,total,limit)=>Math.min(Math.floor(newer/limit)*limit,Math.max(0,total-limit));
 
+function dateFilter(column, fromTs, toTs, params) {
+  const clauses = [];
+  for (const [value, op] of [[fromTs, '>='], [toTs, '<=']]) {
+    if (value == null) continue;
+    if (!Number.isSafeInteger(value) || value < 0) throw new TypeError('Invalid log time');
+    clauses.push(' AND ' + column + op + '?');
+    params.push(value);
+  }
+  if (fromTs != null && toTs != null && fromTs > toTs) throw new TypeError('Invalid log time');
+  return clauses.join('');
+}
+
 function createDoubleLogViews(runtime){
   const many=async(sql,params)=>(await runtime.many(sql,params)).map(adapt);
   async function getAdminDoubleRoundsView({targetTs=null,hash=null,limit=50}={}){
@@ -32,11 +44,12 @@ function createDoubleLogViews(runtime){
     return {rows,total:rows.length};
   }
 
-  async function getDoubleRoundsPage({targetTs=null,hash=null,limit=50,offset=0}={}){
+  async function getDoubleRoundsPage({targetTs=null,hash=null,fromTs=null,toTs=null,limit=50,offset=0}={}){
     paging(limit,offset);
     if(!limit)throw new TypeError('Invalid page size');
     const safe=cleanHash(hash);
-    const where=safe?' WHERE round_id LIKE ?':' WHERE 1=1',params=safe?['%'+safe+'%']:[];
+    const params=safe?['%'+safe+'%']:[];
+    const where=(safe?' WHERE round_id LIKE ?':' WHERE 1=1')+dateFilter('start_ts',fromTs,toTs,params);
     return runtime.transaction(async()=>{
       const count='SELECT COUNT(*) AS n FROM double_rounds'+where;
       const total=Number((await runtime.one(count,params)).n);
@@ -49,7 +62,7 @@ function createDoubleLogViews(runtime){
     });
   }
 
-  async function getAdminDoubleBetsView({targetTs=null,searchIds=null,hash=null,limit=30,offset=0,offsetPage=false}={}){
+  async function getAdminDoubleBetsView({targetTs=null,searchIds=null,hash=null,fromTs=null,toTs=null,limit=30,offset=0,offsetPage=false}={}){
     paging(limit,offset);
     if(offsetPage&&!limit)throw new TypeError('Invalid page size');
     const search=[],params=[];
@@ -61,7 +74,7 @@ function createDoubleLogViews(runtime){
     }
     const safe=cleanHash(hash);
     if(/^[0-9a-f]{8,}$/i.test(safe)){search.push('r.round_id LIKE ?');params.push('%'+safe+'%');}
-    const filter=search.length?' AND ('+search.join(' OR ')+')':'';
+    const filter=(search.length?' AND ('+search.join(' OR ')+')':'')+dateFilter('r.start_ts',fromTs,toTs,params);
     const from=' FROM double_bets_log b JOIN double_rounds r ON r.round_id=b.round_id LEFT JOIN players p ON p.telegram_id=b.user_id WHERE 1=1'+filter;
     const group=' GROUP BY b.round_id,b.user_id,b.chat_id,p.display_name,p.numeric_id,r.start_ts,r.end_ts,r.result_multiplier,r.salt,r.status';
     const select='SELECT b.round_id,b.user_id,b.chat_id,MIN(b.ts) AS ts,p.display_name AS user_name,p.numeric_id AS user_num,r.start_ts AS round_start_ts,r.end_ts AS round_end_ts,r.result_multiplier,r.salt,r.status AS round_status,MAX(b.chat_title) AS chat_title';
@@ -82,6 +95,21 @@ function createDoubleLogViews(runtime){
       for(const row of rows){
         row.bets=await many('SELECT multiplier,amount,is_win,win_amount,game_choice,payout_status FROM double_bets_log WHERE round_id=? AND user_id=? AND chat_id <=> ? ORDER BY ts,id',
           [row.round_id,row.user_id,row.chat_id]);
+      }
+      if (offsetPage && rows.length) {
+        const ids = [...new Set(rows.map(row => row.round_id))];
+        const receipts = await runtime.many('SELECT round_id,payout_json FROM double_runtime_rounds WHERE round_id IN ('+slots(ids)+') AND payout_json IS NOT NULL', ids);
+        const paid = new Map();
+        for (const receipt of receipts) {
+          for (const credit of JSON.parse(receipt.payout_json).credits ?? []) {
+            const key = JSON.stringify([receipt.round_id, credit.playerId, credit.chatId]);
+            paid.set(key, (paid.get(key) ?? 0n) + BigInt(credit.credited));
+          }
+        }
+        for (const row of rows) {
+          const total = paid.get(JSON.stringify([row.round_id, row.user_id, row.chat_id]));
+          row.credited = total == null ? null : String(total);
+        }
       }
       return offsetPage?{rows,total,offset}:{rows,total:window?rows.length:total,window};
     });
