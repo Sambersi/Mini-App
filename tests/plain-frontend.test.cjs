@@ -30,6 +30,7 @@ async function serve(t) {
   app.get('/api/admin/check/1234', (req, res) => res.json({ isAdmin: true }));
   app.post('/api/admin/session', (req, res) => res.status(req.body.password === 'fixture' ? 200 : 401).json({ token: 'fixture-session' }));
   app.get('/api/admin/tech/overview', (req, res) => res.json({ players: '1', balances: [], apiMemoryBytes: 1048576 }));
+  app.post('/api/v2/promo', (req, res) => res.json({ prizeAmount: '250', prizeType: 'balance' }));
   app.get('/api/v2/links', (req, res) => res.json({ privacyPolicy: 'https://fixture.example/privacy' }));
   app.get('/api/admin/logs/double', (req, res) => res.json({
     pages: 1, rows: [{ round_id: 'fixture-round', start_ts: 1700000000000, status: 'finished', participants_count: 1 }],
@@ -139,12 +140,19 @@ test('mobile player profile preserves exact balances and opens the journal with 
     const widths = await browser.evaluate('[...document.querySelectorAll(".profile-card,.currency-card,.bonus-shell,.action-card:not(.hidden),.bottom-nav")].map(node=>node.getBoundingClientRect().width)');
     assert.equal(new Set(widths).size, 1);
     await browser.waitFor('document.getElementById("bonus-btn")?.textContent === "Забрать бонус"');
+    assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-preview .wheel-label").length'), 8);
+    assert.equal(await browser.evaluate('getComputedStyle(document.getElementById("bonus-preview")).animationName'), 'wheelSpin');
     for (const title of ['Бонусное колесо', 'Мегаколесо']) {
       await browser.evaluate('document.getElementById("bonus-btn").click()');
       assert.equal(await browser.evaluate('document.getElementById("wheel-title").textContent'), title);
+      assert.equal(await browser.evaluate('document.querySelectorAll("#wheel-disc .wheel-peg").length'), title === 'Мегаколесо' ? 0 : 8);
       await browser.evaluate('document.getElementById("wheel-spin").click()');
+      if (title === 'Бонусное колесо') {
+        await browser.waitFor('Math.abs(parseFloat(document.getElementById("wheel-arrow").style.transform.slice(7))) > 1');
+      }
       await browser.waitFor('!document.getElementById("wheel-reward").classList.contains("hidden")');
-      assert.equal(await browser.evaluate('document.getElementById("wheel-amount").textContent'), '250 PF');
+      assert.equal(await browser.evaluate('document.getElementById("wheel-amount").textContent'), '250');
+      assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".wheel-reward__pf")).color'), 'rgb(239, 255, 58)');
       await browser.evaluate('document.getElementById("wheel-done").click()');
     }
     for (const tab of ['referrals', 'donate', 'play', 'profile', 'more']) {
@@ -152,12 +160,29 @@ test('mobile player profile preserves exact balances and opens the journal with 
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }
     await browser.waitFor('!!document.getElementById("admin-enter") && !document.getElementById("more-links").classList.contains("hidden")');
-    await browser.waitFor('document.getElementById("privacy-link")?.target === "_blank"');
+    await browser.waitFor('!document.getElementById("privacy-link").classList.contains("hidden")');
+    await browser.evaluate('document.querySelector("#privacy summary").click()');
     assert.equal(await browser.evaluate('document.getElementById("privacy-link").href'), 'https://fixture.example/privacy');
     await browser.evaluate('document.getElementById("privacy-link").click()');
     assert.equal(await browser.evaluate('window.policyOpened'), 'https://fixture.example/privacy');
     assert.equal(await browser.evaluate('location.pathname.includes("/more/")'), true);
-    await browser.evaluate('document.getElementById("admin-enter").click()');
+    await browser.evaluate('document.querySelector("#privacy summary").click(); document.querySelector("#promo summary").click()');
+    assert.equal(await browser.evaluate(`(() => {
+      const button = document.getElementById('promo-submit');
+      const panel = document.getElementById('more-links');
+      const bounds = button.getBoundingClientRect();
+      return button.disabled && bounds.height >= 44 && bounds.bottom <= panel.getBoundingClientRect().bottom;
+    })()`), true);
+    await browser.evaluate(`(() => {
+      const input = document.getElementById('promo-code');
+      input.value = 'код';
+      input.dispatchEvent(new Event('input'));
+    })()`);
+    assert.equal(await browser.evaluate('document.getElementById("promo-submit").classList.contains("promo-submit--ready")'), true);
+    await browser.evaluate('document.getElementById("promo-submit").click()');
+    await browser.waitFor('document.getElementById("promo-result").textContent.includes("250 PF")');
+    assert.equal(await browser.evaluate('document.getElementById("promo-submit").disabled'), true);
+    await browser.evaluate('document.querySelector("#more-tech summary").click(); document.getElementById("admin-enter").click()');
     await browser.waitFor('document.readyState === "complete" && !!document.getElementById("tech-password")');
     await browser.evaluate('document.getElementById("tech-password").value = "fixture"; document.getElementById("tech-login").requestSubmit()');
     await browser.waitFor('document.getElementById("tech-content").textContent.includes("Статистика")');

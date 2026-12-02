@@ -1,12 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
   const privacy = $('privacy-link');
   fetch('/api/v2/links').then(async response => {
-    if (!response.ok) return;
+    if (!response.ok) throw new Error('Privacy link unavailable');
     const { privacyPolicy } = await response.json();
-    if (!privacyPolicy) return;
+    if (!privacyPolicy) throw new Error('Privacy link unavailable');
     privacy.href = privacyPolicy;
-    privacy.target = '_blank';
-    privacy.rel = 'noopener noreferrer';
+    privacy.classList.remove('hidden');
+    $('privacy-status').classList.add('hidden');
     privacy.addEventListener('click', event => {
       if (!TG?.openLink) return;
       try {
@@ -14,13 +14,13 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
       } catch { /* Keep the new-tab link available in older clients. */ }
     });
-  }).catch(() => {});
+  }).catch(() => { $('privacy-status').textContent = 'Ссылка на политику пока недоступна.'; });
 
   async function revealMenu() {
     const retry = $('more-retry');
     retry.disabled = true;
     try {
-      $('admin-enter').classList.toggle('hidden', !await preloadTechAccess());
+      $('more-tech').classList.toggle('hidden', !await preloadTechAccess());
       retry.classList.add('hidden');
     } catch {
       retry.classList.remove('hidden');
@@ -36,8 +36,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = $('promo-form');
   const input = $('promo-code');
   const result = $('promo-result');
+  const button = $('promo-submit');
   let request;
-  input.addEventListener('input', () => { request = undefined; });
+  let submitting = false;
+  const updateButton = () => {
+    const hasCode = Boolean(input.value.trim());
+    button.classList.toggle('promo-submit--ready', hasCode);
+    button.disabled = submitting || !hasCode;
+  };
+
+  function openLinkedItem() {
+    const item = document.getElementById(location.hash.slice(1));
+    if (item?.matches('details.more-item')) item.open = true;
+  }
+  window.addEventListener('hashchange', openLinkedItem);
+  openLinkedItem();
+  updateButton();
+  input.addEventListener('input', () => { request = undefined; updateButton(); });
+  window.addEventListener('pageshow', updateButton);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!telegramInitData()) {
@@ -45,11 +61,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const name = input.value.trim();
-    if (!name) return;
-    const button = form.querySelector('button');
-    input.disabled = button.disabled = true;
-    request ??= { name, attempt: crypto.randomUUID() };
+    if (!name || submitting) return;
+    submitting = input.disabled = true;
+    updateButton();
     try {
+      request ??= { name, attempt: crypto.randomUUID() };
       const response = await fetch('/api/v2/promo', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
       });
@@ -72,7 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       result.textContent = 'Связь прервалась. Повторите попытку.';
     } finally {
-      input.disabled = button.disabled = false;
+      submitting = input.disabled = false;
+      updateButton();
     }
   });
 });

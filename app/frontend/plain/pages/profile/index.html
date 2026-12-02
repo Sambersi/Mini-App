@@ -7,8 +7,8 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261202-3">
-  <link rel="stylesheet" href="../../wheel.css?v=20261202-3">
-  <link rel="stylesheet" href="profile.css?v=20261202-3">
+  <link rel="stylesheet" href="../../wheel.css?v=20261203-1">
+  <link rel="stylesheet" href="profile.css?v=20261203-1">
 </head>
 <body>
 <div class="mobile-screen" data-page="профиль">
@@ -66,8 +66,8 @@
           <div class="profile-wheel-disc" id="bonus-preview"></div>
           <img id="bonus-frame" class="profile-wheel-rim" src="../../img/bonus-frame.png" alt="">
         </div>
-        <h2 id="bonus-title" class="bonus-card__title">Бонусное<br> колесо</h2>
-        <p id="bonus-description" class="bonus-card__description">Бонус каждые 2 часа. Каждый шестой — мега.</p>
+        <h2 id="bonus-title" class="bonus-card__title">Колесо<br> бонус</h2>
+        <p id="bonus-description" class="bonus-card__description">Крути бонусное колесо каждые 10 секунд и лутай PF! А на каждый 6-й прокрут забирай МЕГА бонус!</p>
         <div id="bonus-progress" class="bonus-card__progress" aria-label="Прогресс до мегабонуса"></div>
         <button id="bonus-btn" class="bonus-card__btn" type="button" disabled>Загрузка…</button>
       </div>
@@ -79,7 +79,7 @@
           <img class="profile-wheel-rim" src="../../img/РАМКА_ФОРТУНА.png" alt="">
         </div>
         <h2 id="fortune-title" class="bonus-card__title">Колесо<br> фортуны</h2>
-        <p class="bonus-card__description">Колесо за билеты пока закрыто.</p>
+        <p class="bonus-card__description">Крути колесо фортуны за билеты и выигрывай СУПЕР призы!</p>
         <button class="bonus-card__btn" type="button" disabled>Пока закрыто</button>
       </div>
     </section>
@@ -161,15 +161,15 @@
   </div>
   <button id="wheel-spin" class="wheel-yellow wheel-spin" type="button">Крутить</button>
   <div id="wheel-reward" class="wheel-reward hidden">
-    <p>Начислено</p>
-    <strong id="wheel-amount"></strong>
+    <p class="wheel-reward__label">Вы выиграли</p>
+    <p class="wheel-reward__value"><span id="wheel-amount"></span><span class="wheel-reward__pf">PF</span></p>
     <button id="wheel-done" class="wheel-yellow" type="button">Забрать выигрыш</button>
   </div>
 </dialog>
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="../../wheel.js?v=20261202-3"></script>
-<script data-cfasync="false" src="profile.js?v=20261202-3"></script>
+<script data-cfasync="false" src="../../wheel.js?v=20261203-1"></script>
+<script data-cfasync="false" src="profile.js?v=20261203-1"></script>
 </body>
 </html>

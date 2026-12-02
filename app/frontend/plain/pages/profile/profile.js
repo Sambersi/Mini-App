@@ -82,10 +82,10 @@ function renderBonus(status) {
     return mark;
   }));
   progress.setAttribute('aria-label', `${status.progress} из ${status.megaEvery} до мегабонуса`);
-  drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega, { labels: false });
+  drawBonusDisc($('bonus-preview'), status.sectors, status.nextIsMega, { pegs: true });
   $('bonus-frame').src = frameFor(status.nextIsMega);
   const interval = status.intervalSeconds === 10 ? '10 секунд' : '2 часа';
-  $('bonus-description').textContent = `Бонус каждые ${interval}. Каждый шестой — мега.`;
+  $('bonus-description').textContent = `Крути бонусное колесо каждые ${interval} и лутай PF! А на каждый 6-й прокрут забирай МЕГА бонус!`;
   clearInterval(bonusTimer);
   updateBonusTimer();
   if (status.availableIn > 0) bonusTimer = setInterval(updateBonusTimer, 250);
@@ -128,7 +128,7 @@ function setupWheel(sectors, mega) {
   $('wheel-title').textContent = mega ? 'Мегаколесо' : 'Бонусное колесо';
   $('wheel-frame').src = frameFor(mega);
   $('wheel-arrow').classList.toggle('hidden', mega);
-  drawBonusDisc($('wheel-disc'), sectors, mega);
+  drawBonusDisc($('wheel-disc'), sectors, mega, { pegs: true });
 }
 
 function openBonus() {
@@ -147,32 +147,55 @@ function openBonus() {
 async function animateBonus(sector, mega) {
   const disc = $('wheel-disc');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const angle = (360 - sector * 45) % 360;
+  const angle = (360 - sector * bonusSectorDegrees) % 360;
   const cssRotation = getComputedStyle(disc).transform;
   $('bonus-dialog').classList.add('is-spin');
   if (!reduce) {
     const matrix = cssRotation === 'none' ? null : new DOMMatrixReadOnly(cssRotation);
     const initial = matrix ? (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360 : 0;
     const target = angle + (mega ? 6 : 5) * 360;
-    const duration = mega ? 4400 : 3600;
-    const arrow = $('wheel-arrow');
-    const animation = disc.animate([
-      { transform: `rotate(${initial}deg)` }, { transform: `rotate(${target}deg)` },
-    ], { duration, easing: 'cubic-bezier(.15,.63,.3,1)', fill: 'forwards' });
-    if (!mega) arrow.animate([
-      { transform: 'rotate(0deg)' }, { transform: 'rotate(-12deg)' },
-      { transform: 'rotate(4deg)' }, { transform: 'rotate(0deg)' },
-    ], { duration: 180, iterations: 18, easing: 'ease-out' });
-    await animation.finished.catch(() => {});
-    disc.style.transform = `rotate(${angle}deg)`;
-    animation.cancel();
-  } else {
-    disc.style.transform = `rotate(${angle}deg)`;
+    await rotateToSector(disc, initial, target, mega);
   }
+  disc.style.transform = `rotate(${angle}deg)`;
   disc.querySelectorAll('.wheel-label')[sector]?.classList.add('wheel-label--winner');
-  disc.style.setProperty('--wheel-highlight', `${sector * 45 - 22.5}deg`);
+  disc.style.setProperty('--wheel-highlight', `${(sector - 0.5) * bonusSectorDegrees}deg`);
   disc.classList.add('wheel-disc--winner');
   if (!reduce) await new Promise(resolve => setTimeout(resolve, 900));
+}
+
+function rotateToSector(disc, initial, target, mega) {
+  const arrow = $('wheel-arrow');
+  const duration = mega ? 4400 : 3600;
+  let started;
+  let previous;
+  let tilt = 0;
+  let velocity = 0;
+
+  return new Promise(resolve => {
+    function frame(timestamp) {
+      started ??= timestamp;
+      const elapsed = Math.min(0.032, (timestamp - (previous ?? timestamp)) / 1000);
+      previous = timestamp;
+      const progress = Math.min(1, (timestamp - started) / duration);
+      const angle = initial + (target - initial) * (1 - (1 - progress) ** 5);
+      disc.style.transform = `rotate(${angle}deg)`;
+
+      if (!mega) {
+        const phase = (angle / bonusSectorDegrees + 0.5) % 1;
+        const springTarget = phase < 0.16 ? -14 * Math.sin(Math.PI * phase / 0.16) : 0;
+        velocity += (320 * (springTarget - tilt) - 16 * velocity) * elapsed;
+        tilt += velocity * elapsed;
+        arrow.style.transform = `rotate(${tilt}deg)`;
+      }
+
+      if (progress < 1) requestAnimationFrame(frame);
+      else {
+        arrow.style.removeProperty('transform');
+        resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
 }
 
 async function claimBonus() {
@@ -201,7 +224,7 @@ async function claimBonus() {
       $('wheel-message').textContent = '';
       await animateBonus(result.sector, result.isMega);
     }
-    $('wheel-amount').textContent = `${profileAmount(result.amount)} PF`;
+    $('wheel-amount').textContent = profileAmount(result.amount);
     $('wheel-message').textContent = result.nominal && result.nominal !== result.amount ? 'Сработал лимит баланса.' : '';
     dialog.classList.add('is-result');
     spinButton.classList.add('hidden');
