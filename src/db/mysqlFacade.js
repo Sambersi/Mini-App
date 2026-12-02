@@ -24,12 +24,7 @@ function loadMysqlFacade(env=process.env){
       }};
     },
   };
-  const testBonusInterval = env.WEB_BONUS_TEST_INTERVAL === 'true' &&
-    env.MYSQL_HOST === '127.0.0.1' && env.MYSQL_DATABASE === 'mybot_double_checks';
-  const api = createMysqlApi(guarded, {
-    mainAdmin: env.MAIN_ADMIN,
-    webBonusIntervalMs: testBonusInterval ? 10000 : undefined,
-  });
+  const api = createMysqlApi(guarded, { mainAdmin: env.MAIN_ADMIN });
   return {
     ...api,fortuneAvailable:typeof api.awardPrizeToUser==='function',
     initializeMysqlRuntime:ready,closeMysqlRuntime:runtime.close,

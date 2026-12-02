@@ -4,7 +4,7 @@ const { calculateAdjustment } = require('./balanceAdjustment');
 const { mainLimit } = require('./financePolicy');
 const { lockWallet, saveWallet } = require('../repositories/wallets');
 
-const productionInterval = 2 * 60 * 60 * 1000;
+const interval = 10 * 1000;
 const settingsQuery = 'SELECT id, normal_pf, mega_pf FROM web_bonus_wheel_settings ORDER BY id DESC LIMIT 1';
 
 function validWheel(values) {
@@ -13,7 +13,7 @@ function validWheel(values) {
 }
 const megaEvery = 6n;
 
-function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, random = Math.random, interval = productionInterval, mainAdmin }) {
+function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, random = Math.random, mainAdmin }) {
   const key = (id, spin) => 'web_bonus:' + id + ':' + spin;
   const readState = (id, lock = false) => runtime.one(
     'SELECT b.web_bonus_spins FROM player_bonus_state b JOIN players p ON p.telegram_id=b.player_id ' +
@@ -49,7 +49,8 @@ function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, r
   }
 
   function status(spin, previous, at, settings) {
-    const availableIn = previous ? Math.max(0, Math.min(interval, previous.claimedAt + interval - at)) : 0;
+    // Receipts issued before the ten-second cooldown have no deadline.
+    const availableIn = Math.max(0, Math.min(interval, (previous?.cooldownUntilMs ?? at) - at));
     const nextIsMega = (spin + 1n) % megaEvery === 0n;
     return { spin: String(spin), progress: Number(spin % megaEvery), megaEvery: Number(megaEvery),
       availableIn: Math.ceil(availableIn / 1000), intervalSeconds: interval / 1000,
@@ -92,7 +93,7 @@ function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, r
       const wallet = { playerId: id, asset: 'PF', bucket: 'main' };
       const before = await lockWallet(connection, wallet);
       const { newBalance, applied } = calculateAdjustment(before, prize, mainLimit(card.account_level));
-      const result = { amount: applied, isMega, claimedAt: at, sector, resultSectors,
+      const result = { amount: applied, isMega, claimedAt: at, cooldownUntilMs: at + interval, sector, resultSectors,
         resultVersion: settings.version, nominal: String(prize) };
       await saveWallet(connection, wallet, BigInt(newBalance), BigInt(applied), operationKey, 'web_bonus');
       await runtime.execute(
