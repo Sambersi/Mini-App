@@ -17,6 +17,7 @@ async function runView(ctx, id) {
   return show(ctx, 'Рассылка от ' + date(run.created_ms) + '\nАвтор — ' + run.author_name + '\nПодтвердил — ' + run.confirmed_name +
     '\nСостояние — ' + states[run.state] + '\nПолучателей — ' + results.length + '\nПолностью отправлено — ' + results.filter(item => item.sent === run.data.data.parts.length).length +
     '\nЧастей отправлено — ' + run.deliveries.filter(item => item.state === 'sent').length + '/' + run.deliveries.length +
+    (run.deliveries.some(item => item.state === 'inflight' && item.error_code === 'WAITING_429') ? '\nОжидание лимита Telegram, затем повтор отправки.' : '') +
     (run.stopped_by ? '\nОстановил — ' + run.stopped_by : ''), rows);
 }
 async function deliver(ctx, id) {

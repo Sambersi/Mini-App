@@ -52,6 +52,27 @@ async function checkBroadcastDelivery(api, connection) {
     const failed = await prepare();
     await api.processBroadcastRun(failed.id, {pause: async () => {}, send: async () => {throw {response: {error_code: 403}};}});
     assert.ok((await api.getBroadcastRun('91001', failed.id)).deliveries.some(item => item.error_code === 'TELEGRAM_403'));
+    assert.ok((await api.getBroadcastRun('91001', failed.id)).deliveries.every(item => item.state === 'skipped'));
+    const limited = await prepare();
+    let attempts = 0;
+    await api.processBroadcastRun(limited.id, {pause: async () => {}, send: async () => {
+      if (++attempts === 1) throw {response: {error_code: 429, parameters: {retry_after: 2}}};
+      return {message_id: attempts};
+    }});
+    const retried = await api.getBroadcastRun('91001', limited.id);
+    assert.equal(attempts, retried.deliveries.length + 1);
+    assert.ok(retried.deliveries.every(item => item.state === 'sent'));
+    assert.ok(retried.deliveries.some(item => item.error_code === 'RETRIED_429'));
+    const stopWaiting = await prepare();
+    let waitAttempts = 0;
+    await api.processBroadcastRun(stopWaiting.id, {pause: async () => {await api.stopBroadcastRun('91002', stopWaiting.id);}, send: async () => {
+      waitAttempts++;
+      throw {response: {error_code: 429, parameters: {retry_after: 120}}};
+    }});
+    assert.equal(waitAttempts, 1);
+    const cancelledWait = await api.getBroadcastRun('91001', stopWaiting.id);
+    assert.equal(cancelledWait.state, 'stopped');
+    assert.ok(cancelledWait.deliveries.every(item => item.state === 'skipped'));
     const crashed = await prepare();
     await connection.execute("UPDATE broadcast_runs SET state='running',worker_token='fixture',created_ms=1,lease_until_ms=1 WHERE id=?", [crashed.id]);
     await connection.execute("UPDATE broadcast_deliveries SET state='inflight' WHERE run_id=? LIMIT 1", [crashed.id]);

@@ -4,6 +4,7 @@ const {randomUUID} = require('node:crypto');
 const {authorize, readJson} = require('./broadcastDrafts');
 const {isTechAdmin} = require('./techAccounts');
 const LEASE_MS = 90000;
+const {sendWithRateLimitRetry, isUnreachable} = require('./broadcastRetry');
 
 function createBroadcastDelivery(runtime, {runTransaction, drafts, now = Date.now}) {
   async function getRun(id) {
@@ -97,14 +98,32 @@ function createBroadcastDelivery(runtime, {runTransaction, drafts, now = Date.no
             });
             if (!ready) break;
             try {
-              const message = await send(target.chat_id, snapshot.data.data.parts[index]);
+              const result = await sendWithRateLimitRetry(() => send(target.chat_id, snapshot.data.data.parts[index]), {
+                pause,
+                isActive: async () => {
+                  if (!isTechAdmin(snapshot.confirmed_by)) return false;
+                  const allowed = await drafts.getBroadcastTestAllowlist(snapshot.confirmed_by);
+                  if (!allowed.includes(target.chat_id)) return false;
+                  const lease = await runtime.execute("UPDATE broadcast_runs SET lease_until_ms=? WHERE id=? AND worker_token=? AND state='running'", [now() + LEASE_MS, id, token]);
+                  return Boolean(lease.changes);
+                },
+                onRetry: async () => {
+                  await runtime.execute("UPDATE broadcast_deliveries SET error_code='WAITING_429' WHERE run_id=? AND target_id=? AND part_index=? AND state='inflight'", [id, target.chat_id, index]);
+                  await onProgress(id);
+                },
+              });
+              if (result.cancelled) {
+                await runtime.execute("UPDATE broadcast_deliveries SET state='skipped',finished_ms=?,error_code='STOPPED_OR_ACCESS_CHANGED' WHERE run_id=? AND target_id=? AND part_index=? AND state='inflight'", [now(), id, target.chat_id, index]);
+                break;
+              }
+              const message = result.message;
               if (!Number.isSafeInteger(message?.message_id)) throw new Error('UNKNOWN_RESPONSE');
-              await runtime.execute("UPDATE broadcast_deliveries SET state='sent',message_id=?,finished_ms=? WHERE run_id=? AND target_id=? AND part_index=? AND state='inflight'", [message.message_id, now(), id, target.chat_id, index]);
+              await runtime.execute("UPDATE broadcast_deliveries SET state='sent',message_id=?,finished_ms=?,error_code=IF(error_code='WAITING_429','RETRIED_429',error_code) WHERE run_id=? AND target_id=? AND part_index=? AND state='inflight'", [message.message_id, now(), id, target.chat_id, index]);
             } catch (error) {
               const code = error.response?.error_code;
               const knownFailure = Number.isInteger(code) && code >= 400 && code < 500;
               await runtime.execute('UPDATE broadcast_deliveries SET state=?,finished_ms=?,error_code=? WHERE run_id=? AND target_id=? AND part_index=? AND state=\'inflight\'',
-                [knownFailure ? 'failed' : 'unknown', now(), knownFailure ? 'TELEGRAM_' + code : 'DELIVERY_UNCERTAIN', id, target.chat_id, index]);
+                [isUnreachable(error) ? 'skipped' : knownFailure ? 'failed' : 'unknown', now(), knownFailure ? 'TELEGRAM_' + code : 'DELIVERY_UNCERTAIN', id, target.chat_id, index]);
               if (!knownFailure) { await interrupt(id, token); return true; }
               await runtime.execute("UPDATE broadcast_deliveries SET state='skipped',finished_ms=?,error_code='PREVIOUS_PART_FAILED' WHERE run_id=? AND target_id=? AND state='pending'", [now(), id, target.chat_id]);
               break;
