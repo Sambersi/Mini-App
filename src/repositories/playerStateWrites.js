@@ -50,6 +50,9 @@ function createPlayerStateWrites(runtime){
           if(await runtime.one('SELECT telegram_id FROM players WHERE numeric_id=? FOR UPDATE',[newId])){
             return {success:false,message:'Новый numeric_id уже занят.'};
           }
+          if(await runtime.one('SELECT telegram_id FROM removed_player_accounts WHERE numeric_id=? FOR UPDATE',[newId])){
+            return {success:false,message:'Этот игровой ID зарезервирован после удаления аккаунта.'};
+          }
           await runtime.execute('UPDATE players SET numeric_id=? WHERE telegram_id=?',[newId,player.telegram_id]);
           return {success:true};
         });

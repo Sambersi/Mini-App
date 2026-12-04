@@ -138,7 +138,7 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
           if (await hasPendingBets(runtime, id)) return {success: false, message: 'Сначала дождитесь завершения ставок.'};
           if (action !== 'statistics' && await hasBankObligations(runtime, id)) return {success: false, message: 'Сначала закройте кредит и выведите банковский вклад.'};
           if (action === 'delete' || (action === 'reset' && !keep.includes('progress'))) {
-            const sharedClan = await runtime.one('SELECT c.id FROM empire_clans c JOIN empire_clan_members m ON m.clan_id=c.id WHERE c.leader_id=? AND m.user_id<>? LIMIT 1', [id, id]);
+            const sharedClan = await runtime.one('SELECT c.id FROM empire_clans c JOIN empire_clan_members m ON m.clan_id=c.id WHERE c.leader_id=? AND m.user_id<>? LIMIT 1 FOR UPDATE', [id, id]);
             if (sharedClan) return {success: false, message: 'Сначала передайте руководство кланом другому игроку.'};
           }
           if (action === 'delete' && await runtime.one("SELECT charge_hash FROM payment_inbox WHERE state='pending' AND JSON_UNQUOTE(JSON_EXTRACT(event_json,'$.playerId'))=? LIMIT 1", [id])) {

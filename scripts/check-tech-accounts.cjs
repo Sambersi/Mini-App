@@ -37,6 +37,7 @@ async function checkTechAccounts(api, connection) {
     assert.equal((await action('delete')).success, true);
     assert.equal((await connection.query("SELECT * FROM players WHERE telegram_id='91003'"))[0].length, 0);
     assert.ok(await api.getUserById('91002'));
+    assert.equal((await api.updateNumericId((await api.getUserById('91002')).numeric_id, old, '91002')).success, false);
     assert.equal((await connection.query("SELECT * FROM telegram_payments WHERE player_id='91003'"))[0].length,1);
     assert.equal((await action('delete')).success, true);
     await assert.rejects(api.createUserOrUpdate({id: '91003', first_name: 'Fixture'}), {code: 'PLAYER_ARCHIVED'});
