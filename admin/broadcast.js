@@ -25,6 +25,7 @@ async function show(ctx, text, rows = []) {
   state.text = text;
   state.rows = rows;
   const menuId = state.menuId || ctx.callbackQuery?.message?.message_id;
+  state.menuId = menuId;
   if (menuId && state.latest - menuId <= 2) {
     try { return await ctx.telegram.editMessageText(ctx.chat.id, menuId, undefined, text, options); } catch {}
   }
