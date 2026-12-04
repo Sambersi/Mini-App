@@ -2,6 +2,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {validateParts} = require('../src/services/broadcastDrafts');
+const {compileBroadcast} = require('../src/services/broadcastContent');
+test('text and photo compile into one message and retain entity offsets', () => {
+  const data = compileBroadcast({parts:[{type:'text',text:'Hi',entities:[{type:'bold',offset:0,length:2}]},{type:'photo',fileId:'fixture',caption:'Photo'}]});
+  assert.equal(data.parts.length,1);
+  assert.equal(data.parts[0].caption,'Hi\n\nPhoto');
+  assert.equal(data.parts[0].entities[0].length,2);
+  assert.throws(()=>compileBroadcast({parts:[{type:'text',text:'x'.repeat(1025)},{type:'photo',fileId:'fixture'}]}));
+});
 
 test('broadcast content validation rejects unsupported and oversized parts', () => {
   assert.throws(() => validateParts([{type: 'text', text: ''}]));

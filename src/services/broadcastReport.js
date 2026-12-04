@@ -18,7 +18,7 @@ function recipientResults(run) {
 }
 function reportText(run) {
   const results = recipientResults(run);
-  const lines = ['Отчёт о рассылке ' + run.id,
+  const lines = ['Отчёт о рассылке ' + run.id, 'Название — ' + (run.data.data.name || 'Без названия'),
     'Состояние — ' + states[run.state], 'Автор — ' + run.author_name + ' [' + run.author_id + ']',
     'Подтвердил — ' + run.confirmed_name + ' [' + run.confirmed_by + ']', 'Начало — ' + date(run.created_ms),
     'Завершение — ' + (run.finished_ms ? date(run.finished_ms) : 'в процессе'),

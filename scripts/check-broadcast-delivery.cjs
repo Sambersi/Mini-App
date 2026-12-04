@@ -18,7 +18,7 @@ async function checkBroadcastDelivery(api, connection) {
     await assert.rejects(api.startBroadcastRun('91001', 'Fixture', first.preview.nonce));
     const results = await Promise.all([api.processBroadcastRun(first.id, {send, pause: async () => {}}), api.processBroadcastRun(first.id, {send, pause: async () => {}})]);
     assert.equal(results.filter(Boolean).length, 1);
-    assert.equal(sendCalls.length, first.preview.testTargets.length * 2);
+    assert.equal(sendCalls.length, first.preview.testTargets.length * first.preview.data.parts.length);
     assert.ok(sendCalls.every(([id]) => first.preview.testTargets.some(target => target.chat_id === id)));
     const completed = await api.getBroadcastRun('91002', first.id);
     assert.equal(completed.state, 'completed');

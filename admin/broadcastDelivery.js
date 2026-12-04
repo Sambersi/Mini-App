@@ -50,11 +50,11 @@ async function handleDeliveryCallback(ctx) {
   const data = ctx.callbackQuery.data;
   if (data.startsWith('bc_runs_')) {
     const page = Math.max(0, Number(data.slice(8)) || 0), runs = await db.listBroadcastRuns(ctx.from.id, page);
-    const rows = runs.map(run => [button(date(run.created_ms) + ' · ' + run.author_name.slice(0, 15) + ' · ' + states[run.state], 'bc_run_' + run.id)]);
+    const rows = runs.map(run => [button((require('../src/services/broadcastDrafts').readJson(run.snapshot).data.name || date(run.created_ms)) + ' · ' + run.author_name.slice(0, 15) + ' · ' + states[run.state], 'bc_run_' + run.id)]);
     if (page) rows.push([button('Предыдущие', 'bc_runs_' + (page - 1))]);
     if (runs.length === 8) rows.push([button('Следующие', 'bc_runs_' + (page + 1))]);
     rows.push([button('В рассылку', 'bc_home')]);
-    return show(ctx, runs.length ? 'Последние рассылки' : 'Рассылок пока нет.', rows);
+    return show(ctx, runs.length ? 'История запущенных рассылок' : 'Запущенных рассылок пока нет. Сохранённые тексты и предпросмотры находятся в черновиках.', rows);
   }
   if (data.startsWith('bc_send_')) {
     const id = await db.startBroadcastRun(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id), data.slice(8));

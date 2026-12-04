@@ -72,7 +72,7 @@ function createBroadcastDelivery(runtime, {runTransaction, drafts, now = Date.no
       authorize(actorId);
       await api.recoverBroadcastRuns();
       const offset = Math.max(0, Math.trunc(Number(page) || 0)) * 8;
-      return runtime.many('SELECT id,author_name,confirmed_name,created_ms,state FROM broadcast_runs ORDER BY created_ms DESC,id LIMIT 8 OFFSET ' + offset);
+      return runtime.many('SELECT id,author_name,confirmed_name,created_ms,state,snapshot FROM broadcast_runs ORDER BY created_ms DESC,id LIMIT 8 OFFSET ' + offset);
     },
     async processBroadcastRun(id, {send, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), onProgress = async () => {}}) {
       const token = randomUUID();

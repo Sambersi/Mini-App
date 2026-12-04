@@ -3,14 +3,36 @@ const {Markup} = require('telegraf');
 const db = require('../db');
 const {isTechAdmin} = require('../src/services/techAccounts');
 const {AUDIENCES} = require('../src/services/broadcastDrafts');
+const {audienceCounts} = require('../src/services/broadcastContent');
+const menus = new Map();
+function observe(ctx, message) {
+  const state = menus.get(String(ctx.chat.id)) || {};
+  state.latest = Math.max(state.latest || 0, message?.message_id || 0);
+  menus.set(String(ctx.chat.id), state);
+  return state;
+}
+async function displayPart(ctx, part) {
+  const message = await sendPart(ctx.telegram, ctx.chat.id, part);
+  observe(ctx, message);
+}
 const button = (text, data) => Markup.button.callback(text, data);
 const date = value => new Date(Number(value)).toLocaleString('ru-RU', {timeZone: 'Europe/Moscow'});
 const labels = {text: 'Текст', photo: 'Фото', forward: 'Репост', copy: 'Копия'};
 const allowed = ctx => isTechAdmin(ctx.from?.id) && ctx.chat?.type === 'private';
 async function show(ctx, text, rows = []) {
   const options = Markup.inlineKeyboard(rows);
-  if (ctx.callbackQuery) { try { return await ctx.editMessageText(text, options); } catch {} }
-  return ctx.reply(text, options);
+  const state = observe(ctx, ctx.message || ctx.callbackQuery?.message);
+  state.text = text;
+  state.rows = rows;
+  const menuId = state.menuId || ctx.callbackQuery?.message?.message_id;
+  if (menuId && state.latest - menuId <= 2) {
+    try { return await ctx.telegram.editMessageText(ctx.chat.id, menuId, undefined, text, options); } catch {}
+  }
+  if (menuId) { try { await ctx.telegram.deleteMessage(ctx.chat.id, menuId); } catch {} }
+  const message = await ctx.reply(text, options);
+  state.menuId = message?.message_id;
+  observe(ctx, message);
+  return message;
 }
 async function sendPart(telegram, targetId, part) {
   if (part.type === 'text') return telegram.sendMessage(targetId, part.text, {entities: part.entities});
@@ -31,16 +53,16 @@ async function editorView(ctx) {
   if (!editor) return home(ctx);
   const rows = [[button('Добавить текст', 'bc_input_text'), button('Добавить фото', 'bc_input_photo')], [button('Добавить репост', 'bc_input_forward'), button('Добавить копию', 'bc_input_copy')]];
   editor.data.parts.forEach((part, index) => rows.push([button((index + 1) + '. ' + labels[part.type] + ' ' + (part.text || part.caption || '').slice(0, 25), 'bc_part_' + index)]));
-  rows.push([button('Выбрать аудиторию', 'bc_audience')], [button('Предпросмотр', 'bc_preview')], [button('Закрыть, сохранив черновик', 'bc_close')]);
-  return show(ctx, 'Черновик\nАвтор — ' + editor.actor_name + '\nИзменён — ' + date(editor.updated_ms) + '\nАудитория — ' + AUDIENCES[editor.data.audience] + '\nЧастей — ' + editor.data.parts.length, rows);
+  rows.push([button('Название выпуска', 'bc_input_name')], [button('Выбрать аудиторию', 'bc_audience')], [button('Предпросмотр и запуск рассылки', 'bc_preview')], [button('Закрыть, сохранив черновик', 'bc_close')]);
+  return show(ctx, (editor.data.name || 'Выпуск без названия') + '\nАвтор — ' + editor.actor_name + '\nИзменён — ' + date(editor.updated_ms) + '\nАудитория — ' + AUDIENCES[editor.data.audience] + '\nЭлементов — ' + editor.data.parts.length, rows);
 }
 async function summary(ctx) {
   const editor = await db.getBroadcastEditor(ctx.from.id), preview = editor?.preview;
   if (!preview || String(preview.revision) !== String(editor.revision)) throw new Error('Откройте новый предпросмотр.');
   const rows = [[button('Все выбранные люди и чаты', 'bc_targets_0')], [button('Фактические тестовые получатели', 'bc_testtargets_0')]];
-  if (db.startBroadcastRun && preview.testTargets.length) rows.push([button('Подтвердить тестовую отправку', 'bc_send_' + preview.nonce)]);
+  if (db.startBroadcastRun && preview.testTargets.length) rows.push([button('Запуск рассылки', 'bc_send_' + preview.nonce)]);
   rows.push([button('Редактировать', 'bc_editor')]);
-  return show(ctx, 'Предпросмотр\nАудитория — ' + AUDIENCES[preview.data.audience] + '\nВыбрано — ' + preview.targets.length + '\nТестовая доставка — ' + preview.testTargets.length + '\nЧастей — ' + preview.data.parts.length + '\n' + preview.testTargets.map(chat => chat.title + ' [' + chat.chat_id + ']').join('\n'), rows);
+  return show(ctx, (preview.data.name || 'Выпуск без названия') + '\nПредпросмотр\nВыбранная аудитория\n' + audienceCounts(preview.targets) + '\nФактическая тестовая доставка\n' + audienceCounts(preview.testTargets) + '\nСообщений получателю — ' + preview.data.parts.length, rows);
 }
 async function handleBroadcastCallback(ctx) {
   const data = ctx.callbackQuery?.data;
@@ -61,11 +83,11 @@ async function handleBroadcastCallback(ctx) {
     }
     if (data.startsWith('bc_drafts_')) {
       const page = Math.max(0, Number(data.slice(10)) || 0), drafts = await db.listBroadcastDrafts(ctx.from.id, page);
-      const rows = drafts.map(draft => [button(date(draft.updated_ms) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id)]);
+      const rows = drafts.map(draft => [button((require('../src/services/broadcastDrafts').readJson(draft.payload).name || date(draft.updated_ms)) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id)]);
       if (page) rows.push([button('Предыдущие', 'bc_drafts_' + (page - 1))]);
       if (drafts.length === 8) rows.push([button('Следующие', 'bc_drafts_' + (page + 1))]);
       rows.push([button('В рассылку', 'bc_home')]);
-      await show(ctx, 'Последние черновики. Откройте выпуск для просмотра и создания новой редакции.', rows); return true;
+      await show(ctx, 'Черновики. Нажмите выпуск для предпросмотра, затем выберите запуск или редактирование.', rows); return true;
     }
     if (data.startsWith('bc_open_') || data.startsWith('bc_clone_')) {
       const source = await db.getBroadcastDraft(ctx.from.id, data.slice(data.startsWith('bc_open_') ? 8 : 9));
@@ -74,9 +96,12 @@ async function handleBroadcastCallback(ctx) {
         await db.createBroadcastDraft(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id), source.data, source.id);
         await editorView(ctx);
       } else {
-        await ctx.reply('Автор — ' + source.actor_name + '\nИзменён — ' + date(source.updated_ms));
-        for (const part of source.data.parts) await sendPart(ctx.telegram, ctx.chat.id, part);
-        await show(ctx, 'Создать новую редакцию?', [[button('Создать редакцию', 'bc_clone_' + source.id)], [button('К списку', 'bc_drafts_0')]]);
+        await db.createBroadcastDraft(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id), source.data, source.id);
+        await db.setBroadcastInput(ctx.from.id, 'idle');
+        const preview = await db.prepareBroadcastPreview(ctx.from.id);
+        for (const part of preview.data.parts) await displayPart(ctx, part);
+        await db.saveBroadcastPreview(ctx.from.id, preview);
+        await summary(ctx);
       }
       return true;
     }
@@ -84,8 +109,7 @@ async function handleBroadcastCallback(ctx) {
     if (data === 'bc_preview') {
       await db.setBroadcastInput(ctx.from.id, 'idle');
       const preview = await db.prepareBroadcastPreview(ctx.from.id);
-      await ctx.reply('Предпросмотр содержимого выпуска');
-      for (const part of preview.data.parts) await sendPart(ctx.telegram, ctx.chat.id, part);
+      for (const part of preview.data.parts) await displayPart(ctx, part);
       await db.saveBroadcastPreview(ctx.from.id, preview);
       await summary(ctx); return true;
     }
@@ -114,6 +138,7 @@ async function handleBroadcastCallback(ctx) {
     if (data.startsWith('bc_input_')) {
       const mode = data.slice(9);
       await db.setBroadcastInput(ctx.from.id, mode);
+      if (mode === 'name') { await show(ctx, 'Введите название выпуска до 80 символов. /empty — убрать название.', [[button('Отмена', 'bc_editor')]]); return true; }
       await show(ctx, mode === 'photo' ? 'Отправьте фото с подписью.' : mode === 'text' ? 'Отправьте текст новой части.' : 'Перешлите сообщение или пост канала в этот чат.', [[button('Отмена', 'bc_editor')]]); return true;
     }
     const partAction = /^bc_(part|edit|up|down|remove)_(\d+)$/.exec(data);
@@ -121,11 +146,11 @@ async function handleBroadcastCallback(ctx) {
       const action = partAction[1], index = Number(partAction[2]), part = editor.data.parts[index];
       if (!part) throw new Error('Часть не найдена.');
       if (action === 'part') {
-        await sendPart(ctx.telegram, ctx.chat.id, part);
+        await displayPart(ctx, part);
         const rows = [];
         if (['text', 'photo'].includes(part.type)) rows.push([button('Редактировать текст / подпись', 'bc_edit_' + index)]);
-        if (index) rows.push([button('Выше', 'bc_up_' + index)]);
-        if (index + 1 < editor.data.parts.length) rows.push([button('Ниже', 'bc_down_' + index)]);
+        if (index) rows.push([button('Поднять выше', 'bc_up_' + index)]);
+        if (index + 1 < editor.data.parts.length) rows.push([button('Опустить ниже', 'bc_down_' + index)]);
         rows.push([button('Удалить часть', 'bc_remove_' + index)], [button('В черновик', 'bc_editor')]);
         await show(ctx, 'Часть ' + (index + 1), rows); return true;
       }
@@ -149,13 +174,21 @@ async function handleBroadcastCallback(ctx) {
 }
 async function handleBroadcastMessage(ctx) {
   if (!allowed(ctx)) return false;
+  observe(ctx, ctx.message);
   const editor = await db.getBroadcastEditor(ctx.from.id), message = ctx.message;
-  if (!editor || editor.mode === 'idle' || !message) return false;
+  if (!editor || editor.mode === 'idle' || !message) {
+    const state = menus.get(String(ctx.chat.id));
+    if (state?.menuId && state.latest - state.menuId > 2 && state.text) await show(ctx, state.text, state.rows);
+    return false;
+  }
   try {
     if (message.text?.toLowerCase() === 'отмена' || message.text === '/cancel') {
       await db.setBroadcastInput(ctx.from.id, 'idle'); await editorView(ctx); return true;
     }
-    if (editor.mode === 'edit') {
+    if (editor.mode === 'name') {
+      if (!message.text || message.text.length > 80) throw new Error('Введите название до 80 символов.');
+      editor.data.name = message.text === '/empty' ? '' : message.text.trim();
+    } else if (editor.mode === 'edit') {
       const old = editor.data.parts[editor.partIndex];
       if (!old || !message.text) throw new Error('Отправьте текст.');
       const text = message.text === '/empty' && old.type === 'photo' ? '' : message.text;

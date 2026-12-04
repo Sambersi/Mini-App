@@ -2,6 +2,7 @@
 
 const {randomUUID} = require('node:crypto');
 const {isTechAdmin} = require('./techAccounts');
+const {compileBroadcast} = require('./broadcastContent');
 
 const AUDIENCES = Object.freeze({
   private: 'Личные чаты',
@@ -70,7 +71,7 @@ function createBroadcastDrafts(runtime, {runTransaction, now = Date.now}) {
     },
     async setBroadcastInput(actorId, mode, partIndex = null) {
       authorize(actorId);
-      if (!['idle', 'text', 'photo', 'forward', 'copy', 'edit'].includes(mode)) throw new Error('Некорректный ввод.');
+      if (!['idle', 'text', 'photo', 'forward', 'copy', 'edit', 'name'].includes(mode)) throw new Error('Некорректный ввод.');
       await runtime.execute('UPDATE broadcast_editor_sessions SET mode=?,part_index=?,preview_json=NULL WHERE actor_id=?', [mode, partIndex, String(actorId)]);
     },
     async closeBroadcastEditor(actorId) {
@@ -133,7 +134,7 @@ function createBroadcastDrafts(runtime, {runTransaction, now = Date.now}) {
         if (audience === 'official') return envIds(OFFICIAL_KEYS).includes(chat.chat_id);
         return audience === 'all' || chat.type !== 'channel';
       });
-      return {id: editor.id, revision: editor.revision, nonce: randomUUID(), createdMs: now(), targets, testTargets, data: editor.data};
+      return {id: editor.id, revision: editor.revision, nonce: randomUUID(), createdMs: now(), targets, testTargets, data: compileBroadcast(editor.data)};
     },
     async saveBroadcastPreview(actorId, preview) {
       authorize(actorId);
