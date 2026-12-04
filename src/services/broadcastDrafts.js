@@ -78,6 +78,14 @@ function createBroadcastDrafts(runtime, {runTransaction, now = Date.now}) {
       authorize(actorId);
       await runtime.execute('DELETE FROM broadcast_editor_sessions WHERE actor_id=?', [String(actorId)]);
     },
+    async deleteBroadcastDraft(actorId, id) {
+      authorize(actorId);
+      await runTransaction(async () => {
+        await runtime.one('SELECT id FROM broadcast_drafts WHERE id=? FOR UPDATE', [id]);
+        await runtime.execute('DELETE FROM broadcast_editor_sessions WHERE draft_id=?', [id]);
+        await runtime.execute('DELETE FROM broadcast_drafts WHERE id=?', [id]);
+      });
+    },
     async listBroadcastDrafts(actorId, page = 0) {
       authorize(actorId);
       const offset = Math.max(0, Math.trunc(Number(page) || 0)) * 8;

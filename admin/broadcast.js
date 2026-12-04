@@ -51,7 +51,7 @@ async function home(ctx) {
   const rows = [[button('Создать выпуск', 'bc_new')]];
   if (editor) rows.push([button('Продолжить черновик', 'bc_editor')]);
   rows.push([button('Последние черновики и тексты', 'bc_drafts_0')], [button('Последние рассылки', 'bc_runs_0')], [button('В техпанель', 'tech_admin_panel')]);
-  return show(ctx, '📢 Рассылка\nСоберите выпуск, выберите аудиторию и откройте предпросмотр. Сейчас доставка ограничена тестовыми получателями.', rows);
+  return show(ctx, '📢 Рассылка\n\nСобери выпуск, выберите аудиторию и откройте предпросмотр. Сейчас доставка ограничена тестовыми получателями.', rows);
 }
 async function editorView(ctx) {
   const editor = await db.getBroadcastEditor(ctx.from.id);
@@ -81,6 +81,10 @@ async function handleBroadcastCallback(ctx) {
       await editorView(ctx); return true;
     }
     if (data === 'bc_close') { await db.closeBroadcastEditor(ctx.from.id); await home(ctx); return true; }
+    if (data.startsWith('bc_delete_')) {
+      await db.deleteBroadcastDraft(ctx.from.id, data.slice(10));
+      return handleBroadcastCallback({...ctx, callbackQuery: {...ctx.callbackQuery, data: 'bc_drafts_0'}, answerCbQuery: async () => {}});
+    }
     if (data.startsWith('bc_runs_') || /^bc_(run|stop|report|reuse|send)_/.test(data)) {
       if (db.startBroadcastRun) await require('./broadcastDelivery').handleDeliveryCallback(ctx);
       else await show(ctx, 'Отправленных выпусков пока нет.', [[button('В рассылку', 'bc_home')]]);
@@ -88,7 +92,7 @@ async function handleBroadcastCallback(ctx) {
     }
     if (data.startsWith('bc_drafts_')) {
       const page = Math.max(0, Number(data.slice(10)) || 0), drafts = await db.listBroadcastDrafts(ctx.from.id, page);
-      const rows = drafts.map(draft => [button((require('../src/services/broadcastDrafts').readJson(draft.payload).name || date(draft.updated_ms)) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id)]);
+      const rows = drafts.map(draft => [button((require('../src/services/broadcastDrafts').readJson(draft.payload).name || date(draft.updated_ms)) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id), button('🗑', 'bc_delete_' + draft.id)]);
       if (page) rows.push([button('Предыдущие', 'bc_drafts_' + (page - 1))]);
       if (drafts.length === 8) rows.push([button('Следующие', 'bc_drafts_' + (page + 1))]);
       rows.push([button('В рассылку', 'bc_home')]);

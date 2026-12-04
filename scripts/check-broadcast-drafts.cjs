@@ -33,6 +33,11 @@ async function checkBroadcastDrafts(api) {
     await api.closeBroadcastEditor('91001');
     assert.equal(await api.getBroadcastEditor('91001'), null);
     assert.ok((await api.listBroadcastDrafts('91002')).some(draft => draft.id === id));
+    await assert.rejects(api.deleteBroadcastDraft('91003', copy), {code: 'BROADCAST_ACCESS'});
+    await api.deleteBroadcastDraft('91001', copy);
+    assert.equal(await api.getBroadcastDraft('91002', copy), null);
+    assert.equal(await api.getBroadcastEditor('91002'), null);
+    assert.ok(await api.getBroadcastDraft('91001', id));
     console.log('BROADCAST_DRAFTS_MARIADB passed');
   } finally {
     for (const key of ['ADMIN_IDS', 'LOG_CHAT_ID', 'DICE_CHAT_ID']) {
