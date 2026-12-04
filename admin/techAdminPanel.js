@@ -110,32 +110,9 @@ async function showServerLoad(ctx) {
 // РАССЫЛКА (заглушка)
 // =====================================================
 async function showBroadcast(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
-    if (ctx.callbackQuery) return ctx.answerCbQuery('❌ Нет доступа.', true);
-    return ctx.reply('❌ Нет доступа.');
-  }
-
-  const text =
-    '📢 <b>Рассылка</b>\n\n' +
-    '⏳ Раздел в разработке.\n' +
-    'Здесь будет функционал массовой рассылки сообщений игрокам.';
-
-  const keyboard = Markup.inlineKeyboard([
-    [Markup.button.callback('⬅️ Назад', 'tech_admin_panel')],
-  ]);
-
-  try {
-    await ctx.editMessageText(text, { parse_mode: 'HTML', ...keyboard });
-  } catch (e) {
-    await ctx.reply(text, { parse_mode: 'HTML', ...keyboard });
-  }
-  if (ctx.callbackQuery) await ctx.answerCbQuery();
-  return true;
+  return require('./broadcast').showBroadcast(ctx);
 }
 
-// =====================================================
-// ОБРАБОТЧИК КНОПОК ТЕХАДМИНКИ
-// =====================================================
 async function handleTechAdminCallback(ctx) {
   if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
     return ctx.answerCbQuery('❌ Нет доступа.', true);
@@ -170,6 +147,8 @@ async function handleTechAdminCallback(ctx) {
 // =====================================================
 async function handleTechAdminMessage(ctx) {
   if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) return false;
+
+  if (await require('./broadcast').handleBroadcastMessage(ctx)) return true;
 
   // Делегируем в playerManagement
   const { handlePlayerManagementMessage } = require('./playerManagement');

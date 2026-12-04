@@ -15,6 +15,7 @@ function createDatabaseRuntime(pool){
           await applyPlayerBankMigration(connection);
           await applyWebBonusMigration(connection);
           await require('./migrate').applyTechAccountMigration(connection);
+          await require('./migrate').applyBroadcastDraftMigration(connection);
         }
         finally{connection.release();}
       }

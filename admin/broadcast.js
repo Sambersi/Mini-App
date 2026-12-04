@@ -1,163 +1,183 @@
-// admin/reports.js
-const { getUserById, getUserByNumericId } = require('../db');
-
-// Создание репорта
-async function createReport(ctx, db, reportText) {
-    try {
-        const userId = ctx.from.id.toString();
-        const username = ctx.from.username || ctx.from.first_name || 'Неизвестный';
-        
-        // Проверяем, заблокированы ли репорты у пользователя
-        const user = await getUserById(userId);
-        if (user && user.report_blocked === 1) {
-            return ctx.reply('❌ Вам заблокирована возможность отправлять репорты.');
-        }
-
-        const reportId=await db.createReportRecord(userId,username,reportText);
-
-        // Получаем numeric_id из базы данных для пробива
-        const numericId = user ? user.numeric_id : 'Не найден';
-
-        await ctx.reply(`✅ Ваш репорт №${reportId} успешно отправлен. Ожидайте ответа.`);
-    } catch (error) {
-        console.error('Ошибка при создании репорта:', error);
-        await ctx.reply('❌ Произошла ошибка при создании репорта.');
-    }
+'use strict';
+const {Markup} = require('telegraf');
+const db = require('../db');
+const {isTechAdmin} = require('../src/services/techAccounts');
+const {AUDIENCES} = require('../src/services/broadcastDrafts');
+const button = (text, data) => Markup.button.callback(text, data);
+const date = value => new Date(Number(value)).toLocaleString('ru-RU', {timeZone: 'Europe/Moscow'});
+const labels = {text: 'Текст', photo: 'Фото', forward: 'Репост', copy: 'Копия'};
+const allowed = ctx => isTechAdmin(ctx.from?.id) && ctx.chat?.type === 'private';
+async function show(ctx, text, rows = []) {
+  const options = Markup.inlineKeyboard(rows);
+  if (ctx.callbackQuery) { try { return await ctx.editMessageText(text, options); } catch {} }
+  return ctx.reply(text, options);
 }
-
-// Ответ на репорт
-async function answerReport(ctx, db, parts) {
-    try {
-        const reportId = parseInt(parts[1], 10);
-        const responseText = parts.slice(2).join(' ');
-
-        if (!reportId || !responseText) {
-            return ctx.reply('❌ Использование: ответить [номер_репорта] [текст_ответа]');
-        }
-
-        const report=await db.getReportRecord(reportId);
-
-        if (!report) {
-            return ctx.reply('❌ Репорт не найден.');
-        }
-
-        const adminId = ctx.from.id.toString();
-        const adminUsername = ctx.from.username || ctx.from.first_name || 'Неизвестный';
-
-        await db.answerReportRecord(reportId,responseText,adminId,adminUsername,{allowAnswered:true});
-
-        await ctx.reply(`✅ Ответ на репорт №${reportId} успешно отправлен.`);
-
-        const userMessage = `
-📩 <b>Ответ на ваш репорт №${reportId}:</b>
-${responseText}
-
-👤 <b>Администратор:</b> ${adminUsername}
-`.trim();
-
-        await ctx.telegram.sendMessage(report.user_id, userMessage, { parse_mode: 'HTML' }).catch(e => console.error('Не удалось отправить ответ пользователю:', e));
-    } catch (error) {
-        console.error('Ошибка при ответе на репорт:', error);
-        await ctx.reply('❌ Произошла ошибка при ответе на репорт.');
-    }
+async function sendPart(telegram, targetId, part) {
+  if (part.type === 'text') return telegram.sendMessage(targetId, part.text, {entities: part.entities});
+  if (part.type === 'photo') return telegram.sendPhoto(targetId, part.fileId, {caption: part.caption, caption_entities: part.entities});
+  if (part.type === 'forward') return telegram.forwardMessage(targetId, part.chatId, part.messageId);
+  return telegram.copyMessage(targetId, part.chatId, part.messageId);
 }
-
-// Получение списка репортов (с выводом Numeric ID)
-async function getReports(ctx, db) {
-    try {
-        const reports=await db.getLatestReportRecords();
-
-        if (!reports || reports.length === 0) {
-            return ctx.reply('📭 Список репортов пуст.');
-        }
-
-        let response = '📋 <b>Последние репорты:</b>\n\n';
-        for (const report of reports) {
-            const user = await getUserById(report.user_id);
-            const numericId = user ? user.numeric_id : 'Не найден';
-            
-            const status = report.status === 'answered' ? '✅' : '❓';
-            response += `${status} <b>№${report.id}</b> | ID: <code>${report.user_id}</code> | NumID: <code>${numericId}</code>\n`;
-            response += `👤 ${report.username}\n`;
-            response += `📝 ${report.report_text}\n`;
-            if (report.status === 'answered') {
-                response += `💬 <i>Ответ: ${report.admin_response}</i>\n`;
-            }
-            response += `-------------------\n`;
-        }
-
-        await ctx.reply(response, { parse_mode: 'HTML' });
-    } catch (error) {
-        console.error('Ошибка при получении списка репортов:', error);
-        await ctx.reply('❌ Произошла ошибка при получении списка репортов.');
-    }
+async function home(ctx) {
+  if (!allowed(ctx)) return false;
+  const editor = await db.getBroadcastEditor(ctx.from.id);
+  const rows = [[button('Создать выпуск', 'bc_new')]];
+  if (editor) rows.push([button('Продолжить черновик', 'bc_editor')]);
+  rows.push([button('Последние черновики и тексты', 'bc_drafts_0')], [button('Последние рассылки', 'bc_runs_0')], [button('В техпанель', 'tech_admin_panel')]);
+  return show(ctx, '📢 Рассылка\nСоберите выпуск, выберите аудиторию и откройте предпросмотр. Сейчас доставка ограничена тестовыми получателями.', rows);
 }
-
-// Удаление репорта по ID
-async function deleteReportById(ctx, db, reportId) {
-    try {
-        const result=await db.deleteReportRecord(reportId);
-
-        if (result.changes > 0) {
-            await ctx.reply(`✅ Репорт №${reportId} успешно удален.`);
-        } else {
-            await ctx.reply(`❌ Репорт №${reportId} не найден.`);
-        }
-    } catch (error) {
-        console.error('Ошибка при удалении репорта:', error);
-        await ctx.reply('❌ Произошла ошибка при удалении репорта.');
-    }
+async function editorView(ctx) {
+  const editor = await db.getBroadcastEditor(ctx.from.id);
+  if (!editor) return home(ctx);
+  const rows = [[button('Добавить текст', 'bc_input_text'), button('Добавить фото', 'bc_input_photo')], [button('Добавить репост', 'bc_input_forward'), button('Добавить копию', 'bc_input_copy')]];
+  editor.data.parts.forEach((part, index) => rows.push([button((index + 1) + '. ' + labels[part.type] + ' ' + (part.text || part.caption || '').slice(0, 25), 'bc_part_' + index)]));
+  rows.push([button('Выбрать аудиторию', 'bc_audience')], [button('Предпросмотр', 'bc_preview')], [button('Закрыть, сохранив черновик', 'bc_close')]);
+  return show(ctx, 'Черновик\nАвтор — ' + editor.actor_name + '\nИзменён — ' + date(editor.updated_ms) + '\nАудитория — ' + AUDIENCES[editor.data.audience] + '\nЧастей — ' + editor.data.parts.length, rows);
 }
-
-// Очистка всех репортов
-async function clearAllReports(ctx, db) {
-    try {
-        const result=await db.clearReportRecords();
-        await ctx.reply(`✅ Список репортов успешно очищен. Удалено записей: ${result.changes}.`);
-    } catch (error) {
-        console.error('Ошибка при очистке репортов:', error);
-        await ctx.reply('❌ Произошла ошибка при очистке репортов.');
-    }
+async function summary(ctx) {
+  const editor = await db.getBroadcastEditor(ctx.from.id), preview = editor?.preview;
+  if (!preview || String(preview.revision) !== String(editor.revision)) throw new Error('Откройте новый предпросмотр.');
+  const rows = [[button('Все выбранные люди и чаты', 'bc_targets_0')], [button('Фактические тестовые получатели', 'bc_testtargets_0')]];
+  if (db.startBroadcastRun && preview.testTargets.length) rows.push([button('Подтвердить тестовую отправку', 'bc_send_' + preview.nonce)]);
+  rows.push([button('Редактировать', 'bc_editor')]);
+  return show(ctx, 'Предпросмотр\nАудитория — ' + AUDIENCES[preview.data.audience] + '\nВыбрано — ' + preview.targets.length + '\nТестовая доставка — ' + preview.testTargets.length + '\nЧастей — ' + preview.data.parts.length + '\n' + preview.testTargets.map(chat => chat.title + ' [' + chat.chat_id + ']').join('\n'), rows);
 }
-
-// Блокировка репортов для конкретного игрока
-async function blockUserReports(ctx, db, numericId) {
-    try {
-        const user = await getUserByNumericId(numericId);
-        if (!user) {
-            return ctx.reply('❌ Пользователь не найден.');
-        }
-        
-        await db.setReportBlocked(user.id,true);
-        await ctx.reply(`✅ Возможность отправлять репорты заблокирована для пользователя ${user.username} (NumID: ${numericId}).`);
-    } catch (error) {
-        console.error('Ошибка при блокировке репортов:', error);
-        await ctx.reply('❌ Произошла ошибка при блокировке репортов.');
+async function handleBroadcastCallback(ctx) {
+  const data = ctx.callbackQuery?.data;
+  if (!data?.startsWith('bc_')) return false;
+  if (!allowed(ctx)) { await ctx.answerCbQuery('Нет доступа.', {show_alert: true}); return true; }
+  await ctx.answerCbQuery();
+  try {
+    if (data === 'bc_home') { await home(ctx); return true; }
+    if (data === 'bc_new') {
+      await db.createBroadcastDraft(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id));
+      await editorView(ctx); return true;
     }
-}
-
-// Разблокировка репортов для конкретного игрока
-async function unblockUserReports(ctx, db, numericId) {
-    try {
-        const user = await getUserByNumericId(numericId);
-        if (!user) {
-            return ctx.reply('❌ Пользователь не найден.');
-        }
-        
-        await db.setReportBlocked(user.id,false);
-        await ctx.reply(`✅ Возможность отправлять репорты разблокирована для пользователя ${user.username} (NumID: ${numericId}).`);
-    } catch (error) {
-        console.error('Ошибка при разблокировке репортов:', error);
-        await ctx.reply('❌ Произошла ошибка при разблокировке репортов.');
+    if (data === 'bc_close') { await db.closeBroadcastEditor(ctx.from.id); await home(ctx); return true; }
+    if (data.startsWith('bc_runs_') || /^bc_(run|stop|report|reuse|send)_/.test(data)) {
+      if (db.startBroadcastRun) await require('./broadcastDelivery').handleDeliveryCallback(ctx);
+      else await show(ctx, 'Отправленных выпусков пока нет.', [[button('В рассылку', 'bc_home')]]);
+      return true;
     }
+    if (data.startsWith('bc_drafts_')) {
+      const page = Math.max(0, Number(data.slice(10)) || 0), drafts = await db.listBroadcastDrafts(ctx.from.id, page);
+      const rows = drafts.map(draft => [button(date(draft.updated_ms) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id)]);
+      if (page) rows.push([button('Предыдущие', 'bc_drafts_' + (page - 1))]);
+      if (drafts.length === 8) rows.push([button('Следующие', 'bc_drafts_' + (page + 1))]);
+      rows.push([button('В рассылку', 'bc_home')]);
+      await show(ctx, 'Последние черновики. Откройте выпуск для просмотра и создания новой редакции.', rows); return true;
+    }
+    if (data.startsWith('bc_open_') || data.startsWith('bc_clone_')) {
+      const source = await db.getBroadcastDraft(ctx.from.id, data.slice(data.startsWith('bc_open_') ? 8 : 9));
+      if (!source) throw new Error('Черновик не найден.');
+      if (data.startsWith('bc_clone_')) {
+        await db.createBroadcastDraft(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id), source.data, source.id);
+        await editorView(ctx);
+      } else {
+        await ctx.reply('Автор — ' + source.actor_name + '\nИзменён — ' + date(source.updated_ms));
+        for (const part of source.data.parts) await sendPart(ctx.telegram, ctx.chat.id, part);
+        await show(ctx, 'Создать новую редакцию?', [[button('Создать редакцию', 'bc_clone_' + source.id)], [button('К списку', 'bc_drafts_0')]]);
+      }
+      return true;
+    }
+    if (data === 'bc_editor') { await db.setBroadcastInput(ctx.from.id, 'idle'); await editorView(ctx); return true; }
+    if (data === 'bc_preview') {
+      await db.setBroadcastInput(ctx.from.id, 'idle');
+      const preview = await db.prepareBroadcastPreview(ctx.from.id);
+      await ctx.reply('Предпросмотр содержимого выпуска');
+      for (const part of preview.data.parts) await sendPart(ctx.telegram, ctx.chat.id, part);
+      await db.saveBroadcastPreview(ctx.from.id, preview);
+      await summary(ctx); return true;
+    }
+    if (data === 'bc_summary') { await summary(ctx); return true; }
+    const editor = await db.getBroadcastEditor(ctx.from.id);
+    if (!editor) throw new Error('Сначала создайте черновик.');
+    if (/^bc_(testtargets|targets)_/.test(data)) {
+      if (!editor.preview) throw new Error('Откройте новый предпросмотр.');
+      const test = data.startsWith('bc_testtargets_'), list = test ? editor.preview.testTargets : editor.preview.targets;
+      const page = Math.max(0, Number(data.split('_').at(-1)) || 0), start = page * 15, prefix = test ? 'bc_testtargets_' : 'bc_targets_';
+      const text = list.slice(start, start + 15).map((chat, i) => (start + i + 1) + '. ' + chat.title + ' [' + chat.chat_id + '] · ' + chat.type + (chat.available == null ? ' · доступность уточняется при отправке' : '')).join('\n');
+      const rows = [];
+      if (page) rows.push([button('Предыдущие', prefix + (page - 1))]);
+      if (start + 15 < list.length) rows.push([button('Следующие', prefix + (page + 1))]);
+      rows.push([button('К предпросмотру', 'bc_summary')]);
+      await show(ctx, 'Получателей — ' + list.length + '\n' + text, rows); return true;
+    }
+    if (data === 'bc_audience') {
+      await show(ctx, 'Выберите аудиторию', Object.entries(AUDIENCES).map(([key, title]) => [button(title, 'bc_aud_' + key)])); return true;
+    }
+    if (data.startsWith('bc_aud_')) {
+      editor.data.audience = data.slice(7);
+      await db.updateBroadcastDraft(ctx.from.id, editor.id, editor.revision, editor.data);
+      await editorView(ctx); return true;
+    }
+    if (data.startsWith('bc_input_')) {
+      const mode = data.slice(9);
+      await db.setBroadcastInput(ctx.from.id, mode);
+      await show(ctx, mode === 'photo' ? 'Отправьте фото с подписью.' : mode === 'text' ? 'Отправьте текст новой части.' : 'Перешлите сообщение или пост канала в этот чат.', [[button('Отмена', 'bc_editor')]]); return true;
+    }
+    const partAction = /^bc_(part|edit|up|down|remove)_(\d+)$/.exec(data);
+    if (partAction) {
+      const action = partAction[1], index = Number(partAction[2]), part = editor.data.parts[index];
+      if (!part) throw new Error('Часть не найдена.');
+      if (action === 'part') {
+        await sendPart(ctx.telegram, ctx.chat.id, part);
+        const rows = [];
+        if (['text', 'photo'].includes(part.type)) rows.push([button('Редактировать текст / подпись', 'bc_edit_' + index)]);
+        if (index) rows.push([button('Выше', 'bc_up_' + index)]);
+        if (index + 1 < editor.data.parts.length) rows.push([button('Ниже', 'bc_down_' + index)]);
+        rows.push([button('Удалить часть', 'bc_remove_' + index)], [button('В черновик', 'bc_editor')]);
+        await show(ctx, 'Часть ' + (index + 1), rows); return true;
+      }
+      if (action === 'edit') {
+        if (!['text', 'photo'].includes(part.type)) throw new Error('Эту часть можно заменить новым сообщением.');
+        await db.setBroadcastInput(ctx.from.id, 'edit', index);
+        await show(ctx, 'Отправьте новый текст или подпись. Для пустой подписи фото отправьте /empty.', [[button('Отмена', 'bc_editor')]]); return true;
+      }
+      if (action === 'remove') editor.data.parts.splice(index, 1);
+      else {
+        const next = index + (action === 'up' ? -1 : 1);
+        if (!editor.data.parts[next]) throw new Error('Невозможно переместить часть.');
+        [editor.data.parts[index], editor.data.parts[next]] = [editor.data.parts[next], editor.data.parts[index]];
+      }
+      await db.updateBroadcastDraft(ctx.from.id, editor.id, editor.revision, editor.data);
+      await editorView(ctx); return true;
+    }
+    throw new Error('Откройте актуальный черновик.');
+  } catch (error) { await ctx.reply(error.code === 'BROADCAST_ACCESS' ? 'Нет доступа.' : 'Не удалось выполнить действие. ' + (error.code ? '' : error.message.slice(0, 200))); }
+  return true;
 }
-
-module.exports = {
-    createReport,
-    answerReport,
-    getReports,
-    deleteReportById,
-    clearAllReports,
-    blockUserReports,
-    unblockUserReports
-};
+async function handleBroadcastMessage(ctx) {
+  if (!allowed(ctx)) return false;
+  const editor = await db.getBroadcastEditor(ctx.from.id), message = ctx.message;
+  if (!editor || editor.mode === 'idle' || !message) return false;
+  try {
+    if (message.text?.toLowerCase() === 'отмена' || message.text === '/cancel') {
+      await db.setBroadcastInput(ctx.from.id, 'idle'); await editorView(ctx); return true;
+    }
+    if (editor.mode === 'edit') {
+      const old = editor.data.parts[editor.partIndex];
+      if (!old || !message.text) throw new Error('Отправьте текст.');
+      const text = message.text === '/empty' && old.type === 'photo' ? '' : message.text;
+      editor.data.parts[editor.partIndex] = {...old, [old.type === 'photo' ? 'caption' : 'text']: text, entities: message.entities};
+    } else {
+      let part;
+      if (editor.mode === 'text') {
+        if (!message.text) throw new Error('Отправьте текстовое сообщение.');
+        part = {type: 'text', text: message.text, entities: message.entities};
+      } else if (editor.mode === 'photo') {
+        if (!message.photo?.length) throw new Error('Отправьте фото.');
+        part = {type: 'photo', fileId: message.photo.at(-1).file_id, caption: message.caption || '', entities: message.caption_entities};
+      } else {
+        if (message.has_protected_content) throw new Error('Это сообщение защищено от пересылки.');
+        part = {type: editor.mode, chatId: String(ctx.chat.id), messageId: message.message_id};
+      }
+      editor.data.parts.push(part);
+    }
+    await db.updateBroadcastDraft(ctx.from.id, editor.id, editor.revision, editor.data);
+    await db.setBroadcastInput(ctx.from.id, 'idle');
+    await editorView(ctx);
+  } catch (error) { await ctx.reply(error.code ? 'Не удалось сохранить часть. Повторите ввод.' : error.message.slice(0, 200)); }
+  return true;
+}
+module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button};

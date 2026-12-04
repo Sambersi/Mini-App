@@ -100,4 +100,6 @@ const applyWebBonusMigration = connection => applyActiveMigration(connection, 32
 
 const applyTechAccountMigration = connection => applyActiveMigration(connection, 33);
 
-module.exports = { applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };
+const applyBroadcastDraftMigration = connection => applyActiveMigration(connection, 34);
+
+module.exports = { applyBroadcastDraftMigration, applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };

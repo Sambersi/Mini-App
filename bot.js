@@ -1598,14 +1598,7 @@ const multiWordCommands = {
   }
 },
   'рассылка': async (ctx, parts) => {
-    // Проверка прав администратора
-    if (!(await isAdmin(ctx))) {
-      return; // Завершаем выполнение без отправки ответа, если нет прав
-    }
-    if (parts.length < 2) {
-      return ctx.reply('Использование: рассылка [текст|цитата]');
-    }
-    await require('./admin/broadcast').broadcastMessage(ctx, parts);
+    return require('./admin/broadcast').showBroadcast(ctx);
   },
   'чс': async (ctx, parts) => {
     if (parts.length !== 1) {
@@ -2735,6 +2728,19 @@ bot.use(async (ctx, next) => {
 });
 
 // Обработчик текстовых сообщений
+bot.use(async (ctx, next) => {
+  const member = ctx.update?.my_chat_member;
+  const chat = member?.chat || ctx.chat;
+  if (chat && (ctx.message || ctx.channelPost || member)) {
+    const available = !member || !['left', 'kicked'].includes(member.new_chat_member?.status);
+    try { await require('./db').observeBroadcastChat(chat, available); }
+    catch (error) { console.error('[BROADCAST_CHAT]', error.code || error.name); }
+  }
+  if (ctx.message && await require('./admin/broadcast').handleBroadcastMessage(ctx)) return;
+  return next();
+});
+bot.action(/^bc_/, ctx => require('./admin/broadcast').handleBroadcastCallback(ctx));
+
 bot.on('text', async (ctx) => {
   try {
     const { handlePartnerMessage } = require('./partnerSystem');
