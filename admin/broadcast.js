@@ -24,6 +24,9 @@ async function actorLabel(name, telegramId) {
   return name + ' (id: ' + (player?.numeric_id ?? '—') + ')';
 }
 async function show(ctx, text, rows = []) {
+  if (rows.length && !rows.flat().some(item => /^(bc_cancel|bc_stop_|bc_report_)/.test(item.callback_data || ''))) {
+    rows = [...rows, [button('Отменить создание', 'bc_cancel')]];
+  }
   const options = Markup.inlineKeyboard(rows);
   const state = observe(ctx, ctx.message || ctx.callbackQuery?.message);
   state.text = text;
@@ -92,7 +95,7 @@ async function handleBroadcastCallback(ctx) {
       await db.createBroadcastDraft(ctx.from.id, ctx.from.username || ctx.from.first_name || String(ctx.from.id));
       await editorView(ctx); return true;
     }
-    if (data === 'bc_close') { await db.closeBroadcastEditor(ctx.from.id); await home(ctx); return true; }
+    if (data === 'bc_close' || data === 'bc_cancel') { await closeBroadcastCreation(ctx); return true; }
     if (data.startsWith('bc_delete_')) {
       const [id, page] = data.slice(10).split(':');
       await db.deleteBroadcastDraft(ctx.from.id, id);
@@ -193,17 +196,12 @@ async function handleBroadcastCallback(ctx) {
 }
 async function handleBroadcastMessage(ctx) {
   if (!allowed(ctx)) return false;
-  observe(ctx, ctx.message);
   const editor = await db.getBroadcastEditor(ctx.from.id), message = ctx.message;
-  if (!editor || editor.mode === 'idle' || !message) {
-    const state = menus.get(String(ctx.chat.id));
-    if (state?.menuId && state.latest - state.menuId > 2 && state.text) await show(ctx, state.text, state.rows);
-    return false;
-  }
+  if (!editor || !message) return false;
+  if (message.text?.toLowerCase() === 'отмена' || message.text === '/cancel') { await closeBroadcastCreation(ctx); return true; }
+  if (editor.mode === 'idle') return false;
+  observe(ctx, message);
   try {
-    if (message.text?.toLowerCase() === 'отмена' || message.text === '/cancel') {
-      await db.setBroadcastInput(ctx.from.id, 'idle'); await editorView(ctx); return true;
-    }
     if (editor.mode === 'name') {
       if (!message.text || message.text.length > 80) throw new Error('Введите название до 80 символов.');
       editor.data.name = message.text === '/empty' ? '' : message.text.trim();
@@ -232,4 +230,15 @@ async function handleBroadcastMessage(ctx) {
   } catch (error) { await ctx.reply(/^[А-ЯЁа-яё]/.test(error.message || '') ? error.message.slice(0, 200) : 'Не удалось сохранить часть. Повторите ввод.'); }
   return true;
 }
-module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button, actorLabel};
+async function closeBroadcastCreation(ctx, notify = true) {
+  if (!allowed(ctx)) return;
+  await db.closeBroadcastEditor(ctx.from.id);
+  const state = menus.get(String(ctx.chat.id));
+  const menuId = state?.menuId || ctx.callbackQuery?.message?.message_id;
+  if (menuId) {
+    try { await ctx.telegram.editMessageReplyMarkup(ctx.chat.id, menuId, undefined, {inline_keyboard: []}); } catch {}
+  }
+  menus.delete(String(ctx.chat.id));
+  if (notify) await ctx.reply('Создание рассылки отменено. Черновик сохранён в списке.');
+}
+module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button, actorLabel, closeBroadcastCreation};

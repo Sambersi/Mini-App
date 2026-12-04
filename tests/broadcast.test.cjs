@@ -75,3 +75,29 @@ test('draft deletion refreshes buttons using the original Telegram context and s
   await handleBroadcastCallback(ctx);
   assert.deepEqual(events, [['delete', 'fixture'], ['toast', 'Черновик удалён'], ['list', 2], ['edit', 42]]);
 });
+
+test('idle broadcast sessions leave messages alone and cancellation fully closes the editor', async t => {
+  const file = require.resolve('../db'), old = require.cache[file], admins = process.env.ADMIN_IDS;
+  process.env.ADMIN_IDS = '10';
+  let editor = {mode: 'idle'}, replies = 0, closed = 0;
+  require.cache[file] = {id: file, filename: file, loaded: true, exports: {
+    getBroadcastEditor: async () => editor,
+    closeBroadcastEditor: async () => {closed++; editor = null;},
+  }};
+  const moduleFile = require.resolve('../admin/broadcast');
+  delete require.cache[moduleFile];
+  const controller = require('../admin/broadcast');
+  t.after(() => {
+    if (old) require.cache[file] = old; else delete require.cache[file];
+    delete require.cache[moduleFile];
+    if (admins === undefined) delete process.env.ADMIN_IDS; else process.env.ADMIN_IDS = admins;
+  });
+  const ctx = {from: {id: 10}, chat: {id: 10, type: 'private'}, reply: async () => {replies++;}, telegram: {}};
+  for (let id = 1; id <= 5; id++) assert.equal(await controller.handleBroadcastMessage({...ctx, message: {message_id: id, text: 'Fixture'}}), false);
+  assert.equal(replies, 0);
+  assert.equal(await controller.handleBroadcastMessage({...ctx, message: {text: '/cancel'}}), true);
+  assert.equal(closed, 1);
+  assert.equal(editor, null);
+  assert.equal(await controller.handleBroadcastMessage({...ctx, message: {text: 'Fixture'}}), false);
+  assert.equal(replies, 1);
+});

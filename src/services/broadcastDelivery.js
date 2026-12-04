@@ -41,7 +41,7 @@ function createBroadcastDelivery(runtime, {runTransaction, drafts, now = Date.no
             await runtime.execute('INSERT INTO broadcast_deliveries(run_id,target_id,part_index) VALUES (?,?,?)', [nonce, target.chat_id, index]);
           }
         }
-        await runtime.execute('UPDATE broadcast_editor_sessions SET preview_json=NULL WHERE actor_id=?', [String(actorId)]);
+        await runtime.execute('DELETE FROM broadcast_editor_sessions WHERE actor_id=?', [String(actorId)]);
         return nonce;
       });
     },

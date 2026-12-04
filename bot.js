@@ -2736,7 +2736,15 @@ bot.use(async (ctx, next) => {
     try { await require('./db').observeBroadcastChat(chat, available); }
     catch (error) { console.error('[BROADCAST_CHAT]', error.code || error.name); }
   }
-  if (ctx.message && await require('./admin/broadcast').handleBroadcastMessage(ctx)) return;
+  const broadcast = require('./admin/broadcast');
+  if (broadcast.allowed(ctx) && ctx.callbackQuery && !ctx.callbackQuery.data?.startsWith('bc_')) {
+    if (await require('./db').getBroadcastEditor(ctx.from.id)) await broadcast.closeBroadcastCreation(ctx, false);
+  }
+  const text = ctx.message?.text?.trim().toLowerCase();
+  const isCommand = text && (text.startsWith('/') && !['/empty', '/cancel'].includes(text) || Object.keys(multiWordCommands).some(command => text === command || text.startsWith(command + ' ')));
+  if (broadcast.allowed(ctx) && isCommand) {
+    if (await require('./db').getBroadcastEditor(ctx.from.id)) await broadcast.closeBroadcastCreation(ctx, false);
+  } else if (ctx.message && await broadcast.handleBroadcastMessage(ctx)) return;
   return next();
 });
 bot.action(/^bc_/, ctx => require('./admin/broadcast').handleBroadcastCallback(ctx));

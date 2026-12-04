@@ -15,6 +15,7 @@ async function checkBroadcastDelivery(api, connection) {
   try {
     await assert.rejects(api.startBroadcastRun('91003', 'Fixture', 'forged'), {code: 'BROADCAST_ACCESS'});
     const first = await prepare();
+    assert.equal(await api.getBroadcastEditor('91001'), null);
     await assert.rejects(api.startBroadcastRun('91001', 'Fixture', first.preview.nonce));
     const results = await Promise.all([api.processBroadcastRun(first.id, {send, pause: async () => {}}), api.processBroadcastRun(first.id, {send, pause: async () => {}})]);
     assert.equal(results.filter(Boolean).length, 1);
