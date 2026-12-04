@@ -41,6 +41,7 @@ async function deliver(ctx, id) {
       const run = await db.getBroadcastRun(ctx.from.id, id);
       await ctx.reply('Рассылка — ' + states[run.state]);
       await sendReport(ctx.telegram, ctx.from.id, run);
+      if (run.stopped_by && run.stopped_by !== String(ctx.from.id)) await sendReport(ctx.telegram, run.stopped_by, run);
     } catch (error) { console.error('[BROADCAST_REPORT]', error.code || error.name); }
   }
 }
