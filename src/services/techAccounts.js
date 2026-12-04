@@ -3,6 +3,7 @@
 const {createHash} = require('node:crypto');
 const {hasPendingBets} = require('./accountReset');
 const {hasBankObligations} = require('../repositories/playerBank');
+const {retirePlayerSkins}=require('./skinLedger');
 const {groups} = require('../db/playerFields');
 
 const RESET_GROUPS = Object.freeze({
@@ -71,7 +72,7 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
     }
     if (!preserve.has('prefixes')) await runtime.execute('UPDATE player_preferences SET active_prefix_id=NULL WHERE player_id=?', [id]);
     if (!preserve.has('skins')) {
-      await runtime.execute('DELETE FROM user_skins WHERE user_id=?', [id]);
+      await retirePlayerSkins(runtime.currentExecutor(),id,id,key);
       await runtime.execute('UPDATE player_preferences SET selected_skin_id=NULL WHERE player_id=?', [id]);
     }
     if (!preserve.has('equipment')) {
@@ -112,7 +113,8 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
       'player_referral_intents', 'player_prefix_ownership', 'player_weapon_ownership', 'player_donation_events',
       'player_forms', 'player_invalid_lists', 'double_bet_cooldowns', 'bank_credit_progress'];
     for (const table of tables) await runtime.execute('DELETE FROM ' + table + ' WHERE player_id=?', [id]);
-    for (const table of ['user_skins', 'user_weapon_durability', 'registration_sessions', 'mutes', 'skin_shop_sessions', 'user_attack_states', 'boss_damage']) {
+    await retirePlayerSkins(runtime.currentExecutor(),id,actor,key);
+    for (const table of ['user_weapon_durability', 'registration_sessions', 'mutes', 'skin_shop_sessions', 'user_attack_states', 'boss_damage']) {
       await runtime.execute('DELETE FROM ' + table + ' WHERE user_id=?', [id]);
     }
     await runtime.execute('DELETE FROM players WHERE telegram_id=?', [id]);

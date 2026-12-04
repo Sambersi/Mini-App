@@ -2,7 +2,7 @@
 const {createHash}=require('node:crypto');
 const {lockWallet,saveWallet}=require('../repositories/wallets');
 const {mainLimit}=require('./financePolicy');
-const {serialNumber}=require('./skinPurchase');
+const {mintSkin}=require('./skinLedger');
 const prices=Object.freeze({pf:100,fortuneTicket:250,card:700,prefix:100,containers:80});
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 function createCandyPurchase(runtime,{inventory,equipment,runTransaction}){return async({playerId,sku,operationKey})=>{
@@ -34,11 +34,7 @@ function createCandyPurchase(runtime,{inventory,equipment,runTransaction}){retur
       if(!await equipment.addPrefixToUser(playerId,id))fail('ALREADY_OWNED');reward='Префикс 🎄 SNOWMAN 🎄';
     }else{
       const [[skin]]=await connection.execute('SELECT id,stock,total_serials FROM skins WHERE id=1001 FOR UPDATE');if(!skin)fail('PRODUCT_UNAVAILABLE');
-      if((await connection.execute('SELECT id FROM user_skins WHERE user_id=? AND skin_id=1001 LIMIT 1',[playerId]))[0][0])fail('ALREADY_OWNED');
-      if(BigInt(skin.stock??0)<=0n)fail('PRODUCT_UNAVAILABLE');
-      const serial=serialNumber(1001,BigInt(skin.total_serials??0)+1n);
-      await connection.execute('INSERT INTO user_skins(user_id,skin_id,serial_number) VALUES (?,1001,?)',[playerId,serial]);
-      await connection.execute('UPDATE skins SET stock=stock-1,total_serials=total_serials+1 WHERE id=1001');
+      await mintSkin(connection,{playerId,skinId:1001,source:'candy',key:key+':skin'});
       await connection.execute('UPDATE player_preferences SET selected_skin_id=1001 WHERE player_id=?',[playerId]);reward='НОВОГОДНЯЯ карта';
     }
     const result={sku,cost:prices[sku],reward,replayed:false};

@@ -6,6 +6,7 @@ const {
   decreaseContainerCount,
   updateUserNpfShares,
   awardStatusToUser, // Функция для выдачи статуса
+  awardContainerSkin,
   addSkinToUser, // Функция для добавления скина
   getAllPrefixes,
   addPrefixToUser,
@@ -273,10 +274,12 @@ async function openContainerHandler(ctx, containerNumber, quantity = 1) {
               const rarity = Array.isArray(reward.rarity)
                 ? reward.rarity[Math.floor(Math.random() * reward.rarity.length)]
                 : reward.rarity;
-              const skin = await getRandomSkinByRarity(rarity);
-              if (skin && !skinRewards.has(skin.id)) {
-                skinRewards.add(skin.id);
-                rewardMessages.push(`🎨 Скин: "${skin.name}" (${rarity})\n`);
+              const skinReward = await awardContainerSkin(userId, rarity, containerNumber);
+              if (skinReward.compensationPF !== undefined) {
+                totalPF += Number(skinReward.compensationPF);
+                rewardMessages.push('PF +' + skinReward.compensationPF + ' (' + rarity + ')\n');
+              } else {
+                rewardMessages.push('Skin: ' + skinReward.name + ' #' + skinReward.serial + '\n');
               }
               break;
 
@@ -334,10 +337,7 @@ async function openContainerHandler(ctx, containerNumber, quantity = 1) {
       }
 
       // Применяем скины
-      for (const skinId of skinRewards) {
-        const result = await addSkinToUser(userId, skinId);
-        if(openContainersAtomic && !result.success && !result.alreadyOwned)throw Error(result.message);
-      }
+
 
       // Применяем префиксы
       for (const prefixId of prefixRewards) {

@@ -975,7 +975,7 @@ async function removeCurrentSkin(ctx) {
 
   // Подтверждение
   const keyboard = Markup.inlineKeyboard([
-    [Markup.button.callback('✅ Забрать скин', `pm_skin_remove_confirm_${skin.id}`)],
+    [Markup.button.callback('✅ Забрать скин', `pm_skin_remove_confirm_${skin.id}:${skin.instance_id}`)],
     [Markup.button.callback('❌ Отмена', 'pm_skins')],
   ]);
   await safeEditOrReply(
@@ -986,13 +986,13 @@ async function removeCurrentSkin(ctx) {
   await safeAnswer(ctx);
 }
 
-async function confirmRemoveSkin(ctx, skinId) {
+async function confirmRemoveSkin(ctx, skinId, instanceId) {
   const adminId = String(ctx.from.id);
   const session = getSession(adminId);
   if (!session?.targetUserId) return safeAnswer(ctx, '❌ Сначала найдите игрока.');
 
   const player = (await getUserById(session.targetUserId));
-  const result = (await takeSkinFromUser(session.targetUserId, skinId));
+  const result = (await takeSkinFromUser(session.targetUserId, skinId, instanceId));
   if (result.success) {
     await safeAnswer(ctx, '✅ Скин забран');
     // После удаления показываем обновлённый список (с индекса 0)
@@ -1697,8 +1697,8 @@ async function handlePlayerManagementCallback(ctx) {
     return true;
   }
   if (data.startsWith('pm_skin_remove_confirm_')) {
-    const skinId = parseInt(data.replace('pm_skin_remove_confirm_', ''), 10);
-    await confirmRemoveSkin(ctx, skinId);
+    const [skinId,instanceId] = data.replace('pm_skin_remove_confirm_', '').split(':');
+    await confirmRemoveSkin(ctx, skinId, instanceId);
     return true;
   }
   if (data === 'pm_skin_add_menu') {

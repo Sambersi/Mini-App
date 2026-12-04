@@ -6,6 +6,7 @@ backups/
 user_cards/
 promo_images/
 temp/
+images/upload_*
 
 # Зависимости
 node_modules/

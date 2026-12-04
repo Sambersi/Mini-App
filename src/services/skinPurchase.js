@@ -3,6 +3,7 @@ const {createHash}=require('node:crypto');
 const {withTransaction,withDeadlockRetry}=require('../db/transaction');
 const {integer}=require('./walletMovement');
 const {lockWallet,saveWallet}=require('../repositories/wallets');
+const {mintSkin}=require('./skinLedger');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 function serialNumber(skinId,serial){return String(skinId).padStart(4,'0')+'-'+String(serial).padStart(8,'0');}
 function createSkinPurchase(pool,{runTransaction=work=>withDeadlockRetry(()=>withTransaction(pool,work))}={}){return async({operationKey,playerId,skinId,expectedPrice,expectedCurrency})=>{
@@ -21,8 +22,6 @@ function createSkinPurchase(pool,{runTransaction=work=>withDeadlockRetry(()=>wit
     if(!player)fail('PLAYER_MISSING');
     const [[skin]]=await connection.execute('SELECT id,name,price,currency_type,stock,total_serials,is_visible_in_shop FROM skins WHERE id=? FOR UPDATE',[id]);
     if(!skin||Number(skin.is_visible_in_shop)!==1)fail('SKIN_UNAVAILABLE');
-    const [[owned]]=await connection.execute('SELECT id FROM user_skins WHERE user_id=? AND skin_id=? LIMIT 1 FOR UPDATE',[playerId,id]);
-    if(owned)fail('SKIN_ALREADY_OWNED');
     if(BigInt(skin.stock??0)<=0n)fail('SKIN_OUT_OF_STOCK');
     if(!['PF','DF'].includes(skin.currency_type))fail('SKIN_CURRENCY_INVALID');
     const price=integer(String(skin.price).replace(/\.0+$/,''));
@@ -30,10 +29,10 @@ function createSkinPurchase(pool,{runTransaction=work=>withDeadlockRetry(()=>wit
     const wallet={playerId,asset:skin.currency_type,bucket:'main'};
     const before=await lockWallet(connection,wallet);
     if(before<price)fail('INSUFFICIENT_FUNDS');
-    const serial=serialNumber(id,BigInt(skin.total_serials??0)+1n);
+    const minted=await mintSkin(connection,{playerId,skinId:id,source:'shop',key:'mint:'+operationKey});
+    const serial=minted.serial;
     await saveWallet(connection,wallet,before-price,-price,'purchase:'+operationKey,'skin_purchase');
-    await connection.execute('INSERT INTO user_skins(user_id,skin_id,serial_number) VALUES (?,?,?)',[playerId,id,serial]);
-    await connection.execute('UPDATE skins SET stock=stock-1,total_serials=total_serials+1 WHERE id=?',[id]);
+
     const result={success:true,serial,price:String(price),currency:skin.currency_type,newBalance:String(before-price)};
     await connection.execute('UPDATE wallet_operations SET result_json=? WHERE operation_key=?',[JSON.stringify(result),operationKey]);
     return result;

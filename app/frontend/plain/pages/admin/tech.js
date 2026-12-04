@@ -417,6 +417,10 @@ const TechDetail = (() => {
     target.classList.toggle('hidden', view === 'logs');
     $('tech-logs').classList.toggle('hidden', view !== 'logs');
     if (view === 'logs') return AdminLogs.init();
+    if (view === 'skins') {
+      try { await SkinAdmin.mount(target,{request,status}); } catch(error) {reportError(error);}
+      return;
+    }
     if (view === 'manage') {
       target.append(card('Загрузка…'));
       await overviewRequest.catch(() => {});

@@ -52,7 +52,7 @@ function createLegacyReads(runtime){
     async getSkinById(id){return catalogAdapter(await runtime.one('SELECT * FROM skins WHERE id=?',[id]));},
     async getSkinStock(id){return catalogAdapter(await runtime.one('SELECT stock,max_stock FROM skins WHERE id=?',[id]))||{stock:0,max_stock:0};},
     async getAllSkinIds(){return (await runtime.many('SELECT id FROM skins ORDER BY id')).map(row=>compatibleNumber(row.id));},
-    async getUserAvailableSkins(id){return (await runtime.many('SELECT skin_id FROM user_skins WHERE user_id=? ORDER BY id',[String(id)])).map(row=>compatibleNumber(row.skin_id));},
+    async getUserAvailableSkins(id){return (await runtime.many("SELECT skin_id FROM user_skins WHERE user_id=? AND state<>'destroyed' ORDER BY id",[String(id)])).map(row=>compatibleNumber(row.skin_id));},
     async getAllSkinsWithOwnershipPm(id){
       const owned=new Set(await api.getUserAvailableSkins(id));
       return (await api.getAllSkins(false)).map(skin=>({...skin,owned:owned.has(skin.id)}));

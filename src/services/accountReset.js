@@ -2,6 +2,7 @@
 
 const {createHash,randomUUID}=require('node:crypto');
 const {createBalanceAdjustment}=require('./balanceAdjustment');
+const {retirePlayerSkins}=require('./skinLedger');
 const {hasBankObligations}=require('../repositories/playerBank');
 
 async function hasPendingBets(runtime,id){
@@ -49,7 +50,8 @@ function createAccountReset(runtime,{inventory,playerState,runTransaction}){
         }
         await runtime.execute("DELETE FROM player_prefix_ownership WHERE player_id=? AND kind='special'",[id]);
         await runtime.execute("DELETE FROM player_invalid_lists WHERE player_id=? AND field_name IN ('status_ids','form_ids','special_prefix_ids','owned_weapons')",[id]);
-        for(const table of ['user_skins','promo_activations','mutes','user_weapon_durability','registration_sessions']){
+        await retirePlayerSkins(runtime.currentExecutor(),id,id,key);
+        for(const table of ['promo_activations','mutes','user_weapon_durability','registration_sessions']){
           await runtime.execute('DELETE FROM '+table+' WHERE user_id=?',[id]);
         }
         const result={success:true,message:'Аккаунт успешно обнулен.'};

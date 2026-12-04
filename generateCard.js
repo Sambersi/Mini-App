@@ -3,7 +3,7 @@ const { createCanvas, loadImage } = require('canvas');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { getUserById, getSelectedSkinFileName } = require('./db');
+const { getUserById, getSelectedSkinFileName, getSkinById } = require('./db');
 
 // Путь к шаблонам карт
 const cardTemplatesDir = path.join(__dirname, 'images');
@@ -18,6 +18,8 @@ async function generateCardImage(userId, cardNumber) {
     if (!user) {
       throw new Error(`Пользователь ${userId} не найден`);
     }
+    const skinConfig = user.selected_skin_id ? await getSkinById(user.selected_skin_id) : null;
+    const layout = skinConfig?.layout_json ? (typeof skinConfig.layout_json==='string'?JSON.parse(skinConfig.layout_json):skinConfig.layout_json) : null;
     const username = user.username || `User${user.numeric_id}`; // Используем username из базы данных
 
     // Получаем имя файла активного скина пользователя
@@ -48,15 +50,15 @@ async function generateCardImage(userId, cardNumber) {
     ctx.drawImage(template, 0, 0, 1920, 1080);
 
     // Настройки текста для имени пользователя
-    ctx.font = 'bold 60px "Courier New", monospace'; // Жирный моноширинный шрифт
+    ctx.font = 'bold '+(layout?.fontSize||60)+'px "Courier New", monospace'; // Жирный моноширинный шрифт
     ctx.fillStyle = '#000000'; // Цвет текста имени пользователя
     ctx.textAlign = 'left';
-    ctx.fillText(username, 415, 300); // Никнейм игрока
+    ctx.fillText(username, layout?.name.x ?? 415, layout?.name.y ?? 300); // Никнейм игрока
 
     // Настройки текста для номера карты
-    ctx.font = 'bold 60px "Courier New", monospace';
+    ctx.font = 'bold '+(layout?.fontSize||60)+'px "Courier New", monospace';
     ctx.fillStyle = '#000000'; // Цвет текста номера карты
-    ctx.fillText(cardNumber, 415, 1080 - 272); // Номер карты
+    ctx.fillText(cardNumber, layout?.number.x ?? 415, layout?.number.y ?? (1080 - 272)); // Номер карты
 
     // Уникальный временный файл в системной temp-папке (не в проекте)
     tmpPath = path.join(os.tmpdir(), `card_${userId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`);

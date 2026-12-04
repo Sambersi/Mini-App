@@ -36,7 +36,7 @@ function createCatalogs(runtime){
     getWeaponById:id=>one('SELECT * FROM weapons WHERE id=?',[id]),
     getWeaponByName:name=>one('SELECT * FROM weapons WHERE name=?',[name]),
     getCurrentBoss:()=>one('SELECT * FROM bosses ORDER BY id DESC LIMIT 1'),
-    getUserSkinsWithSerials:id=>many('SELECT us.serial_number,s.* FROM user_skins us JOIN skins s ON s.id=us.skin_id WHERE us.user_id=?',[String(id)]),
+    getUserSkinsWithSerials:id=>many("SELECT us.id AS instance_id,us.serial_number,us.state,s.* FROM user_skins us JOIN skins s ON s.id=us.skin_id WHERE us.user_id=? AND us.state<>'destroyed'",[String(id)]),
     async updateSkinStock(id,stock){return (await runtime.execute('UPDATE skins SET stock=? WHERE id=?',[stock,id])).changes>0;},
     async updateSkinPrice(id,price){return (await runtime.execute('UPDATE skins SET price=? WHERE id=?',[price,id])).changes>0;},
     async updateBossState(id,hp,phase){return runtime.execute('UPDATE bosses SET '+(Number(phase)===1?'phase1_hp':'phase2_hp')+'=? WHERE id=?',[hp,id]);},

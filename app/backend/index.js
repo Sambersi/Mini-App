@@ -89,6 +89,13 @@ app.delete('/api/admin/session', techAccess.authorize, (req, res) => {
   res.sendStatus(204);
 });
 app.use('/api/admin/logs', techAccess.authorize);
+app.use('/api/admin/tech/skins', techAccess.authorize, require('./skinRoutes').createSkinAdminRouter(require('../../db')));
+app.get('/skin-assets/:file', (req,res)=>{
+  const file=req.params.file;
+  if(!/^[\p{L}\p{N}_.-]+\.(png|jpe?g|webp)$/iu.test(file))return res.sendStatus(404);
+  res.set('X-Content-Type-Options','nosniff');
+  res.sendFile(path.join(require('./skinRoutes').assetDirectory,file));
+});
 app.use('/api/admin/tech', techAccess.authorize, require('./techPanel')({ notify, mainAdmin }));
 
 // === 4. API маршруты ===

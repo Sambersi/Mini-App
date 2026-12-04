@@ -82,15 +82,12 @@ function createShopKeyboard(currentPage, totalPages) {
 
 // Клавиатура для покупки скина
 async function createBuySkinKeyboard(currentIndex, totalSkins, isOwned, skin, userId) {
-  let token;
-  if(!isOwned){const session=await getSkinShopSession(userId);token=addSkinQuote(session,skin);await saveSkinShopSession(userId,session);}
+  const session=await getSkinShopSession(userId);
+  const token=addSkinQuote(session,skin);
+  await saveSkinShopSession(userId,session);
 
   const actionButtons = [];
-  if (isOwned) {
-    actionButtons.push(Markup.button.callback('✅ Уже куплен', 'already_owned'));
-  } else {
-    actionButtons.push(Markup.button.callback('🛒 Купить скин', `buy_skin_${token}`));
-  }
+  actionButtons.push(Markup.button.callback('🛒 Купить скин', `buy_skin_${token}`));
   actionButtons.push(Markup.button.callback('🛒 В магазин', 'to_shop'));
   const navigationButtons = [];
   if (currentIndex > 0) {
