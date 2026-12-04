@@ -16,6 +16,7 @@ function createDatabaseRuntime(pool){
           await applyWebBonusMigration(connection);
           await require('./migrate').applyTechAccountMigration(connection);
           await require('./migrate').applyBroadcastDraftMigration(connection);
+          await require('./migrate').applyBroadcastDeliveryMigration(connection);
         }
         finally{connection.release();}
       }

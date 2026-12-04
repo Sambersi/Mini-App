@@ -30,6 +30,13 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
       [...fields.map(field => field === 'multiplier_stats' ? '{}' : 0), now(), id]);
   }
 
+  async function clearOwnedProgress(id) {
+    await runtime.execute('DELETE FROM empire_licenses WHERE owner_id=?', [id]);
+    await runtime.execute('DELETE FROM empire_businesses WHERE owner_id=?', [id]);
+    await runtime.execute('DELETE FROM empire_clan_members WHERE user_id=?', [id]);
+    await runtime.execute('DELETE FROM empire_clans WHERE leader_id=?', [id]);
+  }
+
   async function resetCurrencies(id, key) {
     const wallets = await runtime.many('SELECT asset,bucket,balance FROM wallets WHERE player_id=? ORDER BY asset,bucket FOR UPDATE', [id]);
     for (const wallet of wallets) {
@@ -55,6 +62,7 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
     if (!preserve.has('statistics')) await resetStatistics(id);
     if (!preserve.has('profile')) {
       await runtime.execute("UPDATE players SET display_name='Press Эфыч' WHERE telegram_id=?", [id]);
+      await runtime.execute('UPDATE player_statistics SET likes_received=0,dislikes_received=0 WHERE player_id=?', [id]);
       await resetDomain(id, 'player_preferences', {notifications_enabled: 1}, ['report_blocked', 'selected_skin_id', 'active_prefix_id']);
       await resetDomain(id, 'player_activity');
     }
@@ -72,6 +80,7 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
       await runtime.execute('DELETE FROM user_weapon_durability WHERE user_id=?', [id]);
     }
     if (!preserve.has('progress')) {
+      await clearOwnedProgress(id);
       await resetDomain(id, 'player_bonus_state');
       await resetDomain(id, 'player_empire_state', {empire_clan_id: null});
       await runtime.execute('UPDATE player_cards SET account_level=1 WHERE player_id=?', [id]);
@@ -96,13 +105,14 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
     await runtime.execute('UPDATE players SET archived_at_ms=NULL WHERE telegram_id=?',[id]);
     await resetCurrencies(id, key);
     await runtime.execute('INSERT INTO removed_player_accounts(telegram_id,numeric_id,removed_ms,actor_id) VALUES (?,?,?,?)', [id, player.numeric_id, now(), actor]);
+    await clearOwnedProgress(id);
     // Keep journals and payment receipts. Delete only profile state and active possessions.
     await runtime.execute('DELETE FROM player_referrals WHERE player_id=? OR referrer_id=?', [id, id]);
     const tables = ['player_cards', 'player_bans', 'player_roles', ...Object.keys(groups), 'wallets', 'inventory_balances',
       'player_referral_intents', 'player_prefix_ownership', 'player_weapon_ownership', 'player_donation_events',
       'player_forms', 'player_invalid_lists', 'double_bet_cooldowns', 'bank_credit_progress'];
     for (const table of tables) await runtime.execute('DELETE FROM ' + table + ' WHERE player_id=?', [id]);
-    for (const table of ['user_skins', 'user_weapon_durability', 'registration_sessions', 'mutes']) {
+    for (const table of ['user_skins', 'user_weapon_durability', 'registration_sessions', 'mutes', 'skin_shop_sessions', 'user_attack_states', 'boss_damage']) {
       await runtime.execute('DELETE FROM ' + table + ' WHERE user_id=?', [id]);
     }
     await runtime.execute('DELETE FROM players WHERE telegram_id=?', [id]);
@@ -127,6 +137,13 @@ function createTechAccounts(runtime, {inventory, runTransaction, now = Date.now}
           if (player.archived_at_ms !== null && action !== 'delete') return {success: false, message: 'Архивный профиль доступен для просмотра и удаления.'};
           if (await hasPendingBets(runtime, id)) return {success: false, message: 'Сначала дождитесь завершения ставок.'};
           if (action !== 'statistics' && await hasBankObligations(runtime, id)) return {success: false, message: 'Сначала закройте кредит и выведите банковский вклад.'};
+          if (action === 'delete' || (action === 'reset' && !keep.includes('progress'))) {
+            const sharedClan = await runtime.one('SELECT c.id FROM empire_clans c JOIN empire_clan_members m ON m.clan_id=c.id WHERE c.leader_id=? AND m.user_id<>? LIMIT 1', [id, id]);
+            if (sharedClan) return {success: false, message: 'Сначала передайте руководство кланом другому игроку.'};
+          }
+          if (action === 'delete' && await runtime.one("SELECT charge_hash FROM payment_inbox WHERE state='pending' AND JSON_UNQUOTE(JSON_EXTRACT(event_json,'$.playerId'))=? LIMIT 1", [id])) {
+            return {success: false, message: 'Сначала дождитесь обработки оплаченного платежа.'};
+          }
           const key = 'tech:' + operationKey;
           if (action === 'delete') await removeProfile(id, actor, player, key);
           if (action === 'reset') await resetProfile(id, keep, key);

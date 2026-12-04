@@ -57,7 +57,7 @@ function formatNumber(num) {
 async function showAdminPanel(ctx) {
   try {
     const userId = ctx.from.id.toString();
-    if (!(await isAdmin(userId))) {
+    if (!(isTechSuperAdmin(userId) || await isAdmin(userId))) {
       return ctx.reply('❌ У вас нет прав для использования админ-панели.');
     }
     const users = await getAllUsers();
@@ -308,7 +308,7 @@ async function handleTechAdminPanelButton(ctx) {
 async function handleBackToAdminPanel(ctx) {
   try {
     const userId = ctx.from.id.toString();
-    if (!(await isAdmin(userId))) {
+    if (!(isTechSuperAdmin(userId) || await isAdmin(userId))) {
       return ctx.answerCbQuery('У вас нет прав для выполнения этого действия.');
     }
     await ctx.deleteMessage().catch(() => {});

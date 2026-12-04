@@ -5023,6 +5023,10 @@ process.on('unhandledRejection', async (reason) => {
 const { startPolling } = require('./src/telegram/startPolling');
 async function startPreparedBot() {
   await startupTasks.run();
+  const recoverBroadcasts = () => require('./admin/broadcastDelivery').recoverAndReport(bot.telegram)
+    .catch(error => console.error('[BROADCAST_RECOVERY]', error.code || error.name));
+  await recoverBroadcasts();
+  setInterval(recoverBroadcasts, 30000).unref();
   try {
     scheduleDailyBackup();
   } catch (error) {

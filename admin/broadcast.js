@@ -96,7 +96,7 @@ async function handleBroadcastCallback(ctx) {
       if (!editor.preview) throw new Error('Откройте новый предпросмотр.');
       const test = data.startsWith('bc_testtargets_'), list = test ? editor.preview.testTargets : editor.preview.targets;
       const page = Math.max(0, Number(data.split('_').at(-1)) || 0), start = page * 15, prefix = test ? 'bc_testtargets_' : 'bc_targets_';
-      const text = list.slice(start, start + 15).map((chat, i) => (start + i + 1) + '. ' + chat.title + ' [' + chat.chat_id + '] · ' + chat.type + (chat.available == null ? ' · доступность уточняется при отправке' : '')).join('\n');
+      const text = list.slice(start, start + 15).map((chat, i) => (start + i + 1) + '. ' + chat.title.slice(0, 100) + ' [' + chat.chat_id + '] · ' + chat.type + (chat.available == null ? ' · доступность уточняется при отправке' : '')).join('\n');
       const rows = [];
       if (page) rows.push([button('Предыдущие', prefix + (page - 1))]);
       if (start + 15 < list.length) rows.push([button('Следующие', prefix + (page + 1))]);
@@ -144,7 +144,7 @@ async function handleBroadcastCallback(ctx) {
       await editorView(ctx); return true;
     }
     throw new Error('Откройте актуальный черновик.');
-  } catch (error) { await ctx.reply(error.code === 'BROADCAST_ACCESS' ? 'Нет доступа.' : 'Не удалось выполнить действие. ' + (error.code ? '' : error.message.slice(0, 200))); }
+  } catch (error) { await ctx.reply(error.code === 'BROADCAST_ACCESS' ? 'Нет доступа.' : 'Не удалось выполнить действие. ' + (/^[А-ЯЁа-яё]/.test(error.message || '') ? error.message.slice(0, 200) : 'Повторите действие или проверьте источник сообщения.')); }
   return true;
 }
 async function handleBroadcastMessage(ctx) {
@@ -159,7 +159,7 @@ async function handleBroadcastMessage(ctx) {
       const old = editor.data.parts[editor.partIndex];
       if (!old || !message.text) throw new Error('Отправьте текст.');
       const text = message.text === '/empty' && old.type === 'photo' ? '' : message.text;
-      editor.data.parts[editor.partIndex] = {...old, [old.type === 'photo' ? 'caption' : 'text']: text, entities: message.entities};
+      editor.data.parts[editor.partIndex] = {...old, [old.type === 'photo' ? 'caption' : 'text']: text, entities: text ? message.entities : undefined};
     } else {
       let part;
       if (editor.mode === 'text') {
@@ -177,7 +177,7 @@ async function handleBroadcastMessage(ctx) {
     await db.updateBroadcastDraft(ctx.from.id, editor.id, editor.revision, editor.data);
     await db.setBroadcastInput(ctx.from.id, 'idle');
     await editorView(ctx);
-  } catch (error) { await ctx.reply(error.code ? 'Не удалось сохранить часть. Повторите ввод.' : error.message.slice(0, 200)); }
+  } catch (error) { await ctx.reply(/^[А-ЯЁа-яё]/.test(error.message || '') ? error.message.slice(0, 200) : 'Не удалось сохранить часть. Повторите ввод.'); }
   return true;
 }
 module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button};

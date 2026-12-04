@@ -9,6 +9,7 @@ const historicalDiceResults = `
 function createDiceStatistics(runtime) {
   return async function getDiceStatisticsRows(playerId) {
     return runtime.many(`
+      SELECT * FROM (
       SELECT b.amount,
              JSON_UNQUOTE(JSON_EXTRACT(m.result_json, '$.winner')) = b.user_id AS won,
              CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(m.result_json, '$.winner')) = b.user_id
@@ -22,8 +23,10 @@ function createDiceStatistics(runtime) {
       UNION ALL
       ${historicalDiceResults}
       AND NOT EXISTS (SELECT 1 FROM dice_runtime_rounds m WHERE m.round_id = b.round_id)
+      ) history
+      WHERE finished_at > COALESCE((SELECT history_after_ms FROM player_statistics WHERE player_id=?),0)
       ORDER BY finished_at, round_id
-    `, [String(playerId), String(playerId)]);
+    `, [String(playerId), String(playerId), String(playerId)]);
   };
 }
 
