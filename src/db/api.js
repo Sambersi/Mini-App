@@ -1,4 +1,5 @@
 'use strict';
+const {createSkinMarket}=require('../services/skinMarket');
 const {createSkinCatalog}=require('../services/skinCatalog');
 const {createBroadcastDelivery}=require('../services/broadcastDelivery');
 const {createBroadcastDrafts}=require('../services/broadcastDrafts');
@@ -79,13 +80,44 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random,mainAdmin
   });
   const gameBank=createPlayerBank(runtime,{runTransaction,now,mainAdmin});
   const dice={...createDiceBet(runtime,diceOptions),...createDiceSettlement(runtime,{...diceOptions,random,creditBankCommission})};
+  const skinMarket=createSkinMarket(runtime,{runTransaction,now});
   const broadcastDrafts=createBroadcastDrafts(runtime,{runTransaction,now});
   const broadcastDelivery=createBroadcastDelivery(runtime,{runTransaction,drafts:broadcastDrafts,now});
   const operational=createOperationalState(runtime,{now});
   const settleBossRewards=createBossRewards(runtime,inventory,{runTransaction,now});
   const promoRedemption=createPromoRedemption(runtime,inventory,{runTransaction,now,random});
   const financeLogs=createFinanceLogs(runtime,{now,cleanupOldMessageLogs:operational.cleanupOldMessageLogs});
-  return {...reads,...createSkinCatalog(runtime,{runTransaction}),...broadcastDrafts,...broadcastDelivery,...createTechAccounts(runtime,{inventory,runTransaction,now}),...createTechPanelReads(runtime),...createWebBonus(runtime,{runTransaction,logFinance:financeLogs.logFinance,now,random,mainAdmin}),...createAdminJournals(runtime),...createSessionsRepository(executor,{now}),...balances,...createReports(runtime,{balances,statistics,runTransaction,now}),...doubleStatistics,...bank,...createDoubleSettlement(runtime,{runTransaction,inventory,bank,views:profileViews,doubleStatistics,now,random}),...createDoubleRounds(runtime,{now}),...createDoubleLogViews(runtime),placeDoubleBet:createDoubleBet(runtime,{runTransaction,now}),...bossState,...createBossCombat(runtime,bossState,equipment,{runTransaction,settleBossRewards,now}),settleBossRewards,distributePrizesToTopPlayers:createBossRewardDistribution({settle:settleBossRewards}),purchaseWeapon:createWeaponPurchase(runtime,equipment,{runTransaction,now}),purchaseAttackUpgrade:createAttackUpgrade(runtime,bossState,{runTransaction,now}),...inventory,openContainersAtomic:createContainerOpening(runtime,{inventory,runTransaction}),...createPartnerPromos(runtime,{now}),...promoRedemption,...createAccessControl(runtime,reads,{now}),...operational,...financeLogs,...equipment,...profileViews,...statistics,...createPlayerSettings(runtime),...playerState,deleteUserAccount:createAccountDeletion(runtime,{runTransaction,now}),resetAccount:createAccountReset(runtime,{inventory,playerState,runTransaction}),...catalogs,...gameRecords,...dice,...gameBank,...createCryptoTrading(runtime,{runTransaction,now}),...createChatModes(runtime),...registration,...payments,decidePartnerRequest:createPartnerDecision(runtime,{runTransaction,now}),purchaseCandy:createCandyPurchase(runtime,{inventory,equipment,runTransaction}),purchaseContainers:createContainerPurchase(runtime,inventory,{runTransaction}),performCardFinance:createCardFinance(executor,{runTransaction,now,mainAdmin,checkBankDebt:async id=>Boolean(await runtime.one('SELECT id FROM bank_loans WHERE active_player=? AND due_ms<=? FOR UPDATE',[id,now()]))}),purchaseSkin:createSkinPurchase(executor,{runTransaction}),transaction:work=>runtime.transaction(work)};
+  const api = {...reads,...skinMarket,...createSkinCatalog(runtime,{runTransaction}),...broadcastDrafts,...broadcastDelivery,...createTechAccounts(runtime,{inventory,runTransaction,now}),...createTechPanelReads(runtime),...createWebBonus(runtime,{runTransaction,logFinance:financeLogs.logFinance,now,random,mainAdmin}),...createAdminJournals(runtime),...createSessionsRepository(executor,{now}),...balances,...createReports(runtime,{balances,statistics,runTransaction,now}),...doubleStatistics,...bank,...createDoubleSettlement(runtime,{runTransaction,inventory,bank,views:profileViews,doubleStatistics,now,random}),...createDoubleRounds(runtime,{now}),...createDoubleLogViews(runtime),placeDoubleBet:createDoubleBet(runtime,{runTransaction,now}),...bossState,...createBossCombat(runtime,bossState,equipment,{runTransaction,settleBossRewards,now}),settleBossRewards,distributePrizesToTopPlayers:createBossRewardDistribution({settle:settleBossRewards}),purchaseWeapon:createWeaponPurchase(runtime,equipment,{runTransaction,now}),purchaseAttackUpgrade:createAttackUpgrade(runtime,bossState,{runTransaction,now}),...inventory,openContainersAtomic:createContainerOpening(runtime,{inventory,runTransaction}),...createPartnerPromos(runtime,{now}),...promoRedemption,...createAccessControl(runtime,reads,{now}),...operational,...financeLogs,...equipment,...profileViews,...statistics,...createPlayerSettings(runtime),...playerState,deleteUserAccount:createAccountDeletion(runtime,{runTransaction,now}),resetAccount:createAccountReset(runtime,{inventory,playerState,runTransaction}),...catalogs,...gameRecords,...dice,...gameBank,...createCryptoTrading(runtime,{runTransaction,now}),...createChatModes(runtime),...registration,...payments,decidePartnerRequest:createPartnerDecision(runtime,{runTransaction,now}),purchaseCandy:createCandyPurchase(runtime,{inventory,equipment,runTransaction}),purchaseContainers:createContainerPurchase(runtime,inventory,{runTransaction}),performCardFinance:createCardFinance(executor,{runTransaction,now,mainAdmin,checkBankDebt:async id=>Boolean(await runtime.one('SELECT id FROM bank_loans WHERE active_player=? AND due_ms<=? FOR UPDATE',[id,now()]))}),purchaseSkin:createSkinPurchase(executor,{runTransaction}),transaction:work=>runtime.transaction(work)};
+
+  for (const name of ['saveSkinType','saveSkinRarity']) {
+    const original=api[name];
+    api[name]=(...args)=>skinMarket.withSkinMarketLock(async()=>{
+      const result=await original(...args);
+      await skinMarket.cancelInvalidSkinMarketOffers(args[0]);
+      return result;
+    });
+  }
+  for(const name of ['resetAccount','deleteUserAccount','performTechAccountAction']){
+    const original=api[name];
+    api[name]=async(...args)=>{
+      if(name==='performTechAccountAction'&&args[0]?.action==='statistics')return original(...args);
+      const id=name==='performTechAccountAction'?args[0].playerId:args[0];
+      try{
+        return await skinMarket.withSkinMarketLock(async()=>{
+          await skinMarket.cancelPlayerSkinMarketOffers(id,args[0]?.actorId||id);
+          const result=await original(...args);
+          if(!result.success)throw Object.assign(new Error('Account action cancelled'),{accountResult:result});
+          return result;
+        });
+      }catch(error){if(error.accountResult)return error.accountResult;throw error;}
+    };
+  }
+  const takeSkin=api.takeSkinFromUser;
+  api.takeSkinFromUser=(identifier,skinId,instanceId)=>skinMarket.withSkinMarketLock(async()=>{
+    if(instanceId)await skinMarket.releaseSkinInstanceOffer(instanceId,identifier);
+    return takeSkin(identifier,skinId,instanceId);
+  });
+  return api;
 }
 function getApiCoverage(api){
   const missing=contract.functions.filter(key=>typeof api[key]!=='function');

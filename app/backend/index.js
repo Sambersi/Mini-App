@@ -61,7 +61,7 @@ const notify = (id, text, options) => sendTelegramMessage(process.env.BOT_TOKEN,
 const mainAdmin = process.env.MAIN_ADMIN;
 const adminRoles = ['Тех администратор', 'Главный админ'];
 async function canAccessTechPanel(id) {
-  const allowed = id === mainAdmin || (await getUserStatuses(id)).some(name => adminRoles.includes(name));
+  const allowed = require('../../src/services/techAccounts').isTechAdmin(id) || id === mainAdmin || (await getUserStatuses(id)).some(name => adminRoles.includes(name));
   return allowed && !await isUserBanned(id);
 }
 const techAccess = createTechAccess({
@@ -89,6 +89,7 @@ app.delete('/api/admin/session', techAccess.authorize, (req, res) => {
   res.sendStatus(204);
 });
 app.use('/api/admin/logs', techAccess.authorize);
+app.use('/api/v2/skin-market', require('./skinRoutes').createSkinMarketRouter(require('../../db')));
 app.use('/api/admin/tech/skins', techAccess.authorize, require('./skinRoutes').createSkinAdminRouter(require('../../db')));
 app.get('/skin-assets/:file', (req,res)=>{
   const file=req.params.file;

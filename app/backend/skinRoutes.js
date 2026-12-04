@@ -9,11 +9,11 @@ const {isTechAdmin} = require('../../src/services/techAccounts');
 
 const assetDirectory = path.resolve(__dirname, '../../images');
 function skinRoute(work) {
-  return async (req, res) => {
-    try { await work(req, res); }
+  return async (req, res, next) => {
+    try { await work(req, res, next); }
     catch (error) {
       const code = error.code || 'SERVICE_UNAVAILABLE';
-      const status = code === 'FORBIDDEN' ? 403 : /CHANGED|RESERVED|OWNED|LIMIT|STOCK|SELF|PAUSED|CLOSED/.test(code) ? 409 : /INVALID|UNAVAILABLE|MISSING|LOW|INSUFFICIENT/.test(code) ? 400 : 503;
+      const status = /FORBIDDEN|BLOCKED/.test(code) ? 403 : /CHANGED|RESERVED|OWNED|LIMIT|STOCK|SELF|PAUSED|CLOSED/.test(code) ? 409 : /INVALID|UNAVAILABLE|MISSING|LOW|INSUFFICIENT/.test(code) ? 400 : 503;
       console.error('[SKIN_API]', /^[A-Z_]+$/.test(code) ? code : 'SERVICE_UNAVAILABLE');
       res.status(status).json({error: /^[A-Z_]+$/.test(code) ? code : 'SERVICE_UNAVAILABLE'});
     }
@@ -50,4 +50,23 @@ function createSkinAdminRouter(db) {
   router.get('/audit', skinRoute(async (req, res) => res.json(await db.getSkinAudit(req.auth.userId, req.query))));
   return router;
 }
-module.exports = {createSkinAdminRouter, skinRoute, skinAdmin, assetDirectory};
+function createSkinMarketRouter(db) {
+  const router = express.Router();
+  router.use(skinRoute(async (req, res, next) => {
+    const player = await db.getUserById(req.auth.userId);
+    if (!player?.is_registered || await db.isUserBanned(req.auth.userId)) return res.status(403).json({error: 'FORBIDDEN'});
+    next();
+  }));
+  router.get('/catalog', skinRoute(async (req, res) => {
+    const data = await db.getSkinCatalog();
+    res.json({...data, skins: data.skins.filter(skin => Number(skin.market_enabled))});
+  }));
+  router.get('/instances', skinRoute(async (req, res) => res.json(await db.getSkinInstances(req.auth.userId))));
+  router.get('/offers', skinRoute(async (req, res) => res.json(await db.listSkinMarketOffers(req.auth.userId, req.query))));
+  router.get('/offers/:id', skinRoute(async (req, res) => res.json(await db.getSkinMarketOffer(req.auth.userId, req.params.id))));
+  router.get('/account', skinRoute(async (req, res) => res.json(await db.getSkinMarketAccount(req.auth.userId))));
+  router.post('/quote', skinRoute(async (req, res) => res.json(await db.prepareSkinMarketQuote(req.auth.userId, req.body || {}))));
+  router.post('/commit', skinRoute(async (req, res) => res.json(await db.commitSkinMarketQuote(req.auth.userId, req.body?.quoteId))));
+  return router;
+}
+module.exports = {createSkinAdminRouter, createSkinMarketRouter, skinRoute, skinAdmin, assetDirectory};
