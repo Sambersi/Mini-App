@@ -893,9 +893,9 @@ async function showSkinsView(ctx, startIndex = 0) {
 
   const keyboard = Markup.inlineKeyboard([
     [
-      Markup.button.callback('⬅️', 'pm_skin_prev'),
+      ...(skins.length > 1 ? [Markup.button.callback('⬅️', 'pm_skin_prev')] : []),
       Markup.button.callback(isActive ? '✅ Активен' : '🎯 Сделать активным', 'pm_skin_setactive'),
-      Markup.button.callback('➡️', 'pm_skin_next'),
+      ...(skins.length > 1 ? [Markup.button.callback('➡️', 'pm_skin_next')] : []),
     ],
     [
       Markup.button.callback('➕ Добавить скин', 'pm_skin_add_menu'),
@@ -935,6 +935,7 @@ async function skinsNavigate(ctx, direction) {
 
   const skins = (await getUserSkinsWithSerials(session.targetUserId));
   if (!skins || skins.length === 0) return safeAnswer(ctx, '❌ Скинов нет.');
+  if (skins.length === 1) return safeAnswer(ctx, 'У игрока только один скин.');
 
   const current = session.skinsIndex || 0;
   let newIndex = current + direction;
