@@ -98,4 +98,6 @@ async function applyActiveMigration(connection, version) {
 const applyPlayerBankMigration = connection => applyActiveMigration(connection, 31);
 const applyWebBonusMigration = connection => applyActiveMigration(connection, 32);
 
-module.exports = { applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };
+const applyTechAccountMigration = connection => applyActiveMigration(connection, 33);
+
+module.exports = { applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };

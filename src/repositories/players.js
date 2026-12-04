@@ -22,10 +22,10 @@ function createPlayersRepository(pool,{readTransaction=work=>withTransaction(poo
     ['form_ids','player_forms','ordinal','value_json',''],
     ['status_ids','player_roles','role_order','COALESCE(original_value_json,CAST(role_id AS CHAR))',''],
   ];
-  async function load(connection,ids){
+  async function load(connection,ids,includeArchived=false){
     if(!ids.length)return [];
     const placeholders=ids.map(()=>'?').join(','),filter='player_id IN ('+placeholders+')';
-    const [rows]=await connection.execute(base+' WHERE p.archived_at_ms IS NULL AND p.telegram_id IN ('+placeholders+') ORDER BY p.legacy_rowid IS NULL,p.legacy_rowid,p.telegram_id',ids);
+    const [rows]=await connection.execute(base+' WHERE '+(includeArchived?'':'p.archived_at_ms IS NULL AND ')+'p.telegram_id IN ('+placeholders+') ORDER BY p.legacy_rowid IS NULL,p.legacy_rowid,p.telegram_id',ids);
     const players=new Map(rows.map(row=>[row.id,row]));
     if(!rows.length)return [];
     for(const player of rows){
@@ -46,6 +46,7 @@ function createPlayersRepository(pool,{readTransaction=work=>withTransaction(poo
     return rows;
   }
   const repository={
+    async getIncludingArchived(id){return readTransaction(async connection=>(await load(connection,[String(id)],true))[0]||null);},
     async getById(id){return readTransaction(async connection=>(await load(connection,[String(id)]))[0]||null);},
     async getAll(){return readTransaction(async connection=>{
       const [ids]=await connection.execute('SELECT telegram_id FROM players WHERE archived_at_ms IS NULL ORDER BY legacy_rowid IS NULL,legacy_rowid,telegram_id');const result=[];

@@ -18,6 +18,7 @@ test('tech panel binds account confirmation to the admin and selected profile', 
     isAccountArchived: async () => false,
     deleteUserAccount: async id => { calls.push(['delete',id]); return {success:true}; },
     resetAccount: async id => { calls.push(['reset',id]); return {success:true}; },
+    performTechAccountAction: async ({action,playerId})=>{calls.push([action,playerId]);return {success:true};},
   }};
   process.env.ADMIN_IDS = '10';
   t.after(() => {
@@ -37,7 +38,7 @@ test('tech panel binds account confirmation to the admin and selected profile', 
   };
   const confirmation = async action => {
     await press('pm_'+action);
-    return markup.inline_keyboard[0][0].callback_data;
+    return markup.inline_keyboard.flat().find(button=>button.callback_data.startsWith('pm_'+action+'_confirm:')).callback_data;
   };
 
   await select('100');

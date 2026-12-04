@@ -5,6 +5,8 @@ const { Markup } = require('telegraf');
 const path = require('path');
 const fs = require('fs');
 const { randomUUID } = require('node:crypto');
+const {RESET_GROUPS,isTechAdmin}=require('../src/services/techAccounts');
+const accountDb=require('../db');
 const {
   getPlayerByAnyIdPm,
   setUserFieldPm,
@@ -16,7 +18,7 @@ const {
   resetAccount,
   getReferralCountPm,
   getReferrerId,
-  getUserById,
+  getUserById: getActiveUserById,
   getSkinById,
   // модерация
   isUserBanned,
@@ -47,6 +49,7 @@ const {
 // =====================================================
 // СЕССИИ
 // =====================================================
+const getUserById = id => (accountDb.getTechPlayerById || getActiveUserById)(id);
 const pmSessions = new Map();
 
 const PM_STATE = {
@@ -253,6 +256,7 @@ async function startPlayerSearch(ctx) {
 // ОБРАБОТКА ТЕКСТА
 // =====================================================
 async function handlePlayerManagementMessage(ctx) {
+  if (!isTechAdmin(ctx.from?.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) return false;
   const adminId = String(ctx.from.id);
   const session = getSession(adminId);
   if (!session || session.state === PM_STATE.IDLE) return false;
@@ -1465,74 +1469,64 @@ async function doUnmute(ctx, chatId) {
 // ОБНУЛЕНИЕ АККАУНТА
 // =====================================================
 async function showResetConfirm(ctx) {
-  const adminId = String(ctx.from.id);
-  const session = getSession(adminId);
-  if (!session?.targetUserId) return safeAnswer(ctx, '❌ Сначала найдите игрока.');
-
-  const player = (await getUserById(session.targetUserId));
-  if (!player) return safeAnswer(ctx, '❌ Игрок не найден.');
-
-  const confirmation = rememberAccountConfirmation(ctx, session, 'reset', player.id);
-  const keyboard = Markup.inlineKeyboard([
-    [Markup.button.callback('✅ Подтвердить обнуление', confirmation)],
-    [Markup.button.callback('❌ Отмена', 'pm_main')],
-  ]);
-
-  await safeEditOrReply(
-    ctx,
-    `⚠️ <b>Обнуление аккаунта</b>\n\n` +
-    `👤 Игрок: <b>${truncate(player.username)}</b>\n` +
-    `🆔 Numeric ID: <code>${player.numeric_id}</code>\n` +
-    `🆔 Telegram ID: <code>${player.id}</code>\n\n` +
-    `Будут сброшены балансы, акции НПФ, контейнеры, статусы, скины, особые префиксы и оружие.\n` +
-    `Останется тот же Numeric ID. Игроку нужно снова пройти регистрацию.\n\n` +
-    `<b>Подтвердите действие:</b>`,
-    keyboard
-  );
-  await safeAnswer(ctx);
+  return showAccountAction(ctx, 'reset');
 }
 
 async function doReset(ctx) {
-  const adminId = String(ctx.from.id);
-  const session = getSession(adminId);
-  const target = consumeAccountConfirmation(ctx, session, 'reset');
-  if (!target) return safeAnswer(ctx, '❌ Откройте новое подтверждение.');
+  return executeAccountAction(ctx, 'reset');
+}
 
-  const player = await getUserById(target);
-  if (!player) return safeAnswer(ctx, '❌ Игрок не найден.');
-
-  const result = (await resetAccount(player.id, `telegram:${ctx.update.update_id}`));
-  if (result.success) {
-    await safeEditOrReply(
-      ctx,
-      `✅ <b>Аккаунт обнулён!</b>\n\n` +
-      `👤 Игрок: <b>${truncate(player.username)}</b>\n` +
-      `🆔 Numeric ID: <code>${player.numeric_id}</code>\n` +
-      `🆔 Telegram ID: <code>${player.id}</code>\n\n` +
-      `Игрок может заново пройти регистрацию.`,
-      Markup.inlineKeyboard([
-        [Markup.button.callback('🏠 Главное меню', 'pm_main')],
-        [Markup.button.callback('⬅️ В техпанель', 'tech_admin_panel')],
-      ])
-    );
-  } else {
-    await ctx.reply(`❌ Ошибка обнуления: ${result.message}`);
+async function showAccountAction(ctx, action) {
+  const session=getSession(ctx.from.id);
+  if(!session?.targetUserId)return safeAnswer(ctx,'??????? ??????? ??????.');
+  const player=await getUserById(session.targetUserId);
+  if(!player)return safeAnswer(ctx,'????? ?? ??????.');
+  if(player.archived_at_ms!=null && action!=='delete')return safeAnswer(ctx,'???????? ??????? ???????? ??? ????????? ? ????????.');
+  const keep=session.resetKeep||[];
+  const titles={reset:'???????? ???????',currencies:'???????? ?????? ? ??????????',statistics:'???????? ??????? ??????????',delete:'????????? ??????? ???????'};
+  const rows=[];
+  let details='';
+  if(action==='reset'){
+    for(const [key,label]of Object.entries(RESET_GROUPS)){
+      rows.push([Markup.button.callback((keep.includes(key)?'? ???????? ':'? ???????? ')+label,'pm_keep_'+key)]);
+    }
+    details='\n'+Object.entries(RESET_GROUPS).map(([key,label])=>(keep.includes(key)?'????????: ':'????????: ')+label).join('\n')+
+      '\n??? ID, ??????????? ?????????, ??????? ? ????? ???????????. ??????????? ???????? ????????.';
   }
+  if(action==='delete')details='\n??????? ? ?????? ????? ????????? ???????. ????? ??????? ? ????????? ????????? ???????????. ????????? ??????????? ?????????????, ??????? ID ??????????????.';
+  if(action==='currencies')details='\n???????? PF ?? ????? ? ?????, DF, BTC, ETH, GRAM, NPF ? ?????????? CLASSIC/PREMIUM/GOLD.';
+  if(action==='statistics')details='\n???????? ??????? ????????, ????? ? ???????. ??????? ??? ? ?????????? ???????? ???????????.';
+  const confirmation=rememberAccountConfirmation(ctx,session,action,player.id);
+  rows.push([Markup.button.callback('? ???????????',confirmation)],[Markup.button.callback('??????','pm_main')]);
+  await safeEditOrReply(ctx,titles[action]+'\n??????? ID: '+player.numeric_id+'\nTelegram ID: '+player.id+details,Markup.inlineKeyboard(rows));
   await safeAnswer(ctx);
 }
 
-// =====================================================
-// УДАЛЕНИЕ АККАУНТА
-// =====================================================
+async function executeAccountAction(ctx, action) {
+  const session=getSession(ctx.from.id);
+  const target=consumeAccountConfirmation(ctx,session,action);
+  if(!target)return safeAnswer(ctx,'???????? ????? ?????????????.');
+  const result=await accountDb.performTechAccountAction({
+    actorId:String(ctx.from.id),playerId:target,action,keep:action==='reset'?(session.resetKeep||[]):[],
+    operationKey:'telegram:'+ctx.update.update_id,
+  });
+  if(result.success){
+    if(action==='delete')clearSession(ctx.from.id);
+    await safeEditOrReply(ctx,'? ???????? ?????????. ??????? ?????? ?????????.',
+      Markup.inlineKeyboard([[Markup.button.callback('? ?????????','tech_admin_panel')]]));
+  }else await ctx.reply(result.message);
+  await safeAnswer(ctx);
+}
+
 function rememberAccountConfirmation(ctx, session, action, target) {
   const data = `pm_${action}_confirm:${randomUUID()}`;
-  session.accountConfirmation = { data, target, chatId: ctx.chat?.id };
+  session.accountConfirmation = { data, target, chatId: ctx.chat?.id, expiresAt: Date.now()+600000 };
   return data;
 }
 
 function consumeAccountConfirmation(ctx, session, action) {
   const confirmation = session?.accountConfirmation;
-  if (!confirmation || confirmation.data !== ctx.callbackQuery.data ||
+  if (!confirmation || confirmation.expiresAt < Date.now() || confirmation.data !== ctx.callbackQuery.data ||
       !confirmation.data.startsWith(`pm_${action}_confirm:`) ||
       confirmation.target !== session.targetUserId ||
       confirmation.chatId !== ctx.chat?.id) return null;
@@ -1541,67 +1535,38 @@ function consumeAccountConfirmation(ctx, session, action) {
 }
 
 async function showDeleteConfirm(ctx) {
-  const adminId = String(ctx.from.id);
-  const session = getSession(adminId);
-  if (!session?.targetUserId) return safeAnswer(ctx, '❌ Сначала найдите игрока.');
-
-  const player = (await getUserById(session.targetUserId));
-  if (!player) return safeAnswer(ctx, '❌ Игрок не найден.');
-
-  const confirmation = rememberAccountConfirmation(ctx, session, 'delete', player.id);
-  const keyboard = Markup.inlineKeyboard([
-    [Markup.button.callback('🗑 ПОДТВЕРДИТЬ УДАЛЕНИЕ', confirmation)],
-    [Markup.button.callback('❌ Отмена', 'pm_main')],
-  ]);
-
-  await safeEditOrReply(
-    ctx,
-    `🚨 <b>УДАЛЕНИЕ АККАУНТА</b>\n\n` +
-    `👤 Игрок: <b>${truncate(player.username)}</b>\n` +
-    `🆔 Numeric ID: <code>${player.numeric_id}</code>\n` +
-    `🆔 Telegram ID: <code>${player.id}</code>\n\n` +
-    (isAccountArchived
-      ? `Профиль будет скрыт. Игрок потеряет доступ к боту и Mini App. Активы и история останутся в архиве.\n\n`
-      : `Профиль и связанные игровые данные будут удалены.\n\n`) +
-    `Нажмите «ПОДТВЕРДИТЬ УДАЛЕНИЕ» для продолжения.`,
-    keyboard
-  );
-  await safeAnswer(ctx);
+  return showAccountAction(ctx,'delete');
 }
 
 async function doDelete(ctx) {
-  const adminId = String(ctx.from.id);
-  const session = getSession(adminId);
-  const target = consumeAccountConfirmation(ctx, session, 'delete');
-  if (!target) return safeAnswer(ctx, '❌ Откройте новое подтверждение.');
-
-  const player = await getUserById(target);
-  if (!player) return safeAnswer(ctx, '❌ Игрок не найден.');
-
-  const result = (await deleteUserAccount(player.id));
-  if (result.success) {
-    if (getSession(adminId) === session) clearSession(adminId);
-    await safeEditOrReply(
-      ctx,
-      `✅ <b>Аккаунт удалён!</b>\n\n` +
-      `👤 Бывший игрок: <b>${truncate(player.username)}</b>\n` +
-      `🆔 Numeric ID: <code>${player.numeric_id}</code>\n` +
-      `🆔 Telegram ID: <code>${player.id}</code>\n\n` +
-      (isAccountArchived ? `Активы и история сохранены в архиве.` : ''),
-      Markup.inlineKeyboard([
-        [Markup.button.callback('⬅️ В техпанель', 'tech_admin_panel')],
-      ])
-    );
-  } else {
-    await ctx.reply(`❌ Ошибка удаления: ${result.message}`);
-  }
-  await safeAnswer(ctx);
+  return executeAccountAction(ctx,'delete');
 }
 
-// =====================================================
-// РОУТЕР CALLBACK'ОВ
-// =====================================================
+
+
 async function handlePlayerManagementCallback(ctx) {
+  if (!isTechAdmin(ctx.from?.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) return safeAnswer(ctx, '??? ???????.');
+  const activeSession=getSession(ctx.from.id);
+  if(activeSession?.targetUserId){
+    const player=await getUserById(activeSession.targetUserId);
+    const data=ctx.callbackQuery?.data||'';
+    if(player?.archived_at_ms!=null && !['pm_main','pm_cancel','pm_delete'].includes(data) && !data.startsWith('pm_view') && !data.startsWith('pm_delete_confirm:')){
+      return safeAnswer(ctx,'???????? ??????? ???????? ??? ????????? ? ????????.');
+    }
+  }
+  if(ctx.callbackQuery?.data==='pm_currencies')return showAccountAction(ctx,'currencies');
+  if(ctx.callbackQuery?.data==='pm_statistics')return showAccountAction(ctx,'statistics');
+  if(ctx.callbackQuery?.data?.startsWith('pm_keep_')){
+    const group=ctx.callbackQuery.data.slice(8);
+    if(!Object.hasOwn(RESET_GROUPS,group)||!activeSession)return safeAnswer(ctx);
+    const keep=new Set(activeSession.resetKeep||[]);
+    if(keep.has(group))keep.delete(group);else keep.add(group);
+    activeSession.resetKeep=[...keep];
+    return showResetConfirm(ctx);
+  }
+  if(ctx.callbackQuery?.data?.startsWith('pm_currencies_confirm:'))return executeAccountAction(ctx,'currencies');
+  if(ctx.callbackQuery?.data?.startsWith('pm_statistics_confirm:'))return executeAccountAction(ctx,'statistics');
+
   const data = ctx.callbackQuery?.data;
   if (!data) return false;
   if (!data.startsWith('pm_')) return false;

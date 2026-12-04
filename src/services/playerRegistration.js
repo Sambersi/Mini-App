@@ -63,6 +63,7 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
         // Numeric ID assignment and every administrative numeric_id mutation
         // take this same mutex before locking any player row.
         await connection.execute('SELECT id FROM player_id_allocator WHERE id=1 FOR UPDATE');
+        if ((await connection.execute('SELECT telegram_id FROM removed_player_accounts WHERE telegram_id=?',[id]))[0].length) fail('PLAYER_ARCHIVED');
         const [[existing]]=await connection.execute('SELECT archived_at_ms FROM players WHERE telegram_id=? FOR UPDATE',[id]);
         if(existing){
           if(existing.archived_at_ms!==null)fail('PLAYER_ARCHIVED');
@@ -72,7 +73,7 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
           return;
         }
         const [ids]=await connection.execute('SELECT numeric_id,legacy_rowid FROM players');
-        const numericId=firstAvailableNumericId(ids.map(row=>row.numeric_id));
+        const numericId=firstAvailableNumericId([...ids.map(row=>row.numeric_id),...(await connection.execute('SELECT numeric_id FROM removed_player_accounts'))[0].map(row=>row.numeric_id)]);
         const rowid=ids.reduce((max,row)=>row.legacy_rowid!==null&&BigInt(row.legacy_rowid)>max?BigInt(row.legacy_rowid):max,0n)+1n;
         if(rowid>MAX)fail('PLAYER_IDS_EXHAUSTED');
         const timestamp=now();

@@ -18,6 +18,7 @@ function createLegacyReads(runtime){
   const catalogAdapter=row=>{if(!row)return row;for(const key of ['id','priority','price','stock','max_stock','total_serials','glow_id','is_visible_in_shop','base_damage','durability','width','height','x_position','y_position','current_durability'])if(Object.hasOwn(row,key))row[key]=compatibleNumber(row[key]);return row;};
   const api={
     async isAccountArchived(id){return !!(await runtime.one('SELECT 1 AS found FROM players WHERE telegram_id=? AND archived_at_ms IS NOT NULL',[String(id)]));},
+    async getTechPlayerById(id){const row=playerAdapter(await players.getIncludingArchived(String(id)));if(row)row.archived_at_ms=(await runtime.one('SELECT archived_at_ms FROM players WHERE telegram_id=?',[String(id)]))?.archived_at_ms;return row;},
     async getUserById(id){return playerAdapter(await players.getById(String(id)));},
     async getUserByNumericId(id){return playerAdapter(await players.findByNumericId(String(id)));},
     async getAllUsers(){return (await players.getAll()).map(playerAdapter);},
@@ -30,7 +31,8 @@ function createLegacyReads(runtime){
     async getUserByAnyId(id){return await api.getUserByNumericId(id)||await api.getUserById(id);},
     async getPlayerByAnyIdPm(identifier){
       const value=String(identifier).trim();
-      return await api.getUserByNumericId(value)||await api.getUserById(value)||null;
+      const row=await runtime.one('SELECT telegram_id FROM players WHERE CAST(numeric_id AS CHAR)=? OR telegram_id=? ORDER BY CASE WHEN CAST(numeric_id AS CHAR)=? THEN 0 ELSE 1 END LIMIT 1',[value,value,value]);
+      return row?api.getTechPlayerById(row.telegram_id):null;
     },
     async getUserStatuses(id){return (await runtime.many('SELECT c.name FROM role_catalog c JOIN player_roles r ON r.role_id=c.id JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.player_id=? ORDER BY r.role_order',[String(id)])).map(r=>r.name);},
     async getUserStatusIds(id){return (await runtime.many('SELECT r.role_id,r.original_value_json FROM player_roles r JOIN players p ON p.telegram_id=r.player_id AND p.archived_at_ms IS NULL WHERE r.player_id=? ORDER BY role_order',[String(id)])).map(r=>r.original_value_json===null?compatibleNumber(r.role_id):JSON.parse(r.original_value_json));},

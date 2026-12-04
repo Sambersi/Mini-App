@@ -60,6 +60,7 @@ function createPlayerStateWrites(runtime){
       if(!plan.size)return {changes:0};
       return runtime.transaction(async()=>{
         if(Object.hasOwn(updates,'numeric_id'))await runtime.one('SELECT id FROM player_id_allocator WHERE id=1 FOR UPDATE');
+        if(Object.hasOwn(updates,'numeric_id') && await runtime.one('SELECT telegram_id FROM removed_player_accounts WHERE numeric_id=?',[updates.numeric_id])) throw Object.assign(new Error('Numeric ID is reserved'),{code:'PLAYER_ID_RESERVED'});
         const player=await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[String(id)]);
         if(!player)return {changes:0};
         for(const [table,fields]of plan){

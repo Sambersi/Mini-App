@@ -34,7 +34,7 @@ function getTechAdminKeyboard() {
 // ПОКАЗ ПАНЕЛИ
 // =====================================================
 async function showTechAdminPanel(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id)) {
+  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
     if (ctx.callbackQuery) return ctx.answerCbQuery('❌ Нет доступа.', true);
     return ctx.reply('❌ Нет доступа.');
   }
@@ -59,7 +59,7 @@ async function showTechAdminPanel(ctx) {
 // НАГРУЗКА СЕРВЕРА
 // =====================================================
 async function showServerLoad(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id)) {
+  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
     if (ctx.callbackQuery) return ctx.answerCbQuery('❌ Нет доступа.', true);
     return ctx.reply('❌ Нет доступа.');
   }
@@ -110,7 +110,7 @@ async function showServerLoad(ctx) {
 // РАССЫЛКА (заглушка)
 // =====================================================
 async function showBroadcast(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id)) {
+  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
     if (ctx.callbackQuery) return ctx.answerCbQuery('❌ Нет доступа.', true);
     return ctx.reply('❌ Нет доступа.');
   }
@@ -137,7 +137,7 @@ async function showBroadcast(ctx) {
 // ОБРАБОТЧИК КНОПОК ТЕХАДМИНКИ
 // =====================================================
 async function handleTechAdminCallback(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id)) {
+  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) {
     return ctx.answerCbQuery('❌ Нет доступа.', true);
   }
 
@@ -169,7 +169,7 @@ async function handleTechAdminCallback(ctx) {
 // ПРИЁМ ТЕКСТА ДЛЯ ТЕХАДМИНКИ
 // =====================================================
 async function handleTechAdminMessage(ctx) {
-  if (!isTechSuperAdmin(ctx.from.id)) return false;
+  if (!isTechSuperAdmin(ctx.from.id) || (ctx.chat?.type && ctx.chat.type !== 'private')) return false;
 
   // Делегируем в playerManagement
   const { handlePlayerManagementMessage } = require('./playerManagement');
