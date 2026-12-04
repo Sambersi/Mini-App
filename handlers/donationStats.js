@@ -121,12 +121,12 @@ async function generateTopDonatorsImage(topDonators) {
 
         // Проверяем, нужно ли обрезать скин
         if (!noCropSkins.includes(skinFileName)) {
-          // Обрезаем края скина (сверху и снизу по 190px, справа и слева по 360px)
+          // Координаты макета 1920×1080 масштабируются под разрешение файла скина.
           const crop = {
-            top: 191,
-            bottom: 191,
-            left: 361,
-            right: 361,
+            top: 191 * originalSkin.height / 1080,
+            bottom: 191 * originalSkin.height / 1080,
+            left: 361 * originalSkin.width / 1920,
+            right: 361 * originalSkin.width / 1920,
           };
 
           const croppedWidth = originalSkin.width - crop.left - crop.right;
@@ -447,6 +447,7 @@ async function getTopDonators(ctx) {
 
 
 module.exports = {
+    generateTopDonatorsImage,
     getDonationStatistics,
     getTopDonators,
 };
