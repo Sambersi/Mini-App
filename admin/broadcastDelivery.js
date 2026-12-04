@@ -1,6 +1,6 @@
 'use strict';
 const db = require('../db');
-const {sendPart, show, date, button, allowed} = require('./broadcast');
+const {sendPart, show, date, button, allowed, actorLabel} = require('./broadcast');
 
 const {states,recipientResults,reportText}=require('../src/services/broadcastReport');
 
@@ -12,9 +12,12 @@ async function runView(ctx, id) {
   const run = await db.getBroadcastRun(ctx.from.id, id);
   if (!run) throw new Error('Выпуск не найден.');
   const results = recipientResults(run), rows = [[button('Обновить', 'bc_run_' + id)]];
+  const author = await actorLabel(run.author_name, run.author_id);
+  const confirmer = run.confirmed_by === run.author_id && run.confirmed_name === run.author_name
+    ? author : await actorLabel(run.confirmed_name, run.confirmed_by);
   if (['queued', 'running', 'stopping'].includes(run.state)) rows.push([button('Остановить рассылку', 'bc_stop_' + id)]);
   rows.push([button('Скачать TXT-отчёт', 'bc_report_' + id)], [button('Содержимое и новая редакция', 'bc_reuse_' + id)], [button('К истории', 'bc_runs_0')]);
-  return show(ctx, 'Рассылка от ' + date(run.created_ms) + '\nАвтор — ' + run.author_name + '\nПодтвердил — ' + run.confirmed_name +
+  return show(ctx, 'Рассылка от ' + date(run.created_ms) + '\n\nАвтор — ' + author + '\nПодтвердил — ' + confirmer +
     '\nСостояние — ' + states[run.state] + '\nПолучателей — ' + results.length + '\nПолностью отправлено — ' + results.filter(item => item.sent === run.data.data.parts.length).length +
     '\nЧастей отправлено — ' + run.deliveries.filter(item => item.state === 'sent').length + '/' + run.deliveries.length +
     (run.deliveries.some(item => item.state === 'inflight' && item.error_code === 'WAITING_429') ? '\nОжидание лимита Telegram, затем повтор отправки.' : '') +

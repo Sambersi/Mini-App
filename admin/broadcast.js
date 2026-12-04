@@ -19,6 +19,10 @@ const button = (text, data) => Markup.button.callback(text, data);
 const date = value => new Date(Number(value)).toLocaleString('ru-RU', {timeZone: 'Europe/Moscow'});
 const labels = {text: 'Текст', photo: 'Фото', forward: 'Репост', copy: 'Копия'};
 const allowed = ctx => isTechAdmin(ctx.from?.id) && ctx.chat?.type === 'private';
+async function actorLabel(name, telegramId) {
+  const player = await db.getTechPlayerById(telegramId);
+  return name + ' (id: ' + (player?.numeric_id ?? '—') + ')';
+}
 async function show(ctx, text, rows = []) {
   const options = Markup.inlineKeyboard(rows);
   const state = observe(ctx, ctx.message || ctx.callbackQuery?.message);
@@ -55,7 +59,7 @@ async function editorView(ctx) {
   const rows = [[button('Добавить текст', 'bc_input_text'), button('Добавить фото', 'bc_input_photo')], [button('Добавить репост', 'bc_input_forward'), button('Добавить копию', 'bc_input_copy')]];
   editor.data.parts.forEach((part, index) => rows.push([button((index + 1) + '. ' + labels[part.type] + ' ' + (part.text || part.caption || '').slice(0, 25), 'bc_part_' + index)]));
   rows.push([button('Название выпуска', 'bc_input_name')], [button('Выбрать аудиторию', 'bc_audience')], [button('Предпросмотр и запуск рассылки', 'bc_preview')], [button('Закрыть, сохранив черновик', 'bc_close')]);
-  return show(ctx, (editor.data.name || 'Выпуск без названия') + '\nАвтор — ' + editor.actor_name + '\nИзменён — ' + date(editor.updated_ms) + '\nАудитория — ' + AUDIENCES[editor.data.audience] + '\nЭлементов — ' + editor.data.parts.length, rows);
+  return show(ctx, (editor.data.name || 'Выпуск без названия') + '\n\nАвтор — ' + await actorLabel(editor.actor_name, editor.actor_id) + '\nИзменён — ' + date(editor.updated_ms) + '\nАудитория — ' + AUDIENCES[editor.data.audience] + '\nЭлементов — ' + editor.data.parts.length, rows);
 }
 async function summary(ctx) {
   const editor = await db.getBroadcastEditor(ctx.from.id), preview = editor?.preview;
@@ -63,7 +67,7 @@ async function summary(ctx) {
   const rows = [[button('Все выбранные люди и чаты', 'bc_targets_0')], [button('Фактические тестовые получатели', 'bc_testtargets_0')]];
   if (db.startBroadcastRun && preview.testTargets.length) rows.push([button('Запуск рассылки', 'bc_send_' + preview.nonce)]);
   rows.push([button('Редактировать', 'bc_editor')]);
-  return show(ctx, (preview.data.name || 'Выпуск без названия') + '\nПредпросмотр\nВыбранная аудитория\n' + audienceCounts(preview.targets) + '\nФактическая тестовая доставка\n' + audienceCounts(preview.testTargets) + '\nСообщений получателю — ' + preview.data.parts.length, rows);
+  return show(ctx, (preview.data.name || 'Выпуск без названия') + '\n\nПредпросмотр:\nВыбранная аудитория\n- ' + audienceCounts(preview.targets) + '\nФактическая тестовая доставка\n- ' + audienceCounts(preview.testTargets) + '\nСообщений получателю — ' + preview.data.parts.length, rows);
 }
 async function handleBroadcastCallback(ctx) {
   const data = ctx.callbackQuery?.data;
@@ -214,4 +218,4 @@ async function handleBroadcastMessage(ctx) {
   } catch (error) { await ctx.reply(/^[А-ЯЁа-яё]/.test(error.message || '') ? error.message.slice(0, 200) : 'Не удалось сохранить часть. Повторите ввод.'); }
   return true;
 }
-module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button};
+module.exports = {showBroadcast: home, handleBroadcastCallback, handleBroadcastMessage, sendPart, allowed, show, date, button, actorLabel};
