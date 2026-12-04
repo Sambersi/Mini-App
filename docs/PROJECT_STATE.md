@@ -1,5 +1,11 @@
 # Текущее состояние myBot
 
+## Tech panel password rotation, 2026-12-05
+
+- Rotated both personal passwords in private host configuration; saved plaintext locally outside Git. Existing access controls remain enabled.
+- Verified both new passwords with createTechAccess and host config readback. Telegram manual login remains unchecked. Restart and health verification follow publication.
+
+
 ## Каталог и рынок скинов — этап 1 в разработке, 5 декабря 2026
 
 - Принят трёхэтапный план. По последнему указанию пользователя тесты, применение схемы и публикация откладываются до завершения этапа 3. Существующие локальные правки bot.js и MANUAL_TESTS.md сохраняются отдельно.

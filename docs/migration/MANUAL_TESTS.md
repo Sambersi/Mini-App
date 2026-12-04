@@ -337,3 +337,8 @@ ADMIN_IDS → Рассылка → Черновик / Предпросмотр /
 | Игрок → Удалить → Подтвердить | ADMIN_IDS, завершённые ставки и обязательства | Профиль физически удалён, платежи и проводки сохранены, ID зарезервирован | отдельная MariaDB, архивный профиль, повтор | Открыт |
 | Чужая кнопка / повтор / смена игрока / отмена | Чужой ID либо устаревшая сессия | Операция отклонена | node:test | Открыт |
 
+
+
+## Tech panel password rotation, 2026-12-05
+
+- More > Tech panel > personal password, both admins: expect login with the new personal password. Config readback and createTechAccess passed; manual Telegram check pending.
