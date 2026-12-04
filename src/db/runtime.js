@@ -17,6 +17,9 @@ function createDatabaseRuntime(pool){
           await require('./migrate').applyTechAccountMigration(connection);
           await require('./migrate').applyBroadcastDraftMigration(connection);
           await require('./migrate').applyBroadcastDeliveryMigration(connection);
+          await require('./migrate').applySkinCatalogMigration(connection);
+          await require('./migrate').applySkinMarketMigration(connection);
+          await require('./migrate').applySkinAdministrationMigration(connection);
         }
         finally{connection.release();}
       }

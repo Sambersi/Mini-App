@@ -1,0 +1,17 @@
+ALTER TABLE user_skins ADD COLUMN IF NOT EXISTS market_frozen BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE skin_market_notifications ADD COLUMN IF NOT EXISTS kind VARCHAR(16) NOT NULL DEFAULT 'trade';
+ALTER TABLE skin_market_notifications ADD COLUMN IF NOT EXISTS appeal_id BIGINT NULL;
+CREATE TABLE IF NOT EXISTS skin_market_cleanup_jobs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  actor_id VARCHAR(32) CHARACTER SET ascii NOT NULL,
+  state VARCHAR(16) NOT NULL DEFAULT 'pending',
+  created_ms BIGINT NOT NULL,
+  finished_ms BIGINT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS skin_market_evidence (
+  id CHAR(36) CHARACTER SET ascii PRIMARY KEY,
+  player_id VARCHAR(32) CHARACTER SET ascii NOT NULL,
+  file_name VARCHAR(100) NOT NULL,
+  mime VARCHAR(32) NOT NULL,
+  created_ms BIGINT NOT NULL
+) ENGINE=InnoDB;

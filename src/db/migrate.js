@@ -103,5 +103,8 @@ const applyTechAccountMigration = connection => applyActiveMigration(connection,
 const applyBroadcastDraftMigration = connection => applyActiveMigration(connection, 34);
 
 const applyBroadcastDeliveryMigration = connection => applyActiveMigration(connection, 35);
+const applySkinCatalogMigration = connection => applyActiveMigration(connection, 36);
+const applySkinMarketMigration = connection => applyActiveMigration(connection, 37);
+const applySkinAdministrationMigration = connection => applyActiveMigration(connection, 38);
 
-module.exports = { applyBroadcastDeliveryMigration, applyBroadcastDraftMigration, applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };
+module.exports = { applySkinCatalogMigration, applySkinMarketMigration, applySkinAdministrationMigration, applyBroadcastDeliveryMigration, applyBroadcastDraftMigration, applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };

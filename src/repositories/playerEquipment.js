@@ -22,14 +22,14 @@ function createPlayerEquipment(runtime,reads,catalogs){
         return await runtime.transaction(async()=>{
           const playerId=String(id);
           if(!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE',[playerId]))return {success:false,message:'Пользователь не найден.'};
-          const result=await mintSkin(runtime.currentExecutor(),{playerId,skinId,source:options.source||'admin',...(options.key?{key:options.key}:{})});
-          return {...result,message:'Skin issued'};
+          const result=await mintSkin(runtime.currentExecutor(),{playerId,skinId,source:options.source||'other',actorId:options.actorId||playerId,...(options.key?{key:options.key}:{})});
+          return {...result,message:'Скин выдан.'};
         });
-      }catch{return {success:false,message:'Произошла ошибка при добавлении скина.'};}
+      }catch(error){return {success:false,message:error.code==='SKIN_OUT_OF_STOCK'?'Тираж этого скина исчерпан.':'Произошла ошибка при добавлении скина.',code:error.code};}
     },
-    async giveSkinToUser(identifier,skinId){
+    async giveSkinToUser(identifier,skinId,options={}){
       const player=await reads.getUserByAnyId(identifier);
-      return player?api.addSkinToUser(player.id,skinId):{success:false,message:'Пользователь не найден.'};
+      return player?api.addSkinToUser(player.id,skinId,options):{success:false,message:'Пользователь не найден.'};
     },
     async takeSkinFromUser(identifier,skinId,instanceId){
       const player=await reads.getUserByAnyId(identifier);
@@ -41,7 +41,7 @@ function createPlayerEquipment(runtime,reads,catalogs){
           return 1;
         });
         return changes?{success:true,message:'Скин успешно забран.'}:{success:false,message:'У пользователя нет такого скина.'};
-      }catch{return {success:false,message:'Произошла ошибка при забирании скина.'};}
+      }catch(error){return {success:false,message:error.code==='SKIN_INSTANCE_REQUIRED'?'У игрока несколько копий. Выберите конкретный экземпляр в техпанели.':'Произошла ошибка при забирании скина.',code:error.code};}
     },
     addPrefixToUser:(id,value)=>mutate(id,'prefix_ids',value),removePrefixFromUser:(id,value)=>mutate(id,'prefix_ids',value,true),
     async assignSpecialPrefixToUser(numeric,value){const user=await reads.getUserByNumericId(numeric);if(!user)return {success:false,message:'Пользователь не найден.'};return await mutate(user.id,'special_prefix_ids',value)?{success:true,message:'Префикс успешно выдан.'}:{success:false,message:'У пользователя уже есть этот префикс.'};},

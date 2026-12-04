@@ -9,8 +9,10 @@ test('donator cards scale the template crop for high-resolution skins in every p
   const oldCanvas = require.cache[canvasFile].exports;
   const crops = [];
   let filename = 'blue_t.png';
+  let layout;
   require.cache[dbFile] = {id: dbFile, filename: dbFile, loaded: true, exports: {
-    getUserById: async () => ({username: 'Fixture'}),
+    getUserById: async () => ({username: 'Fixture', selected_skin_id: layout ? 1 : null}),
+    getSkinById: async () => ({layout_json: layout && JSON.stringify(layout)}),
     getSelectedSkinFileName: async () => filename,
     getCardDetails: async () => ({card_number: '0000 0000 0000 0000'}),
   }};
@@ -46,4 +48,11 @@ test('donator cards scale the template crop for high-resolution skins in every p
     assert.equal(crops.length, 3);
     for (const crop of crops) assert.deepEqual(crop.slice(0, 4), [361, 191, 1198, 698]);
   } finally { fs.unlinkSync(normal); }
+  crops.length = 0;
+  layout = {card: {x: 300, y: 100, width: 1000, height: 700}, name: {x: 350, y: 200}, number: {x: 350, y: 700}, fontSize: 50};
+  const custom = await generateTopDonatorsImage(players);
+  try {
+    assert.equal(crops.length, 3);
+    for (const crop of crops) assert.deepEqual(crop.slice(0, 4), [300, 100, 1000, 700]);
+  } finally {fs.unlinkSync(custom);}
 });

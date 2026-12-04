@@ -11,7 +11,7 @@ async function skinAudit(connection, {actor, action, entity = 'skin', id, key = 
     [Date.now(), String(actor), action, entity, String(id), key, JSON.stringify(details)]);
 }
 
-async function mintSkin(connection, {playerId, skinId, source, key = 'mint:' + randomUUID()}) {
+async function mintSkin(connection, {playerId, skinId, source, actorId = playerId, key = 'mint:' + randomUUID()}) {
   const [[receipt]] = await connection.execute('SELECT * FROM skin_issuance_operations WHERE operation_key=?', [key]);
   if (receipt) {
     if (receipt.player_id !== String(playerId) || String(receipt.skin_id) !== String(skinId)) fail('OPERATION_KEY_CONFLICT');
@@ -28,7 +28,7 @@ async function mintSkin(connection, {playerId, skinId, source, key = 'mint:' + r
   await connection.execute('UPDATE skins SET total_serials=total_serials+1,issued_count=issued_count+1,stock=GREATEST(issue_limit-issued_count,0) WHERE id=?', [skinId]);
   const result = {success: true, instanceId: String(insert.insertId), serial};
   await connection.execute('INSERT INTO skin_issuance_operations(operation_key,player_id,skin_id,instance_id,result_json) VALUES (?,?,?,?,?)', [key, String(playerId), skinId, result.instanceId, JSON.stringify(result)]);
-  await skinAudit(connection, {actor: playerId, action: 'mint', entity: 'instance', id: result.instanceId, key, details: {skinId: String(skinId), serial, source}});
+  await skinAudit(connection, {actor: actorId, action: 'mint', entity: 'instance', id: result.instanceId, key, details: {playerId: String(playerId), skinId: String(skinId), serial, source}});
   return result;
 }
 
@@ -45,6 +45,7 @@ async function destroySkin(connection, {playerId, skinId, instanceId, actor = pl
 }
 
 async function clearMissingActive(connection, playerId, skinId) {
+  await connection.execute("UPDATE player_preferences p SET selected_instance_id=NULL WHERE p.player_id=? AND NOT EXISTS (SELECT 1 FROM user_skins u WHERE u.id=p.selected_instance_id AND u.user_id=p.player_id AND u.state<>'destroyed')", [String(playerId)]);
   await connection.execute("UPDATE player_preferences SET selected_skin_id=NULL WHERE player_id=? AND selected_skin_id=? AND NOT EXISTS (SELECT 1 FROM user_skins WHERE user_id=? AND skin_id=? AND state<>'destroyed')", [String(playerId), skinId, String(playerId), skinId]);
 }
 
@@ -52,7 +53,7 @@ async function retirePlayerSkins(connection, playerId, actor, key) {
   const [rows] = await connection.execute("SELECT id,serial_number,state FROM user_skins WHERE user_id=? AND state<>'destroyed' ORDER BY id FOR UPDATE", [String(playerId)]);
   if (rows.some(row => row.state === 'reserved')) fail('SKIN_RESERVED');
   await connection.execute("UPDATE user_skins SET state='destroyed',destroyed_ms=? WHERE user_id=? AND state<>'destroyed'", [Date.now(), String(playerId)]);
-  await connection.execute('UPDATE player_preferences SET selected_skin_id=NULL WHERE player_id=?', [String(playerId)]);
+  await connection.execute('UPDATE player_preferences SET selected_skin_id=NULL,selected_instance_id=NULL WHERE player_id=?', [String(playerId)]);
   for (const row of rows) await skinAudit(connection, {actor, action: 'account_skin_retire', entity: 'instance', id: row.id, key, details: {playerId: String(playerId), serial: row.serial_number}});
 }
 

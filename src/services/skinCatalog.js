@@ -3,13 +3,27 @@
 const {RARITIES, fail, mintSkin, skinAudit} = require('./skinLedger');
 const {isTechAdmin} = require('./techAccounts');
 const integer = (value, {zero = true} = {}) => {
-  if (!/^\d{1,19}$/.test(String(value)) || BigInt(value) > 9223372036854775807n || (!zero && BigInt(value) === 0n)) fail('AMOUNT_INVALID');
+  if ((typeof value === 'number' && !Number.isSafeInteger(value)) || !/^\d{1,19}$/.test(String(value)) || BigInt(value) > 9223372036854775807n || (!zero && BigInt(value) === 0n)) fail('AMOUNT_INVALID');
   return String(BigInt(value));
 };
 function authorizeSkinAdmin(actor) {if (!isTechAdmin(actor)) fail('FORBIDDEN');}
 function createSkinCatalog(runtime, {runTransaction}) {
   const executor = () => runtime.currentExecutor();
   return {
+    async getSelectedSkinInstance(playerId) {
+      const row = await runtime.one("SELECT u.id FROM player_preferences p JOIN user_skins u ON u.user_id=p.player_id AND u.skin_id=p.selected_skin_id AND u.state<>'destroyed' WHERE p.player_id=? ORDER BY CASE WHEN u.id=p.selected_instance_id THEN 0 ELSE 1 END,u.id LIMIT 1", [String(playerId)]);
+      return row ? String(row.id) : null;
+    },
+    async selectSkinInstance(playerId, instanceId) {
+      return runTransaction(async () => {
+        if (!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE', [String(playerId)])) fail('PLAYER_MISSING');
+        const instance = await runtime.one("SELECT id,skin_id FROM user_skins WHERE id=? AND user_id=? AND state<>'destroyed' FOR UPDATE", [integer(instanceId, {zero: false}), String(playerId)]);
+        if (!instance) fail('SKIN_NOT_OWNED');
+        await runtime.execute('UPDATE player_preferences SET selected_skin_id=?,selected_instance_id=? WHERE player_id=?', [instance.skin_id, instance.id, String(playerId)]);
+        await skinAudit(executor(), {actor: playerId, action: 'activate', entity: 'instance', id: instance.id});
+        return {success: true};
+      });
+    },
     async awardContainerSkin(playerId, rarity, type) {
       if (!RARITIES.includes(rarity) || ![1, 2, 3].includes(Number(type))) fail('SKIN_INVALID');
       return runTransaction(async () => {
@@ -27,10 +41,10 @@ function createSkinCatalog(runtime, {runTransaction}) {
     async getSkinCatalog({admin = false, actor} = {}) {
       if (admin) authorizeSkinAdmin(actor);
       const skins = await runtime.many("SELECT s.*,(SELECT COUNT(*) FROM user_skins u WHERE u.skin_id=s.id AND u.state<>'destroyed') AS circulating,(SELECT COUNT(*) FROM user_skins u WHERE u.skin_id=s.id AND u.state='reserved') AS reserved FROM skins s ORDER BY s.id");
-      return {skins, rarities: await runtime.many('SELECT * FROM skin_rarity_settings ORDER BY compensation_pf')};
+      return {skins: skins.map(skin => ({...skin, price: String(skin.price).replace(/\.0+$/, '')})), rarities: await runtime.many('SELECT * FROM skin_rarity_settings ORDER BY compensation_pf')};
     },
     async getSkinInstances(playerId) {
-      return runtime.many("SELECT u.id AS instance_id,u.serial_number,u.state,u.reserved_by,s.* FROM user_skins u JOIN skins s ON s.id=u.skin_id WHERE u.user_id=? AND u.state<>'destroyed' ORDER BY u.id", [String(playerId)]);
+      return runtime.many("SELECT u.id AS instance_id,u.serial_number,u.state,u.reserved_by,u.market_frozen,s.* FROM user_skins u JOIN skins s ON s.id=u.skin_id WHERE u.user_id=? AND u.state<>'destroyed' ORDER BY u.id", [String(playerId)]);
     },
     async saveSkinType(actor, input) {
       authorizeSkinAdmin(actor);
@@ -80,6 +94,10 @@ function createSkinCatalog(runtime, {runTransaction}) {
       if (entity) {conditions.push('entity_type=?'); params.push(entity);}
       if (id) {conditions.push('entity_id=?'); params.push(String(id));}
       return runtime.many('SELECT * FROM skin_market_audit WHERE ' + conditions.join(' AND ') + ' ORDER BY id DESC LIMIT 100', params);
+    },
+    async recordSkinUpload(actor, details) {
+      authorizeSkinAdmin(actor);
+      await skinAudit(executor(), {actor, action: 'image_upload', entity: 'image', id: details.hash, details});
     },
   };
 }

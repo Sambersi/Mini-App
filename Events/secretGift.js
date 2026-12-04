@@ -3,9 +3,7 @@ const path = require('path');
 const {
   getUserById,
   getSecretGifts,
-  takeSecretGift,
-  addSkinToUser, // Предполагается, что эта функция уже существует в db.js для добавления скина
-  getAllSkins,   // Предполагается, что эта функция уже существует в db.js для получения всех скинов
+  openSkinSecretGift,
 } = require('../db');
 
 // Путь к изображению запечатанной обёртки
@@ -89,41 +87,23 @@ async function openSecretGift(ctx) {
       return ctx.answerCbQuery('❌ У вас нет пакетиков для открытия.');
     }
   
-    // Списываем пакетик
-    const takeResult = (await takeSecretGift(userId, 1));
-    if (!takeResult.success) {
-      console.error(`[SECRET GIFT] Ошибка списания пакетика у ${userId}: ${takeResult.message}`);
-      return ctx.answerCbQuery(`❌ Ошибка: ${takeResult.message}`);
+    let skinResult;
+    try {skinResult = await openSkinSecretGift({playerId: userId, operationKey: 'telegram:' + ctx.update.update_id});}
+    catch (error) {
+      console.error('[SECRET_GIFT]', error.code || 'FAILED');
+      return ctx.answerCbQuery(error.code === 'SKIN_OUT_OF_STOCK' ? 'Сейчас нет доступных скинов. Пакетик сохранён.' : 'Не удалось открыть пакетик. Изменения отменены.', {show_alert: true});
     }
-  
-    // Генерируем случайный скин (пока выбираем из существующих)
-    const allSkins = (await getAllSkins()); // Предполагаем, что getAllSkins() возвращает массив объектов скинов
-    if (!allSkins || allSkins.length === 0) {
-      console.error(`[SECRET GIFT] Не найдено ни одного скина в базе.`);
-      // Возвращаемся в меню
-      await showSecretGiftMenu(ctx);
-      return ctx.answerCbQuery('❌ Ошибка: не удалось найти скины для выдачи.');
-    }
-  
-    const randomSkin = allSkins[Math.floor(Math.random() * allSkins.length)];
-  
-    // Выдаем скин пользователю
-    const skinResult = (await addSkinToUser(userId, randomSkin.id)); // Предполагаем, что addSkinToUser() принимает userId и skinId
-    if (!skinResult.success) {
-      console.error(`[SECRET GIFT] Ошибка выдачи скина "${randomSkin.title}" пользователю ${userId}: ${skinResult.message}`);
-      // Возвращаемся в меню
-      await showSecretGiftMenu(ctx);
-      return ctx.answerCbQuery(`❌ Ошибка: ${skinResult.message}`);
-    }
+    const randomSkin = skinResult.skin;
   
     // Подготавливаем сообщение с результатом
     const updatedSecretGiftsCount = (await getSecretGifts(userId));
-    let resultCaption = `🎉 <b>ПОЗДРАВЛЯЕМ!</b>\n\n🎁 Вы открыли пакетик и получили:\n<b>${randomSkin.title}</b>\n\n`;
+    const title = randomSkin.name.replace(/[&<>]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]));
+    let resultCaption = `🎉 <b>ПОЗДРАВЛЯЕМ!</b>\n\n🎁 Вы открыли пакетик и получили:\n<b>${title}</b>\n\n`;
     resultCaption += `📦 У вас осталось: <b>${updatedSecretGiftsCount}</b> 🎁 пакетиков.`;
   
     // Используем изображение скина или дефолтное
     // Замена: используем file_name вместо image_path, так как это соответствует структуре БД
-    const skinImagePath = randomSkin.file_name ? path.join(__dirname, '..', 'skins', randomSkin.file_name) : path.join(__dirname, 'Halloween', 'imjs_fortune', 'priz.jpg');
+    const skinImagePath = randomSkin.file_name ? path.join(__dirname, '..', 'images', randomSkin.file_name) : path.join(__dirname, 'Halloween', 'imjs_fortune', 'priz.jpg');
   
     try {
       // Редактируем текущее сообщение, заменяя изображение на изображение скина

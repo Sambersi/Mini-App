@@ -117,3 +117,10 @@
 .tech-workspace { overflow: hidden; }
 .tech-view { height: 100%; overflow: auto; overscroll-behavior: contain; }
 .tech-workspace.detail-open .tech-view { overflow: hidden; }
+.skin-market-toolbar, .skin-catalog-toolbar { flex-wrap: wrap; min-width: 0; }
+.skin-market-toolbar button { white-space: normal; max-width: 100%; }
+.skin-catalog-toolbar > * { min-width: 0; flex: 1 1 140px; max-width: 100%; }
+.skin-market-body, .skin-market-body > *, .skin-type-form { min-width: 0; }
+.skin-type-form label { display: grid; gap: 6px; min-width: 0; }
+.skin-type-form input, .skin-type-form select, .skin-type-form textarea { width: 100%; min-width: 0; }
+.skin-type-form input[type="checkbox"] { width: auto; justify-self: start; }

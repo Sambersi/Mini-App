@@ -455,7 +455,7 @@ async function handleBuyStatus(ctx, statusName, costInDF, statusId) {
       if (skinId) {
         const userSkins = (await getUserAvailableSkins(userId));
         if (!userSkins.includes(skinId)) {
-          const addResult = await addSkinToUser(userId, skinId);
+          const addResult = await addSkinToUser(userId, skinId, {source:'status-purchase',key:'telegram:'+ctx.update.update_id+':status-skin'});
           if (addResult.success) {
             const skin = (await getCardTemplateById(skinId));
             if (skin && skin.file_name) {
@@ -997,7 +997,7 @@ async function handleBuyDiscountedStatus(ctx, statusName, cost, statusId) {
         const userSkins = (await getUserAvailableSkins(userId));
 
         if (!userSkins.includes(skinId)) {
-          const addResult = await addSkinToUser(userId, skinId);
+          const addResult = await addSkinToUser(userId, skinId, {source:'status-purchase',key:'telegram:'+ctx.update.update_id+':status-skin'});
 
           if (addResult.success) {
             const skin = (await getCardTemplateById(skinId));

@@ -188,7 +188,7 @@ async function runRegistrationChecks(env=process.env){
     const goldBefore=(await profile(referrer)).container_type_3;await service.purchaseCandy({...candyPurchase,sku:'containers',operationKey:'fixture_candy_gold'});assert.equal((await profile(referrer)).container_type_3,goldBefore+2);checks++;
     await pool.execute('UPDATE prefixes SET prefix=? WHERE id=900001',['🎄 SNOWMAN 🎄']);await service.purchaseCandy({...candyPurchase,sku:'prefix',operationKey:'fixture_candy_prefix'});const afterPrefix=await profile(referrer);await pool.execute('UPDATE player_prefix_ownership SET value_json=? WHERE player_id=? AND regular_prefix_id=900001',['\"900001\"',referrer]);await assert.rejects(service.purchaseCandy({...candyPurchase,sku:'prefix',operationKey:'fixture_candy_prefix_twice'}),{code:'ALREADY_OWNED'});assert.equal((await profile(referrer)).candy,afterPrefix.candy);checks++;
     await assert.rejects(service.purchaseCandy({...candyPurchase,sku:'card',operationKey:'fixture_candy_missing_card'}),{code:'PRODUCT_UNAVAILABLE'});assert.equal((await profile(referrer)).candy,afterPrefix.candy);checks++;
-    await pool.execute('INSERT INTO skins(id,name,file_name,price,currency_type,rarity,stock,total_serials) VALUES (1001,?,?,0,?,?,1,0)',['Fixture','fixture.png','PF','fixture']);await service.purchaseCandy({...candyPurchase,sku:'card',operationKey:'fixture_candy_card'});assert.equal((await profile(referrer)).selected_skin_id,1001);assert.equal((await service.getUserAvailableSkins(referrer)).includes(1001),true);checks++;
+    await pool.execute('INSERT INTO skins(id,name,file_name,price,currency_type,rarity,stock,total_serials,issue_limit) VALUES (1001,?,?,0,?,?,1,0,1)',['Fixture','fixture.png','PF','fixture']);await service.purchaseCandy({...candyPurchase,sku:'card',operationKey:'fixture_candy_card'});assert.equal((await profile(referrer)).selected_skin_id,1001);assert.equal((await service.getUserAvailableSkins(referrer)).includes(1001),true);checks++;
     const partnerRequest=await service.createPartnerRequest(referrer,'FixtureRequest','balance',25,'all','normal');const currencyRequest=await service.createPartnerCurrencyRequest(referrer,'FixtureCurrency','df_balance',2);
     assert.equal((await service.getPartnerRequestById(partnerRequest)).status,'pending');await service.updatePartnerRequestAdminMessageId(partnerRequest,123);assert.equal((await service.getPartnerRequestById(partnerRequest)).admin_message_id,123);assert.equal((await service.getPartnerRequestByPartnerAndName(referrer,'FixtureRequest','pending')).id,partnerRequest);checks++;
     await service.updatePartnerRequestStatus(partnerRequest,'approved');assert.deepEqual(await service.getPartnerRequestsStats(referrer),{total:2,approved:1,pending:1,rejected:0,sum_pf:25,sum_df:0});assert.equal((await service.getPendingPartnerRequests())[0].id,currencyRequest);assert.equal((await service.getFinishedPartnerRequests())[0].id,partnerRequest);assert.equal((await service.getPartnerRequestsByPartner(referrer)).length,2);checks++;
@@ -513,6 +513,7 @@ async function runRegistrationChecks(env=process.env){
     assert.equal((await profile(settingsId)).balance,0);
     assert.equal((await service.updateUserDFBalance(settingsId,5,'df_balance','fixture_df')).newBalance,5);
     checks++;
+    await pool.execute('UPDATE skins SET issue_limit=issued_count+1,stock=1 WHERE id=1001');
     const skins=await Promise.all(Array.from({length:20},()=>service.giveSkinToUser(666,1001)));
     assert.equal(skins.filter(result=>result.success).length,1);
     assert.equal((await service.getUserSkinsByNumericId(666))[0].serial_number,skins.find(result=>result.success).serial);
@@ -598,6 +599,7 @@ async function runRegistrationChecks(env=process.env){
     await service.updateUsername(archiveId,archiveNickname);
     assert.deepEqual((await service.getPlayerIdsByNickname(archiveNickname)).map(Number),[666]);
     const currencyRows=()=>one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main'",[archiveId]);
+    await pool.execute('UPDATE skins SET issue_limit=issued_count+1,stock=1 WHERE id=1001');
     const archivedSkin=await service.addSkinToUser(archiveId,1001);
     assert.equal(archivedSkin.success,true);
     assert.equal((await service.setPlayerBalanceByNumericId(666,'51','fixture_archive_balance')).success,true);
@@ -627,7 +629,7 @@ async function runRegistrationChecks(env=process.env){
     assert.equal((await service.resetAccount(archiveId,'fixture_after_archive_reset')).success,false);
     assert.equal((await service.updateNumericId(666,1234,archiveId)).success,false);
     assert.equal((await service.takeSkinFromUser(archiveId,1001)).success,false);
-    assert.equal((await one('SELECT serial_number FROM user_skins WHERE user_id=? AND skin_id=1001',[archiveId])).serial_number,archivedSkin.serial);
+    assert.equal((await one("SELECT serial_number FROM user_skins WHERE user_id=? AND skin_id=1001 AND state<>'destroyed'",[archiveId])).serial_number,archivedSkin.serial);
     assert.equal(await service.updateMainBalance(archiveId,1,'fixture_after_archive_credit'),false);
     await assert.rejects(service.adjustInventory({playerId:archiveId,item:'candy',delta:1,operationKey:'fixture_archived_candy'}),{code:'PLAYER_MISSING'});
     await assert.rejects(service.createUserOrUpdate({id:archiveId,first_name:'Fixture'}),{code:'PLAYER_ARCHIVED'});
@@ -645,7 +647,7 @@ async function runRegistrationChecks(env=process.env){
       for(const table of ['bank_journal','bank_credit_progress','bank_loans','bank_deposits'])await pool.query('DELETE FROM '+table);
       await pool.query('UPDATE bank_reserve SET cash=0,reserved=0,settings_id=1 WHERE id=1');
       await pool.query('DELETE FROM bank_settings WHERE id<>1');
-      await pool.execute('DELETE FROM user_skins WHERE skin_id=1001');await pool.execute('DELETE FROM skins WHERE id=1001');
+      await pool.execute('DELETE FROM user_skins WHERE skin_id=1001');await pool.execute('DELETE FROM skin_issuance_operations WHERE skin_id=1001');await pool.execute('DELETE FROM skins WHERE id=1001');
       for(const table of ['partner_request_decisions','promo_redemptions','wallet_operations','inventory_operations','player_prefix_ownership','player_weapon_ownership','user_weapon_durability','payment_inbox','telegram_payments','player_donation_events','finance_log','registration_completions','inventory_entries','wallet_entries','player_referral_intents','player_referrals','player_roles',...Object.keys(groups),'inventory_balances','wallets','player_cards'])await pool.query('DELETE FROM '+table);
       await pool.execute('DELETE FROM prefixes WHERE id=900001');await pool.execute('DELETE FROM special_prefixes WHERE id=900001');await pool.execute('DELETE FROM weapons WHERE id=900001');
       await pool.execute('DELETE FROM role_catalog WHERE id=999992');

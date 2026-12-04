@@ -1,7 +1,7 @@
 
 const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
 //donationStats.js
-const { getUserById, getTopDonatorsFromDatabase, isHyperlinkDisabled, getSelectedSkinFileName, getCardDetails } = require('../db');
+const { getUserById, getTopDonatorsFromDatabase, isHyperlinkDisabled, getSelectedSkinFileName, getCardDetails, getSkinById } = require('../db');
 const { createCanvas, loadImage } = require('canvas');
 const { drawNickname } = require('../utils/drawNickname');
 const { formatPlayerLink } = require('../utils/userLink');
@@ -102,6 +102,9 @@ async function generateTopDonatorsImage(topDonators) {
       const donator = topDonators[i];
       const settings = playerSettings[i]; // Получаем настройки для текущего игрока
 
+      const user = await getUserById(donator.id);
+      const skinConfig = user?.selected_skin_id ? await getSkinById(user.selected_skin_id) : null;
+      const layout = skinConfig?.layout_json ? (typeof skinConfig.layout_json==='string'?JSON.parse(skinConfig.layout_json):skinConfig.layout_json) : null;
       const skinFileName = await getSelectedSkinFileName(donator.id); // Получаем имя файла скина
 
       if (skinFileName) {
@@ -120,13 +123,13 @@ async function generateTopDonatorsImage(topDonators) {
         const tempCtx = tempCanvas.getContext('2d');
 
         // Проверяем, нужно ли обрезать скин
-        if (!noCropSkins.includes(skinFileName)) {
+        if (layout || !noCropSkins.includes(skinFileName)) {
           // Координаты макета 1920×1080 масштабируются под разрешение файла скина.
           const crop = {
-            top: 191 * originalSkin.height / 1080,
-            bottom: 191 * originalSkin.height / 1080,
-            left: 361 * originalSkin.width / 1920,
-            right: 361 * originalSkin.width / 1920,
+            top: (layout?.card.y ?? 191) * originalSkin.height / 1080,
+            bottom: (layout ? 1080-layout.card.y-layout.card.height : 191) * originalSkin.height / 1080,
+            left: (layout?.card.x ?? 361) * originalSkin.width / 1920,
+            right: (layout ? 1920-layout.card.x-layout.card.width : 361) * originalSkin.width / 1920,
           };
 
           const croppedWidth = originalSkin.width - crop.left - crop.right;
@@ -169,16 +172,16 @@ async function generateTopDonatorsImage(topDonators) {
         );
 
         // Получаем данные пользователя
-        const user = await getUserById(donator.id);
+
         const username = user?.username || donator.username || 'Игрок';
         const cardDetails = await getCardDetails(donator.id); // Получаем данные карты
         const cardNumber = cardDetails?.card_number || 'Нет данных'; // Номер карты или заглушка
 
         // Определяем позиции текста в зависимости от типа скина
         const isNoCropSkin = noCropSkins.includes(skinFileName);
-        const usernamePosition = isNoCropSkin ? settings.noCropUsernamePosition : settings.usernamePosition;
+        const usernamePosition = layout ? {x:settings.position.x+(layout.name.x-layout.card.x)*settings.skinSize.width/layout.card.width,y:settings.position.y+(layout.name.y-layout.card.y)*settings.skinSize.height/layout.card.height} : isNoCropSkin ? settings.noCropUsernamePosition : settings.usernamePosition;
         const bigUsernamePosition = isNoCropSkin ? settings.noCropBigUsernamePosition : settings.bigUsernamePosition;
-        const cardNumberPosition = isNoCropSkin ? settings.noCropCardNumberPosition : settings.cardNumberPosition;
+        const cardNumberPosition = layout ? {x:settings.position.x+(layout.number.x-layout.card.x)*settings.skinSize.width/layout.card.width,y:settings.position.y+(layout.number.y-layout.card.y)*settings.skinSize.height/layout.card.height} : isNoCropSkin ? settings.noCropCardNumberPosition : settings.cardNumberPosition;
 
         // Устанавливаем стиль текста для большого никнейма
         ctx.font = `${settings.bigUsernameFontSize}px Arial`;
@@ -187,12 +190,13 @@ async function generateTopDonatorsImage(topDonators) {
         await drawNickname(ctx, username, bigUsernamePosition.x, bigUsernamePosition.y, settings.bigUsernameFontSize);
 
         // Устанавливаем стиль текста для обычного никнейма
-        ctx.font = `${settings.usernameFontSize}px Arial`;
+        const smallFontSize = layout ? layout.fontSize * settings.skinSize.width / layout.card.width : settings.usernameFontSize;
+        ctx.font = `${smallFontSize}px Arial`;
         ctx.fillStyle = '#000000'; // Цвет текста (черный)
-        await drawNickname(ctx, username, usernamePosition.x, usernamePosition.y, settings.usernameFontSize);
+        await drawNickname(ctx, username, usernamePosition.x, usernamePosition.y, smallFontSize);
 
         // Устанавливаем стиль текста для номера карты
-        ctx.font = `${settings.cardNumberFontSize}px Arial`;
+        ctx.font = `${layout ? layout.fontSize * settings.skinSize.width / layout.card.width : settings.cardNumberFontSize}px Arial`;
         ctx.fillStyle = '#000000'; // Цвет текста (черный)
         ctx.fillText(cardNumber, cardNumberPosition.x, cardNumberPosition.y);
       }

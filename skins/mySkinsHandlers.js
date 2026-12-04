@@ -1,7 +1,7 @@
 //mySkinsHandlers.js
 const { Markup } = require('telegraf');
 const path = require('path');
-const { getAllSkins, getUserAvailableSkins, updateUserSelectedSkin, getSelectedSkin, getUserSkinsWithSerials } = require('../db');
+const { getAllSkins, getUserAvailableSkins, updateUserSelectedSkin, getSelectedSkinInstance, selectSkinInstance, getSelectedSkin, getUserSkinsWithSerials } = require('../db');
 const { getSkinShopSession, saveSkinShopSession } = require('../sessions/skinShopSession');
 
 function formatNumberWithDots(number) {
@@ -31,12 +31,12 @@ function formatMySkinsMessage(skin, currentIndex, totalSkins, isSelected) {
 }
 
 // Клавиатура для "мои скины"
-function createMySkinsKeyboard(currentIndex, totalSkins, isSelected) {
+function createMySkinsKeyboard(currentIndex, totalSkins, isSelected, instanceId) {
   const actionButtons = [];
   if (isSelected) {
     actionButtons.push(Markup.button.callback('✅ Уже активен', 'already_selected'));
   } else {
-    actionButtons.push(Markup.button.callback('✅ Применить', `apply_skin_${currentIndex}`));
+    actionButtons.push(Markup.button.callback('✅ Применить', `apply_skin_${currentIndex}_${instanceId}`));
   }
   actionButtons.push(Markup.button.callback('🛒 В магазин', 'to_shop'));
 
@@ -75,8 +75,8 @@ async function handleMySkins(ctx) {
       (await saveSkinShopSession(userId, session));
 
       const skin = userSkins[session.mySkinsState.currentSkinIndex];
-      const selectedSkinId = await getSelectedSkin(userId); // Получаем ID выбранного скина
-      const isSelected = selectedSkinId === skin.id;
+      const selectedSkinId = await getSelectedSkinInstance(userId); // Получаем ID выбранного скина
+      const isSelected = String(selectedSkinId) === String(skin.instance_id);
 
       const message = formatMySkinsMessage(
           skin,
@@ -87,7 +87,7 @@ async function handleMySkins(ctx) {
       const keyboard = createMySkinsKeyboard(
           session.mySkinsState.currentSkinIndex,
           userSkins.length,
-          isSelected
+          isSelected, skin.instance_id
       );
 
       const imagePath = path.join(__dirname, '../images', skin.file_name);
@@ -143,8 +143,8 @@ async function handleMySkinsNavigation(ctx) {
     (await saveSkinShopSession(userId, session));
 
     const skin = userSkins[newIndex];
-    const selectedSkinId = await getSelectedSkin(userId); // Получаем ID выбранного скина
-    const isSelected = selectedSkinId === skin.id;
+    const selectedSkinId = await getSelectedSkinInstance(userId); // Получаем ID выбранного скина
+    const isSelected = String(selectedSkinId) === String(skin.instance_id);
 
     const message = formatMySkinsMessage(
       skin,
@@ -153,7 +153,7 @@ async function handleMySkinsNavigation(ctx) {
       isSelected
     );
 
-    const keyboard = createMySkinsKeyboard(newIndex, userSkins.length, isSelected);
+    const keyboard = createMySkinsKeyboard(newIndex, userSkins.length, isSelected, skin.instance_id);
 
     const imagePath = path.join(__dirname, '../images', skin.file_name);
 
@@ -207,7 +207,8 @@ async function handleApplySkin(ctx) {
       return ctx.reply('Скин не найден.');
     }
 
-    const success = await updateUserSelectedSkin(userId, skin.id);
+    if (!ctx.match[2] || String(skin.instance_id) !== ctx.match[2]) return ctx.answerCbQuery('Состав скинов изменился. Откройте «Мои скины» заново.', {show_alert: true});
+    const success = await selectSkinInstance(userId, skin.instance_id);
     if (!success) {
       ctx.answerCbQuery('Не удалось применить скин.');
       return ctx.reply('Не удалось применить скин.');
@@ -215,7 +216,7 @@ async function handleApplySkin(ctx) {
 
     const isSelected = true; // Теперь этот скин активен
     const message = formatMySkinsMessage(skin, currentIndex, userSkins.length, isSelected);
-    const keyboard = createMySkinsKeyboard(currentIndex, userSkins.length, isSelected);
+    const keyboard = createMySkinsKeyboard(currentIndex, userSkins.length, isSelected, skin.instance_id);
 
     const imagePath = path.join(__dirname, '../images', skin.file_name);
     await ctx.editMessageMedia(

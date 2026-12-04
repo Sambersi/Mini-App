@@ -7,6 +7,7 @@ const {lockWallet, saveWallet} = require('../repositories/wallets');
 const {mainLimit, isBanned} = require('./financePolicy');
 const {getBan} = require('../repositories/financeControls');
 const {changeBankReserve} = require('../repositories/playerBank');
+const {createSkinMarketAdministration} = require('./skinMarketAdministration');
 const MAX = 9223372036854775807n;
 const UUID = /^[a-f0-9-]{36}$/;
 const feeFor = (price, asset) => BigInt(price) * (asset === 'PF' ? 5n : 3n) / 100n;
@@ -79,6 +80,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       instance = await runtime.one('SELECT * FROM user_skins WHERE id=? FOR UPDATE', [integer(instanceId, {zero: false})]);
       const owner = side === 'sell' ? offer?.owner_id || String(actorId) : String(actorId);
       if (!instance || instance.user_id !== owner || String(instance.skin_id) !== skinId) fail('SKIN_NOT_OWNED');
+      if (Number(instance.market_frozen) && input.action !== 'cancel') fail('SKIN_BLOCKED');
       const reserved = side === 'sell' && offer;
       if (reserved ? instance.state !== 'reserved' || String(instance.reserved_by) !== String(offer.id) : instance.state !== 'owned') fail('SKIN_RESERVED');
     } else if (side === 'sell' || input.action === 'accept') fail('SKIN_INSTANCE_REQUIRED');
@@ -116,6 +118,12 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
     }
   }
 
+  async function cleanupBatch(actorId) {
+    const offers = await runtime.many("SELECT o.* FROM skin_market_offers o JOIN skins s ON s.id=o.skin_id JOIN skin_rarity_settings r ON r.rarity=s.rarity LEFT JOIN user_skins u ON u.id=o.instance_id LEFT JOIN skin_market_restrictions b ON b.player_id=o.owner_id WHERE o.state='open' AND (s.market_enabled=0 OR (o.asset='PF' AND (o.price<r.pf_min OR o.price>r.pf_max)) OR (o.asset='DF' AND (o.price<r.df_min OR o.price>r.df_max)) OR (o.side='sell' AND u.market_frozen=1) OR ((b.expires_ms IS NULL OR b.expires_ms>?) AND (o.side='buy' AND b.buy_blocked=1 OR o.side='sell' AND b.sell_blocked=1))) ORDER BY o.id LIMIT 100 FOR UPDATE", [now()]);
+    for (const offer of offers) await cancel(offer, actorId, 'market_policy', 'cleanup:' + randomUUID());
+    return offers.length;
+  }
+
   const api = {
     withSkinMarketLock: work => runTransaction(async () => {await mutex(); return work();}),
     async releaseSkinInstanceOffer(instanceId, actorId) {
@@ -127,6 +135,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       return runTransaction(async () => {
         const value = await terms(String(actorId), input), id = randomUUID();
         await runtime.execute('INSERT INTO skin_market_quotes(id,actor_id,expires_ms,fingerprint,request_json,terms_json) VALUES (?,?,?,?,?,?)', [id, String(actorId), now() + 120000, skinOperationHash(value), JSON.stringify(input), JSON.stringify(value)]);
+        await skinAudit(connection(), {actor: actorId, action: 'quote', entity: 'quote', id, details: value});
         return {id, expiresMs: now() + 120000, ...value};
       });
     },
@@ -178,7 +187,11 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
     async listSkinMarketOffers(actorId, filters = {}) {
       const params = [], where = [];
       if (filters.mine === '1') {where.push('o.owner_id=?'); params.push(String(actorId));}
-      else {where.push("o.state='open'", 's.market_enabled=1');}
+      else {where.push("o.state='open'", 's.market_enabled=1', "(o.asset='PF' AND o.price BETWEEN r.pf_min AND r.pf_max OR o.asset='DF' AND o.price BETWEEN r.df_min AND r.df_max)");}
+      if (filters.mine !== '1') {
+        where.push("(u.market_frozen IS NULL OR u.market_frozen=0)", "NOT EXISTS (SELECT 1 FROM skin_market_restrictions b WHERE b.player_id=o.owner_id AND (b.expires_ms IS NULL OR b.expires_ms>?) AND (o.side='buy' AND b.buy_blocked=1 OR o.side='sell' AND b.sell_blocked=1))");
+        params.push(now());
+      }
       for (const [field, column] of [['side', 'o.side'], ['skinId', 'o.skin_id'], ['asset', 'o.asset'], ['rarity', 's.rarity'], ['serial', 'u.serial_number']]) {
         if (filters[field]) {where.push(column + '=?'); params.push(filters[field]);}
       }
@@ -186,7 +199,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       if (filters.max) {where.push('o.price<=?'); params.push(integer(filters.max));}
       const order = {cheap: 'o.price ASC,o.id DESC', expensive: 'o.price DESC,o.id DESC'}[filters.sort] || 'o.id DESC';
       const offset = Math.min(100000, Math.max(0, Math.trunc(Number(filters.page) || 0))) * 20;
-      const rows = await runtime.many("SELECT o.*,s.name,s.rarity,s.file_name,s.description,s.issue_limit,s.issued_count,u.serial_number,p.numeric_id AS owner_game_id,p.display_name AS owner_name FROM skin_market_offers o JOIN skins s ON s.id=o.skin_id LEFT JOIN user_skins u ON u.id=o.instance_id LEFT JOIN players p ON p.telegram_id=o.owner_id WHERE " + where.join(' AND ') + ' ORDER BY ' + order + ' LIMIT 21 OFFSET ' + offset, params);
+      const rows = await runtime.many("SELECT o.*,s.name,s.rarity,s.file_name,s.description,s.issue_limit,s.issued_count,u.serial_number,p.numeric_id AS owner_game_id,p.display_name AS owner_name FROM skin_market_offers o JOIN skins s ON s.id=o.skin_id JOIN skin_rarity_settings r ON r.rarity=s.rarity LEFT JOIN user_skins u ON u.id=o.instance_id LEFT JOIN players p ON p.telegram_id=o.owner_id WHERE " + where.join(' AND ') + ' ORDER BY ' + order + ' LIMIT 21 OFFSET ' + offset, params);
       return {items: rows.slice(0, 20).map(row => {const result = {...row, own: row.owner_id === String(actorId)}; delete result.owner_id; return result;}), hasMore: rows.length > 20, control: await runtime.one('SELECT paused FROM skin_market_control WHERE id=1')};
     },
     async getSkinMarketOffer(actorId, id) {
@@ -199,10 +212,11 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       delete result.owner_id;
       return result;
     },
-    async getSkinMarketAccount(actorId) {
+    async getSkinMarketAccount(actorId, {before = '9223372036854775807', appealsBefore = '9223372036854775807'} = {}) {
       return {
+        appeals: await runtime.many('SELECT id,trade_id,state,message,resolution,created_ms,updated_ms FROM skin_market_appeals WHERE player_id=? AND id<? ORDER BY id DESC LIMIT 50', [String(actorId), integer(appealsBefore)]),
         reserves: await runtime.many("SELECT asset,SUM(reserved_amount) AS amount FROM skin_market_offers WHERE owner_id=? AND state='open' AND side='buy' GROUP BY asset", [String(actorId)]),
-        trades: await runtime.many('SELECT id,offer_id,instance_id,asset,price,fee,created_ms,snapshot FROM skin_market_trades WHERE buyer_id=? OR seller_id=? ORDER BY id DESC LIMIT 100', [String(actorId), String(actorId)]),
+        trades: await runtime.many('SELECT id,offer_id,instance_id,asset,price,fee,created_ms,snapshot,IF(buyer_id=?,1,0) AS is_buyer FROM skin_market_trades WHERE (buyer_id=? OR seller_id=?) AND id<? ORDER BY id DESC LIMIT 50', [String(actorId), String(actorId), String(actorId), integer(before)]),
       };
     },
     async cancelPlayerSkinMarketOffers(playerId, actorId = playerId) {
@@ -215,11 +229,11 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
     async cancelInvalidSkinMarketOffers(actorId, skinId = null) {
       return runTransaction(async () => {
         await mutex();
-        const offers = await runtime.many("SELECT o.* FROM skin_market_offers o JOIN skins s ON s.id=o.skin_id JOIN skin_rarity_settings r ON r.rarity=s.rarity WHERE o.state='open' AND (s.market_enabled=0 OR (o.asset='PF' AND (o.price<r.pf_min OR o.price>r.pf_max)) OR (o.asset='DF' AND (o.price<r.df_min OR o.price>r.df_max)))" + (skinId ? ' AND o.skin_id=?' : '') + ' ORDER BY o.id FOR UPDATE', skinId ? [skinId] : []);
-        for (const offer of offers) await cancel(offer, actorId, 'catalog_policy', 'policy:' + randomUUID());
+        const count = await cleanupBatch(actorId);
+        if (count === 100) await runtime.execute('INSERT INTO skin_market_cleanup_jobs(actor_id,created_ms) VALUES (?,?)', [String(actorId), now()]);
       });
     },
   };
-  return api;
+  return {...api, ...createSkinMarketAdministration(runtime, {runTransaction, mutex, execute, cancel, adjust, cleanupBatch, now})};
 }
 module.exports = {createSkinMarket, feeFor};

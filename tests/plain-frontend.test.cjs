@@ -58,7 +58,7 @@ async function serve(t) {
 }
 
 test('all active Mini App pages exclude dependent scripts from Rocket Loader and version local CSS/JS', () => {
-  const pages = ['index.html', ...['profile', 'referrals', 'donate', 'play', 'more', 'admin'].map(name => 'pages/' + name + '/index.html')];
+  const pages = ['index.html', ...['profile', 'referrals', 'donate', 'play', 'more', 'admin', 'market'].map(name => 'pages/' + name + '/index.html')];
   for (const file of pages) {
     const html = fs.readFileSync(path.join(frontend, file), 'utf8');
     for (const tag of html.match(/<script\b[^>]*src=[^>]*>/g) || []) {
@@ -138,6 +138,7 @@ test('mobile player profile preserves exact balances and opens the journal with 
     await browser.waitFor('document.getElementById("nickname")?.textContent === "Тестовый игрок"');
     assert.equal(await browser.evaluate('document.getElementById("pf-amount").textContent.replace(/\\s/g, "")'), '9007199254740993');
     assert.equal(await browser.evaluate('!!document.getElementById("card-amount")'), false);
+    await browser.waitFor('document.getElementById("ticket-count").textContent === "2"');
     assert.equal(await browser.evaluate('document.getElementById("ticket-count").textContent'), '2');
     const widths = await browser.evaluate('[...document.querySelectorAll(".profile-card,.currency-card,.bonus-shell,.action-card:not(.hidden),.bottom-nav")].map(node=>node.getBoundingClientRect().width)');
     assert.equal(new Set(widths).size, 1);
@@ -198,7 +199,7 @@ test('mobile player profile preserves exact balances and opens the journal with 
     }
     assert.equal(await browser.evaluate('document.querySelectorAll("#bonus-progress .bonus-card__progress-bar--filled").length'), 0);
     assert.equal(await browser.evaluate('document.getElementById("bonus-btn").classList.contains("bonus-card__btn--mega")'), false);
-    for (const tab of ['referrals', 'donate', 'play', 'profile', 'more']) {
+    for (const tab of ['market', 'donate', 'play', 'profile', 'more']) {
       await browser.evaluate(`document.querySelector('.bottom-nav a[href*="/${tab}/"]').click()`);
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }

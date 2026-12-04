@@ -1,4 +1,6 @@
 .market-workspace { padding: 18px 16px 110px; color: #eee; }
+.mobile-screen > .market-workspace { gap: 16px; padding: 18px 0; }
+.market-workspace > * { width: 300px; max-width: calc(100% - 20px); box-sizing: border-box; flex-shrink: 0; }
 .market-workspace h1 { font-size: 24px; margin: 0; }
 .market-heading,.market-modes,#market-pages { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .market-workspace button,.market-workspace input,.market-workspace select,.market-workspace textarea { font: inherit; border: 1px solid #777; border-radius: 2px; padding: 10px; background: #202020; color: #eee; box-sizing: border-box; }

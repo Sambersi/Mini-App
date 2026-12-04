@@ -186,7 +186,7 @@ async function awardStatusHandler(ctx) {
     if (skinName) {
       const skinId = (await getSkinIdByName(skinName));
       if (skinId) {
-        const addResult = await addSkinToUser(player.id, skinId);
+        const addResult = await addSkinToUser(player.id, skinId, {source:'status',actorId:ctx.from.id,key:'telegram:'+ctx.update.update_id+':status-skin'});
         if (addResult.success || addResult.alreadyOwned) {
           const skin = await getSkinById(skinId);
           const imagePath = path.resolve(__dirname, './images', skin.file_name);

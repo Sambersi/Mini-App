@@ -91,10 +91,10 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random,mainAdmin
 
   for (const name of ['saveSkinType','saveSkinRarity']) {
     const original=api[name];
-    api[name]=(...args)=>skinMarket.withSkinMarketLock(async()=>{
+    api[name]=async(...args)=>skinMarket.runSkinAdminOperation(args[0],{action:name,values:args.slice(1),operationKey:(name==='saveSkinType'?args[1]:args[2])?.operationKey},async()=>{
       const result=await original(...args);
       await skinMarket.cancelInvalidSkinMarketOffers(args[0]);
-      return result;
+      return result ?? {success:true};
     });
   }
   for(const name of ['resetAccount','deleteUserAccount','performTechAccountAction']){
@@ -104,6 +104,10 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random,mainAdmin
       const id=name==='performTechAccountAction'?args[0].playerId:args[0];
       try{
         return await skinMarket.withSkinMarketLock(async()=>{
+          const receipt=name==='performTechAccountAction'
+            ? await runtime.one('SELECT result_json FROM tech_account_operations WHERE operation_key=?',[args[0].operationKey])
+            : name==='resetAccount'&&args[1] ? await runtime.one('SELECT result_json FROM wallet_operations WHERE operation_key=?',['account_reset:'+args[1]]) : null;
+          if(receipt?.result_json)return original(...args);
           await skinMarket.cancelPlayerSkinMarketOffers(id,args[0]?.actorId||id);
           const result=await original(...args);
           if(!result.success)throw Object.assign(new Error('Account action cancelled'),{accountResult:result});
@@ -113,10 +117,17 @@ function createMysqlApi(runtime,{now=()=>Date.now(),random=Math.random,mainAdmin
     };
   }
   const takeSkin=api.takeSkinFromUser;
-  api.takeSkinFromUser=(identifier,skinId,instanceId)=>skinMarket.withSkinMarketLock(async()=>{
-    if(instanceId)await skinMarket.releaseSkinInstanceOffer(instanceId,identifier);
-    return takeSkin(identifier,skinId,instanceId);
-  });
+  api.openSkinSecretGift=require('../services/skinSecretGift').createSkinSecretGift(runtime,{inventory,runTransaction});
+  api.takeSkinFromUser=async(identifier,skinId,instanceId)=>{
+    try{return await skinMarket.withSkinMarketLock(async()=>{
+      const player=await api.getUserByAnyId(identifier);
+      const instance=instanceId&&player?await runtime.one("SELECT id FROM user_skins WHERE id=? AND user_id=? AND skin_id=? AND state<>'destroyed' FOR UPDATE",[String(instanceId),String(player.id),String(skinId)]):null;
+      if(instance)await skinMarket.releaseSkinInstanceOffer(instanceId,identifier);
+      const result=await takeSkin(identifier,skinId,instanceId);
+      if(!result.success)throw Object.assign(new Error('Skin removal cancelled'),{accountResult:result});
+      return result;
+    });}catch(error){if(error.accountResult)return error.accountResult;throw error;}
+  };
   return api;
 }
 function getApiCoverage(api){

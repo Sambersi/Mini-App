@@ -1080,7 +1080,7 @@ async function addSkinToPlayer(ctx, skinId) {
   const skin = (await getSkinById(skinId));
   if (!skin) return safeAnswer(ctx, '❌ Скин не найден.');
 
-  const result = (await giveSkinToUser(session.targetUserId, skinId));
+  const result = (await giveSkinToUser(session.targetUserId, skinId, {source:'admin',key: 'telegram:'+ctx.update.update_id+':skin',actorId:ctx.from.id}));
   if (result.success) {
     await safeAnswer(ctx, `✅ Скин "${skin.name}" добавлен (SN: ${result.serial})`);
     // Возвращаемся к списку скинов игрока

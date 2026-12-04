@@ -155,7 +155,7 @@ async function giveSkinHandler(ctx) {
   }
 
   // Выдаем скин пользователю
-  const result = (await giveSkinToUser(userId, skinId));
+  const result = (await giveSkinToUser(userId, skinId, {source:'admin',key: 'telegram:'+ctx.update.update_id+':skin',actorId:ctx.from.id}));
   if (result.success) {
     return ctx.reply(`Скин "${escapeHtml(skin.name)}" успешно выдан пользователю ${user.username}.`);
   } else {

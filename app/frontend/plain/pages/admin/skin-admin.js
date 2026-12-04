@@ -7,18 +7,24 @@ window.SkinAdmin = (() => {
   async function mount(target, {request, status, market = false}) {
     const data = await request('skins/catalog');
     target.replaceChildren();
-    const toolbar = node('div', '', 'logs-row');
+    const toolbar = node('div', '', 'logs-row skin-catalog-toolbar');
     const search = node('input', '', 'input'); search.placeholder = 'Поиск по названию или ID';
     const filter = node('select', '', 'input');
     for (const name of ['', ...rarityNames]) {const option = node('option', name || 'Все редкости'); option.value = name; filter.append(option);}
     toolbar.append(search, filter);
+    let eligibility;
+    if (market) {
+      eligibility = node('select', '', 'input');
+      for (const [value, label] of [['1', 'Допущены к рынку'], ['0', 'Не допущены'], ['', 'Все типы']]) {const item = node('option', label); item.value = value; eligibility.append(item);}
+      toolbar.append(eligibility);
+    }
     if (!market) toolbar.append(action('Добавить скин', () => edit({})));
     target.append(toolbar);
     const list = node('div'); target.append(list);
     const render = () => {
       list.replaceChildren();
       const needle = search.value.toLowerCase();
-      for (const skin of data.skins.filter(skin => (!filter.value || skin.rarity === filter.value) && (skin.name.toLowerCase().includes(needle) || String(skin.id) === needle))) {
+      for (const skin of data.skins.filter(skin => (!filter.value || skin.rarity === filter.value) && (!eligibility || !eligibility.value || String(Number(skin.market_enabled)) === eligibility.value) && (skin.name.toLowerCase().includes(needle) || String(skin.id) === needle))) {
         const row = node('section', '', 'tech-card glass-card');
         const image = node('img'); image.src = '/skin-assets/' + encodeURIComponent(skin.file_name); image.alt = skin.name; image.style.cssText = 'width:120px;max-height:80px;object-fit:contain';
         row.append(image, node('h3', skin.name + ' · ' + skin.rarity), node('p', 'ID ' + skin.id + ' · Выпущено ' + skin.issued_count + '/' + skin.issue_limit + ' · У игроков ' + skin.circulating + ' · В резерве ' + skin.reserved));
@@ -27,6 +33,7 @@ window.SkinAdmin = (() => {
       }
     };
     search.oninput = filter.onchange = render; render();
+    if (eligibility) eligibility.onchange = render;
     if (market) for (const rarity of data.rarities) {
       const form = node('form', '', 'tech-card glass-card');
       form.append(node('h3', rarity.rarity));
@@ -34,20 +41,22 @@ window.SkinAdmin = (() => {
       for (const [key, label] of [['compensation_pf', 'PF-компенсация контейнера'], ['pf_min', 'Минимум PF'], ['pf_max', 'Максимум PF'], ['df_min', 'Минимум DF'], ['df_max', 'Максимум DF']]) {
         const row = node('label', label), input = node('input', '', 'input'); input.value = rarity[key]; input.inputMode = 'numeric'; row.append(input); form.append(row); inputs[key] = input;
       }
+      const operationKey = crypto.randomUUID();
       const save = node('button', 'Сохранить пороги', 'btn-mini'); save.type = 'submit'; form.append(save);
       form.onsubmit = async event => {
         event.preventDefault();
         if (!confirm('Изменить пороги? Предложения за пределами новых цен будут сняты.')) return;
         save.disabled = true;
-        try {await request('skins/rarities/' + encodeURIComponent(rarity.rarity), {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])), revision: rarity.revision})}); await mount(target, {request, status, market}); status('Сохранено');}
+        try {await request('skins/rarities/' + encodeURIComponent(rarity.rarity), {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])), revision: rarity.revision, operationKey})}); await mount(target, {request, status, market}); status('Сохранено');}
         catch {status('Не удалось сохранить. Обновите страницу и проверьте значения.');}
         finally {save.disabled = false;}
       };
       target.append(form);
     }
     async function edit(skin) {
+      const operationKey = crypto.randomUUID();
       const body = TechDetail.open(skin.id ? 'Изменить скин' : 'Новый скин');
-      const form = node('form'), fields = {};
+      const form = node('form', '', 'skin-type-form tech-form'), fields = {};
       const field = (key, label, value, options) => {
         const row = node('label', label), input = node(options ? 'select' : 'input', '', 'input');
         if (options) for (const option of options) {const item = node('option', option); item.value = option; input.append(item);}
@@ -100,7 +109,7 @@ window.SkinAdmin = (() => {
         if (!confirm('Сохранить параметры скина и тираж?')) return;
         save.disabled = true;
         try {
-          await request('skins/catalog', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...skin, ...Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])), ...Object.fromEntries(Object.entries(switches).map(([key, input]) => [key, input.checked])), drop_sources: sources.value, file_name: filename, layout})});
+          await request('skins/catalog', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...skin, ...Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value])), ...Object.fromEntries(Object.entries(switches).map(([key, input]) => [key, input.checked])), drop_sources: sources.value, file_name: filename, layout, operationKey})});
           TechDetail.close(); await mount(target, {request, status, market}); status('Скин сохранён');
         } catch {status('Не удалось сохранить. Проверьте тираж и обновите данные.');}
         finally {save.disabled = false;}

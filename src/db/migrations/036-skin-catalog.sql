@@ -10,6 +10,7 @@ ALTER TABLE skins ADD COLUMN IF NOT EXISTS layout_json LONGTEXT NULL;
 ALTER TABLE user_skins ADD COLUMN IF NOT EXISTS state VARCHAR(16) NOT NULL DEFAULT 'owned';
 ALTER TABLE user_skins ADD COLUMN IF NOT EXISTS reserved_by BIGINT NULL;
 ALTER TABLE user_skins ADD COLUMN IF NOT EXISTS destroyed_ms BIGINT NULL;
+ALTER TABLE player_preferences ADD COLUMN IF NOT EXISTS selected_instance_id BIGINT NULL;
 
 UPDATE skins s SET total_serials=GREATEST(COALESCE(total_serials,0),COALESCE((SELECT MAX(CAST(SUBSTRING_INDEX(u.serial_number,'-',-1) AS UNSIGNED)) FROM user_skins u WHERE u.skin_id=s.id AND u.serial_number REGEXP '^[0-9]+-[0-9]+$'),0));
 UPDATE skins s SET issued_count=GREATEST(COALESCE(total_serials,0),(SELECT COUNT(*) FROM user_skins u WHERE u.skin_id=s.id));

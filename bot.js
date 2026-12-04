@@ -3340,7 +3340,7 @@ bot.action(/^buy_skin_(\d+|q[a-f0-9]{24})$/, async (ctx) => {
 });
 
 // Обработчик применения скина
-bot.action(/^apply_skin_(\d+)$/, async (ctx) => {
+bot.action(/^apply_skin_(\d+)(?:_(\d+))?$/, async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, async () => {
       await handleApplySkin(ctx);
@@ -5031,6 +5031,10 @@ process.on('unhandledRejection', async (reason) => {
 const { startPolling } = require('./src/telegram/startPolling');
 async function startPreparedBot() {
   await startupTasks.run();
+  const processSkinMarket = require('./src/telegram/skinMarketNotifications').createSkinMarketNotifications({db: require('./db'), telegram: bot.telegram, miniAppUrl: process.env.MINI_APP_URL, backup: () => require('./src/services/skinMediaBackup').backupSkinMedia(__dirname)});
+  const recoverSkinMarket = () => processSkinMarket().catch(error => console.error('[SKIN_MARKET_RECOVERY]', error.code || error.name));
+  await recoverSkinMarket();
+  setInterval(recoverSkinMarket, 30000).unref();
   const recoverBroadcasts = () => require('./admin/broadcastDelivery').recoverAndReport(bot.telegram)
     .catch(error => console.error('[BROADCAST_RECOVERY]', error.code || error.name));
   await recoverBroadcasts();

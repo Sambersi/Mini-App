@@ -30,7 +30,7 @@ function createCatalogs(runtime){
     },
     getSkinIdByName:async name=>(await one('SELECT id FROM skins WHERE name=?',[name]))?.id||null,
     getSkinRarity:async name=>(await one('SELECT rarity FROM skins WHERE file_name=?',[name]))?.rarity||'ORDINARY',
-    getUserSkinsByNumericId:id=>many('SELECT s.id,s.name,s.rarity,s.file_name,us.serial_number FROM user_skins us JOIN skins s ON s.id=us.skin_id JOIN players p ON p.telegram_id=us.user_id WHERE p.numeric_id=?',[id]),
+    getUserSkinsByNumericId:id=>many("SELECT s.id,s.name,s.rarity,s.file_name,us.serial_number,us.id AS instance_id FROM user_skins us JOIN skins s ON s.id=us.skin_id JOIN players p ON p.telegram_id=us.user_id WHERE p.numeric_id=? AND us.state<>'destroyed'",[id]),
     getCardTemplateById:id=>one('SELECT file_name FROM skins WHERE id=?',[id]),
     getAllWeapons:()=>many('SELECT id,name,base_damage,price,price_type,width,height,x_position,y_position,durability FROM weapons'),
     getWeaponById:id=>one('SELECT * FROM weapons WHERE id=?',[id]),

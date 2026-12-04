@@ -56,7 +56,7 @@
     } else if (offer.side === 'sell') body.append(button('Купить', () => quote({action: 'accept', offerId: id})));
     else {
       instances = await api('instances');
-      const matching = instances.filter(item => String(item.id) === String(offer.skin_id) && item.state === 'owned');
+      const matching = instances.filter(item => String(item.id) === String(offer.skin_id) && item.state === 'owned' && !Number(item.market_frozen));
       const select = element('select'); for (const instance of matching) option(select, instance.instance_id, instance.name + ' #' + instance.serial_number);
       body.append(select);
       const sell = button('Продать по заявке', () => quote({action: 'accept', offerId: id, instanceId: select.value})); sell.disabled = !matching.length; body.append(sell);
@@ -68,7 +68,7 @@
     const side = existing?.side || (mode === 'buy' ? 'buy' : 'sell');
     const body = detail(existing ? 'Редактировать предложение' : side === 'buy' ? 'Заявка на покупку' : 'Выставить скин');
     const form = element('form'); body.append(form);
-    const available = instances.filter(item => item.state === 'owned' && Number(item.market_enabled));
+    const available = instances.filter(item => item.state === 'owned' && Number(item.market_enabled) && !Number(item.market_frozen));
     const choose = side === 'sell' ? available.map(item => [String(item.instance_id), item.name + ' #' + item.serial_number]) : catalog.map(item => [String(item.id), item.name]);
     if (existing?.side === 'sell') choose.unshift([String(existing.instance_id), existing.skin.name + ' #' + existing.serial]);
     const selected = field(form, side === 'sell' ? 'Экземпляр' : 'Тип скина', existing ? String(side === 'sell' ? existing.instance_id : existing.skin_id) : choose[0]?.[0] || '', choose);
@@ -110,19 +110,33 @@
     if (page) $('market-pages').append(button('Назад', async () => {page--; await load();}));
     if (data.hasMore) $('market-pages').append(button('Далее', async () => {page++; await load();}));
   }
-  async function account() {
+  async function account(before, appealsBefore) {
     mine = true; page = 0; await load();
-    const data = await api('account');
+    const query = new URLSearchParams(); if (before) query.set('before', before); if (appealsBefore) query.set('appealsBefore', appealsBefore);
+    const data = await api('account?' + query);
     const body = detail('Мои предложения и сделки');
     body.append(button('Мои объявления и заявки', close));
+    body.append(button('Мои экземпляры', async () => {
+      const items = await api('instances'), panel = detail('Мои экземпляры');
+      for (const item of items) {
+        const row = element('article'); row.className = 'market-trade';
+        const image = element('img'); image.src = assetUrl(item.file_name); image.alt = item.name;
+        row.append(image, element('p', item.name + ' #' + item.serial_number + (item.state === 'reserved' ? ' · В резерве' : '')),
+          button('Применить к карте', async () => {await api('instances/activate', {instanceId: item.instance_id}); status('Скин применён'); close();})); panel.append(row);
+      }
+    }));
     for (const reserve of data.reserves) body.append(element('p', 'Зарезервировано — ' + reserve.amount + ' ' + reserve.asset));
+    for (const appeal of data.appeals || []) body.append(element('p', 'Обращение №' + appeal.id + ' · ' + (appeal.state === 'open' ? 'Открыто' : 'Решение — ' + appeal.resolution)));
+    if (data.appeals?.length === 50) body.append(button('Ранние обращения', () => account(before, data.appeals.at(-1).id)));
     for (const trade of data.trades) {
       const row = element('article'); row.className = 'market-trade';
       const snapshot = typeof trade.snapshot === 'string' ? JSON.parse(trade.snapshot) : trade.snapshot;
-      row.append(element('p', 'Сделка №' + trade.id + ' · ' + snapshot.name + ' #' + snapshot.serial), element('p', trade.price + ' ' + trade.asset));
+      row.append(element('p', 'Сделка №' + trade.id + ' · ' + snapshot.name + ' #' + snapshot.serial), element('p', (Number(trade.is_buyer) ? 'Покупка — ' : 'Продажа — ') + trade.price + ' ' + trade.asset));
+      if (!Number(trade.is_buyer)) row.append(element('p', 'Комиссия — ' + trade.fee + ' ' + trade.asset));
       row.append(button('Обратиться к администратору', () => appeal(trade.id)));
       body.append(row);
     }
+    if (data.trades.length === 50) body.append(button('Ранние сделки', () => account(data.trades.at(-1).id, appealsBefore)));
   }
   async function appeal(tradeId) {
     const body = detail('Обращение по сделке №' + tradeId), form = element('form'), text = element('textarea');
@@ -156,6 +170,7 @@
       for (const rarity of data.rarities) option($('market-rarity'), rarity.rarity, rarity.rarity);
       await load();
       const offer = new URLSearchParams(location.search).get('offer'); if (offer) await offerView(offer);
+      if (new URLSearchParams(location.search).get('account') === '1') await account();
     } catch (error) {status(error.message);}
   });
 })();

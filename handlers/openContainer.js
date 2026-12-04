@@ -277,9 +277,9 @@ async function openContainerHandler(ctx, containerNumber, quantity = 1) {
               const skinReward = await awardContainerSkin(userId, rarity, containerNumber);
               if (skinReward.compensationPF !== undefined) {
                 totalPF += Number(skinReward.compensationPF);
-                rewardMessages.push('PF +' + skinReward.compensationPF + ' (' + rarity + ')\n');
+                rewardMessages.push('💰 PF +' + skinReward.compensationPF + ' (компенсация: ' + rarity + ')\n');
               } else {
-                rewardMessages.push('Skin: ' + skinReward.name + ' #' + skinReward.serial + '\n');
+                rewardMessages.push('🎨 Скин: ' + skinReward.name + ' #' + skinReward.serial + '\n');
               }
               break;
 
