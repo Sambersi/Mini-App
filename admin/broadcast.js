@@ -31,7 +31,10 @@ async function show(ctx, text, rows = []) {
   const menuId = state.menuId || ctx.callbackQuery?.message?.message_id;
   state.menuId = menuId;
   if (menuId && state.latest - menuId <= 2) {
-    try { return await ctx.telegram.editMessageText(ctx.chat.id, menuId, undefined, text, options); } catch {}
+    try { return await ctx.telegram.editMessageText(ctx.chat.id, menuId, undefined, text, options); }
+    catch (error) {
+      if (/message is not modified/i.test(error.response?.description || '')) return;
+    }
   }
   if (menuId) { try { await ctx.telegram.deleteMessage(ctx.chat.id, menuId); } catch {} }
   const message = await ctx.reply(text, options);
@@ -69,11 +72,20 @@ async function summary(ctx) {
   rows.push([button('Редактировать', 'bc_editor')]);
   return show(ctx, (preview.data.name || 'Выпуск без названия') + '\n\nПредпросмотр:\nВыбранная аудитория\n- ' + audienceCounts(preview.targets) + '\nФактическая тестовая доставка\n- ' + audienceCounts(preview.testTargets) + '\nСообщений получателю — ' + preview.data.parts.length, rows);
 }
+async function showDrafts(ctx, page = 0) {
+  const drafts = await db.listBroadcastDrafts(ctx.from.id, page);
+  const rows = drafts.map(draft => [button((require('../src/services/broadcastDrafts').readJson(draft.payload).name || date(draft.updated_ms)) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id), button('🗑', 'bc_delete_' + draft.id + ':' + page)]);
+  if (page) rows.push([button('Предыдущие', 'bc_drafts_' + (page - 1))]);
+  if (drafts.length === 8) rows.push([button('Следующие', 'bc_drafts_' + (page + 1))]);
+  rows.push([button('В рассылку', 'bc_home')]);
+  return show(ctx, 'Черновики. Нажмите выпуск для предпросмотра, затем выберите запуск или редактирование.', rows);
+}
+
 async function handleBroadcastCallback(ctx) {
   const data = ctx.callbackQuery?.data;
   if (!data?.startsWith('bc_')) return false;
   if (!allowed(ctx)) { await ctx.answerCbQuery('Нет доступа.', {show_alert: true}); return true; }
-  await ctx.answerCbQuery();
+  if (!data.startsWith('bc_delete_')) await ctx.answerCbQuery();
   try {
     if (data === 'bc_home') { await home(ctx); return true; }
     if (data === 'bc_new') {
@@ -82,8 +94,11 @@ async function handleBroadcastCallback(ctx) {
     }
     if (data === 'bc_close') { await db.closeBroadcastEditor(ctx.from.id); await home(ctx); return true; }
     if (data.startsWith('bc_delete_')) {
-      await db.deleteBroadcastDraft(ctx.from.id, data.slice(10));
-      return handleBroadcastCallback({...ctx, callbackQuery: {...ctx.callbackQuery, data: 'bc_drafts_0'}, answerCbQuery: async () => {}});
+      const [id, page] = data.slice(10).split(':');
+      await db.deleteBroadcastDraft(ctx.from.id, id);
+      await ctx.answerCbQuery('Черновик удалён');
+      await showDrafts(ctx, Number(page) || 0);
+      return true;
     }
     if (data.startsWith('bc_runs_') || /^bc_(run|stop|report|reuse|send)_/.test(data)) {
       if (db.startBroadcastRun) await require('./broadcastDelivery').handleDeliveryCallback(ctx);
@@ -91,12 +106,7 @@ async function handleBroadcastCallback(ctx) {
       return true;
     }
     if (data.startsWith('bc_drafts_')) {
-      const page = Math.max(0, Number(data.slice(10)) || 0), drafts = await db.listBroadcastDrafts(ctx.from.id, page);
-      const rows = drafts.map(draft => [button((require('../src/services/broadcastDrafts').readJson(draft.payload).name || date(draft.updated_ms)) + ' · ' + draft.actor_name.slice(0, 20), 'bc_open_' + draft.id), button('🗑', 'bc_delete_' + draft.id)]);
-      if (page) rows.push([button('Предыдущие', 'bc_drafts_' + (page - 1))]);
-      if (drafts.length === 8) rows.push([button('Следующие', 'bc_drafts_' + (page + 1))]);
-      rows.push([button('В рассылку', 'bc_home')]);
-      await show(ctx, 'Черновики. Нажмите выпуск для предпросмотра, затем выберите запуск или редактирование.', rows); return true;
+      await showDrafts(ctx, Math.max(0, Number(data.slice(10)) || 0)); return true;
     }
     if (data.startsWith('bc_open_') || data.startsWith('bc_clone_')) {
       const source = await db.getBroadcastDraft(ctx.from.id, data.slice(data.startsWith('bc_open_') ? 8 : 9));

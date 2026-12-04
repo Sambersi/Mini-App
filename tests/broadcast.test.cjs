@@ -47,3 +47,31 @@ test('broadcast controller denies outsiders and invalidates confirmation before 
   await controller.handleBroadcastCallback(context);
   assert.deepEqual(events, ['invalidate', 'photo']);
 });
+
+test('draft deletion refreshes buttons using the original Telegram context and shows a toast', async t => {
+  const file = require.resolve('../db'), old = require.cache[file], admins = process.env.ADMIN_IDS;
+  process.env.ADMIN_IDS = '10';
+  const events = [];
+  require.cache[file] = {id: file, filename: file, loaded: true, exports: {
+    deleteBroadcastDraft: async (_actor, id) => events.push(['delete', id]),
+    listBroadcastDrafts: async (_actor, page) => {events.push(['list', page]); return [];},
+  }};
+  const controllerFile = require.resolve('../admin/broadcast');
+  delete require.cache[controllerFile];
+  const {handleBroadcastCallback} = require('../admin/broadcast');
+  t.after(() => {
+    if (old) require.cache[file] = old; else delete require.cache[file];
+    delete require.cache[controllerFile];
+    if (admins === undefined) delete process.env.ADMIN_IDS; else process.env.ADMIN_IDS = admins;
+  });
+  const ctx = Object.create({
+    get from() {return {id: 10};},
+    get chat() {return {id: 10, type: 'private'};},
+    get telegram() {return {editMessageText: async (_chat, id) => events.push(['edit', id])};},
+  });
+  ctx.callbackQuery = {data: 'bc_delete_fixture:2', message: {message_id: 42}};
+  ctx.answerCbQuery = async text => events.push(['toast', text]);
+  ctx.reply = async () => assert.fail('The existing list must be edited');
+  await handleBroadcastCallback(ctx);
+  assert.deepEqual(events, [['delete', 'fixture'], ['toast', 'Черновик удалён'], ['list', 2], ['edit', 42]]);
+});
