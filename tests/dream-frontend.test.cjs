@@ -7,7 +7,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  app.get('/api/v2/dream/state',(req,res)=>res.json({...state,serverNow:Date.now()}));
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(fail){fail=false;return res.status(503).json({error:'UNAVAILABLE'});}res.json({success:true});});
  app.get('/v2/pages/play/',(req,res)=>{
-  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|dream-wheel|play)\.js/.test(tag)?tag:'');
+  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|dream-wheel|dream-character|play)\.js/.test(tag)?tag:'');
   res.send(html);
  });
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
@@ -25,6 +25,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
     await browser.screenshot(path.resolve(`temp/game-picker-${width}x${height}.png`));
   }
   await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-submit').disabled");
+  await browser.waitFor('document.querySelector(".dc-character").classList.contains("is-ready")');
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector").length'),6);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-back svg path,.dc-help svg circle").length'),3);
   await browser.evaluate("document.querySelector('[data-sector=\"5\"]').click();document.querySelector('.dc-submit').click()");
@@ -45,6 +46,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
     assert.equal(await browser.evaluate('document.querySelector("#dream").scrollWidth<=window.innerWidth'),true);
     await browser.waitFor('[...document.querySelectorAll(".dc-sector em")].every(e=>e.textContent.includes("807"))');
     assert.equal(await browser.evaluate('(()=>{return [...document.querySelectorAll(".dc-sector em")].every(e=>{const r=e.getBoundingClientRect(),b=e.closest("button").getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1&&r.bottom<=b.bottom&&r.left>=b.left&&r.right<=b.right})})()'),true,'large stakes fit at '+size);
+    assert.equal(await browser.evaluate('(()=>{const h=document.querySelector(".dc-hub").getBoundingClientRect(),s=document.querySelector(".dc-stage").getBoundingClientRect();return h.top>=s.top&&h.bottom<=s.bottom})()'),true,'whole hub visible at '+size);
+    assert.ok(await browser.evaluate('(()=>{const c=document.querySelector(".dc-character").getBoundingClientRect(),w=document.querySelector(".dc-wheel").getBoundingClientRect(),p=DreamCharacter.contact;const x=c.left+c.width*p.x/256-(w.left+w.width/2),y=c.top+c.height*p.y/256-(w.top+w.height/2);return Math.abs(Math.hypot(x,y)-(w.width*.135+2))})()')<1,'cane touches sector edge');
     await browser.screenshot(path.resolve('temp/dream-mobile-'+size.join('x')+'.png'));
   }
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector.has-bet").length'),6);
@@ -54,9 +57,27 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.setViewport({width:375,height:667,mobile:true});
   await browser.waitFor('[...document.querySelectorAll(".dc-sector em")].every(e=>e.textContent.includes("200"))');
   await browser.screenshot(path.resolve('temp/dream-stakes-375x667.png'));
+  assert.deepEqual(await browser.evaluate('DreamCharacter.sample({phase:"BETTING",deadline:15000},0,0)'),{clip:'watch',time:0});
+  assert.deepEqual(await browser.evaluate('DreamCharacter.sample({phase:"BETTING",deadline:15000},15000,0)'),{clip:'launch',time:1.25});
+  assert.deepEqual(await browser.evaluate('DreamCharacter.sample({phase:"SPINNING"},0,0)'),{clip:'launch',time:1.25});
+  await browser.evaluate('document.querySelector(".dc-back").click()');
+  state.phase='BETTING';state.deadline=Date.now()+15000;
+  await browser.evaluate('document.querySelector("#dream-open").click()');
+  await browser.waitFor('document.querySelector(".dc-character").dataset.clip==="watch"');
+  state.deadline=Date.now()+1000;
+  await browser.waitFor('document.querySelector(".dc-character").dataset.clip==="launch"');
   state.phase='SPINNING';state.spinId='2';state.fromAngle=0;state.toAngle=1920;state.deadline=Date.now()+8000;
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-hub")).transform'), 'none');
+  await browser.waitFor('document.querySelector(".dc-character").dataset.clip==="launch"');
+  assert.ok(await browser.evaluate('Number(document.querySelector(".dc-character").dataset.frame)')>=75);
+  await browser.evaluate('(()=>{const a=document.querySelector(".dc-disc").getAnimations()[0];a.pause();a.currentTime=0})()');
+  await browser.waitFor('document.querySelector(".dc-character").dataset.frame==="75"');
+  await browser.screenshot(path.resolve('temp/dream-character-contact.png'));
+  await browser.evaluate('document.querySelector(".dc-back").click()');
+  state.deadline=Date.now()+5500;
+  await browser.evaluate('document.querySelector("#dream-open").click()');
+  await browser.waitFor('document.querySelector(".dc-character").dataset.clip==="idle"');
   state.phase='WAITING';state.toAngle=120;
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===0');
   for(const index of [0,6,7,26,53]){
