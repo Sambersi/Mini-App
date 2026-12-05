@@ -60,6 +60,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       if (input.action === 'edit' && Number(offer.filled)) fail('OFFER_ALREADY_FILLED');
     }
     const side = offer?.side || input.side;
+    if (side !== 'sell' && input.action !== 'cancel') fail('BUY_ORDERS_DISABLED');
     if (!['sell', 'buy'].includes(side)) fail('MARKET_REQUEST_INVALID');
     const skinId = String(offer?.skin_id || integer(input.skinId, {zero: false}));
     const asset = input.action === 'accept' || input.action === 'cancel' ? offer.asset : input.asset;
@@ -160,7 +161,10 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
             const inserted = await runtime.execute('INSERT INTO skin_market_offers(owner_id,side,skin_id,instance_id,asset,price,quantity,remaining,reserved_amount,created_ms,updated_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
               [String(actorId), value.side, value.skinId, value.instanceId, value.asset, value.price, value.quantity, value.quantity, value.side === 'buy' ? value.reserve : '0', now(), now()]);
             value.offerId = String(inserted.lastInsertRowid);
-            if (value.side === 'sell') await runtime.execute("UPDATE user_skins SET state='reserved',reserved_by=? WHERE id=?", [value.offerId, value.instanceId]);
+            if (value.side === 'sell') {
+              await runtime.execute("UPDATE user_skins SET state='reserved',reserved_by=? WHERE id=?", [value.offerId, value.instanceId]);
+              await clearMissingActive(connection(), actorId, value.skinId);
+            }
           } else {
             await runtime.execute('UPDATE skin_market_offers SET asset=?,price=?,quantity=?,remaining=?,reserved_amount=?,revision=revision+1,updated_ms=? WHERE id=?', [value.asset, value.price, value.quantity, value.quantity, value.side === 'buy' ? value.reserve : '0', now(), value.offerId]);
           }
@@ -185,7 +189,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       });
     },
     async listSkinMarketOffers(actorId, filters = {}) {
-      const params = [], where = [];
+      const params = [], where = ["o.side='sell'"];
       if (filters.mine === '1') {where.push('o.owner_id=?'); params.push(String(actorId));}
       else {where.push("o.state='open'", 's.market_enabled=1', "(o.asset='PF' AND o.price BETWEEN r.pf_min AND r.pf_max OR o.asset='DF' AND o.price BETWEEN r.df_min AND r.df_max)");}
       if (filters.mine !== '1') {
@@ -195,9 +199,10 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       for (const [field, column] of [['side', 'o.side'], ['skinId', 'o.skin_id'], ['asset', 'o.asset'], ['rarity', 's.rarity'], ['serial', 'u.serial_number']]) {
         if (filters[field]) {where.push(column + '=?'); params.push(filters[field]);}
       }
+      if (filters.mine === '1' && filters.state === 'open') where.push("o.state='open'");
       if (filters.min) {where.push('o.price>=?'); params.push(integer(filters.min));}
       if (filters.max) {where.push('o.price<=?'); params.push(integer(filters.max));}
-      const order = {cheap: 'o.price ASC,o.id DESC', expensive: 'o.price DESC,o.id DESC'}[filters.sort] || 'o.id DESC';
+      const order = {cheap: 'o.price ASC,o.id DESC', expensive: 'o.price DESC,o.id DESC', old: 'o.created_ms ASC,o.id ASC'}[filters.sort] || 'o.created_ms DESC,o.id DESC';
       const offset = Math.min(100000, Math.max(0, Math.trunc(Number(filters.page) || 0))) * 20;
       const rows = await runtime.many("SELECT o.*,s.name,s.rarity,s.file_name,s.description,s.issue_limit,s.issued_count,u.serial_number,p.numeric_id AS owner_game_id,p.display_name AS owner_name FROM skin_market_offers o JOIN skins s ON s.id=o.skin_id JOIN skin_rarity_settings r ON r.rarity=s.rarity LEFT JOIN user_skins u ON u.id=o.instance_id LEFT JOIN players p ON p.telegram_id=o.owner_id WHERE " + where.join(' AND ') + ' ORDER BY ' + order + ' LIMIT 21 OFFSET ' + offset, params);
       return {items: rows.slice(0, 20).map(row => {const result = {...row, own: row.owner_id === String(actorId)}; delete result.owner_id; return result;}), hasMore: rows.length > 20, control: await runtime.one('SELECT paused FROM skin_market_control WHERE id=1')};
@@ -207,9 +212,11 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       if (!offer) fail('OFFER_CLOSED');
       const skin = await runtime.one('SELECT * FROM skins WHERE id=?', [offer.skin_id]);
       const owner = await runtime.one('SELECT numeric_id,display_name FROM players WHERE telegram_id=?', [offer.owner_id]);
+      const sales = await runtime.one('SELECT COUNT(*) AS total FROM skin_market_trades WHERE seller_id=?', [offer.owner_id]);
       const instance = offer.instance_id ? await runtime.one('SELECT serial_number FROM user_skins WHERE id=?', [offer.instance_id]) : null;
       const result = {...offer, own: offer.owner_id === String(actorId), skin, serial: instance?.serial_number, owner: {id: owner?.numeric_id, name: owner?.display_name || 'Игрок'}, fee: String(feeFor(offer.price, offer.asset))};
       delete result.owner_id;
+      result.sellerSales = String(sales.total);
       return result;
     },
     async getSkinMarketAccount(actorId, {before = '9223372036854775807', appealsBefore = '9223372036854775807'} = {}) {

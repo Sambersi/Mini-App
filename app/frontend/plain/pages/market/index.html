@@ -7,12 +7,13 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261202-3">
-  <link rel="stylesheet" href="market.css?v=20261205-1">
+  <link rel="stylesheet" href="market.css?v=20261205-4">
 </head>
 <body>
 <div class="mobile-screen" data-page="market">
   <main class="scroll-content market-workspace">
-    <header class="market-heading"><h1>Рынок</h1><button id="market-mine" type="button">Мои</button></header>
+    <header class="market-heading"><button id="market-menu-toggle" type="button" aria-expanded="false" aria-controls="market-menu">☰</button><h1>Рынок</h1></header>
+    <aside id="market-menu" hidden><button id="market-inventory" type="button">Мои скины</button><button id="market-mine" type="button">Мои сделки и обращения</button><button id="market-demo" type="button">Пример расположения</button></aside>
     <p id="market-status" role="status" aria-live="polite"></p>
     <nav class="market-modes" aria-label="Режим рынка"><button id="market-buy" type="button" aria-pressed="true">Купить</button><button id="market-sell" type="button" aria-pressed="false">Продать</button></nav>
     <form id="market-filters">
@@ -22,12 +23,13 @@
       <input id="market-min" inputmode="numeric" placeholder="Цена от" aria-label="Минимальная цена">
       <input id="market-max" inputmode="numeric" placeholder="Цена до" aria-label="Максимальная цена">
       <input id="market-serial" placeholder="Серийный номер" aria-label="Серийный номер">
-      <select id="market-sort" aria-label="Сортировка"><option value="new">Новые</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select>
+      <select id="market-sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select>
       <button type="submit">Применить</button>
     </form>
     <div id="market-list"></div>
     <nav id="market-pages" aria-label="Страницы рынка"></nav>
-    <button id="market-create" type="button">Создать заявку на покупку</button>
+    <button id="market-create" type="button" hidden>Создать объявление</button>
+    <button id="market-sales" type="button" hidden>История продаж</button>
     <section id="market-detail" hidden aria-label="Карточка предложения"></section>
   </main>
   <nav class="bottom-nav glass-card">
@@ -40,6 +42,6 @@
 </div>
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="market.js?v=20261205-1"></script>
+<script data-cfasync="false" src="market.js?v=20261205-4"></script>
 </body>
 </html>

@@ -23,3 +23,19 @@
 .market-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .market-trade { border-top: 1px solid #666; padding: 12px 0; }
 body.market-detail-open { overflow: hidden; }
+[data-rarity="ORDINARY"] { --rarity:#75b8ff; }
+[data-rarity="EPIC"] { --rarity:#c497ff; }
+[data-rarity="LEGENDARY"] { --rarity:#ffce56; }
+[data-rarity="EXCLUSIVE"] { --rarity:#54eadc; }
+[data-rarity="EXCLUSIVE+"] { --rarity:#ff83bd; }
+p[data-rarity] { color:var(--rarity); }
+.market-offer[data-rarity],.market-trade[data-rarity] { border-color:var(--rarity); }
+#market-menu { position:fixed; left:0; top:0; bottom:80px; z-index:90; width:240px; max-width:80vw; background:#20192c; padding:90px 16px 16px; box-shadow:4px 0 18px #0008; }
+#market-menu button { display:block; width:100%; margin:12px 0; }
+.market-heading { position:relative; z-index:91; }
+[hidden] { display:none !important; }
+option[value="ORDINARY"] { color:#75b8ff; }
+option[value="EPIC"] { color:#c497ff; }
+option[value="LEGENDARY"] { color:#ffce56; }
+option[value="EXCLUSIVE"] { color:#54eadc; }
+option[value="EXCLUSIVE+"] { color:#ff83bd; }

@@ -11,13 +11,13 @@ function createSkinCatalog(runtime, {runTransaction}) {
   const executor = () => runtime.currentExecutor();
   return {
     async getSelectedSkinInstance(playerId) {
-      const row = await runtime.one("SELECT u.id FROM player_preferences p JOIN user_skins u ON u.user_id=p.player_id AND u.skin_id=p.selected_skin_id AND u.state<>'destroyed' WHERE p.player_id=? ORDER BY CASE WHEN u.id=p.selected_instance_id THEN 0 ELSE 1 END,u.id LIMIT 1", [String(playerId)]);
+      const row = await runtime.one("SELECT u.id FROM player_preferences p JOIN user_skins u ON u.user_id=p.player_id AND u.skin_id=p.selected_skin_id AND u.state='owned' WHERE p.player_id=? ORDER BY CASE WHEN u.id=p.selected_instance_id THEN 0 ELSE 1 END,u.id LIMIT 1", [String(playerId)]);
       return row ? String(row.id) : null;
     },
     async selectSkinInstance(playerId, instanceId) {
       return runTransaction(async () => {
         if (!await runtime.one('SELECT telegram_id FROM players WHERE telegram_id=? AND archived_at_ms IS NULL FOR UPDATE', [String(playerId)])) fail('PLAYER_MISSING');
-        const instance = await runtime.one("SELECT id,skin_id FROM user_skins WHERE id=? AND user_id=? AND state<>'destroyed' FOR UPDATE", [integer(instanceId, {zero: false}), String(playerId)]);
+        const instance = await runtime.one("SELECT id,skin_id FROM user_skins WHERE id=? AND user_id=? AND state='owned' FOR UPDATE", [integer(instanceId, {zero: false}), String(playerId)]);
         if (!instance) fail('SKIN_NOT_OWNED');
         await runtime.execute('UPDATE player_preferences SET selected_skin_id=?,selected_instance_id=? WHERE player_id=?', [instance.skin_id, instance.id, String(playerId)]);
         await skinAudit(executor(), {actor: playerId, action: 'activate', entity: 'instance', id: instance.id});

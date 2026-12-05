@@ -34,7 +34,7 @@ function createSkinMarketAdministration(runtime, {runTransaction, mutex, execute
       authorizeSkinAdmin(actor);
       const cursor = integer(before);
       const queries = {
-        offers: 'SELECT * FROM skin_market_offers WHERE id<? ORDER BY id DESC LIMIT 50',
+        offers: "SELECT * FROM skin_market_offers WHERE side='sell' AND id<? ORDER BY id DESC LIMIT 50",
         trades: 'SELECT * FROM skin_market_trades WHERE id<? ORDER BY id DESC LIMIT 50',
         appeals: 'SELECT * FROM skin_market_appeals WHERE id<? ORDER BY id DESC LIMIT 50',
         restrictions: 'SELECT b.*,b.player_id AS id FROM skin_market_restrictions b WHERE CAST(b.player_id AS UNSIGNED)<? ORDER BY CAST(b.player_id AS UNSIGNED) DESC LIMIT 50',
@@ -90,6 +90,8 @@ function createSkinMarketAdministration(runtime, {runTransaction, mutex, execute
     async runSkinMarketCleanup() {
       return runTransaction(async () => {
         await mutex();
+        const bids = await runtime.many("SELECT * FROM skin_market_offers WHERE side='buy' AND state='open' ORDER BY id LIMIT 100 FOR UPDATE");
+        for (const bid of bids) await cancel(bid, 'system', 'buy_orders_disabled', 'retire-bid:' + bid.id);
         const job = await runtime.one("SELECT * FROM skin_market_cleanup_jobs WHERE state='pending' ORDER BY id LIMIT 1 FOR UPDATE");
         if (!job) return {processed: 0};
         const count = await cleanupBatch(job.actor_id);

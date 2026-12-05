@@ -31,9 +31,11 @@ function formatMySkinsMessage(skin, currentIndex, totalSkins, isSelected) {
 }
 
 // Клавиатура для "мои скины"
-function createMySkinsKeyboard(currentIndex, totalSkins, isSelected, instanceId) {
+function createMySkinsKeyboard(currentIndex, totalSkins, isSelected, instanceId, state) {
   const actionButtons = [];
-  if (isSelected) {
+  if (state === 'reserved') {
+    actionButtons.push(Markup.button.callback('🔒 Выставлен на продажу', 'already_selected'));
+  } else if (isSelected) {
     actionButtons.push(Markup.button.callback('✅ Уже активен', 'already_selected'));
   } else {
     actionButtons.push(Markup.button.callback('✅ Применить', `apply_skin_${currentIndex}_${instanceId}`));
@@ -87,7 +89,7 @@ async function handleMySkins(ctx) {
       const keyboard = createMySkinsKeyboard(
           session.mySkinsState.currentSkinIndex,
           userSkins.length,
-          isSelected, skin.instance_id
+          isSelected, skin.instance_id, skin.state
       );
 
       const imagePath = path.join(__dirname, '../images', skin.file_name);
@@ -153,7 +155,7 @@ async function handleMySkinsNavigation(ctx) {
       isSelected
     );
 
-    const keyboard = createMySkinsKeyboard(newIndex, userSkins.length, isSelected, skin.instance_id);
+    const keyboard = createMySkinsKeyboard(newIndex, userSkins.length, isSelected, skin.instance_id, skin.state);
 
     const imagePath = path.join(__dirname, '../images', skin.file_name);
 
@@ -216,7 +218,7 @@ async function handleApplySkin(ctx) {
 
     const isSelected = true; // Теперь этот скин активен
     const message = formatMySkinsMessage(skin, currentIndex, userSkins.length, isSelected);
-    const keyboard = createMySkinsKeyboard(currentIndex, userSkins.length, isSelected, skin.instance_id);
+    const keyboard = createMySkinsKeyboard(currentIndex, userSkins.length, isSelected, skin.instance_id, skin.state);
 
     const imagePath = path.join(__dirname, '../images', skin.file_name);
     await ctx.editMessageMedia(

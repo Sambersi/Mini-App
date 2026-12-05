@@ -130,7 +130,7 @@ window.SkinMarketAdmin = (() => {
       }
       render(data);
     }
-    for (const [label, work] of [['Обзор', overview], ['Допущенные скины и пороги', () => SkinAdmin.mount(body, {request, status, market: true})], ['Объявления и заявки', () => table('offers')], ['Сделки', () => table('trades')], ['Ограничения', restrictions], ['Обращения', () => table('appeals')], ['Журнал', () => audit()], ['Фоновые задачи', () => table('jobs')], ['Уведомления', () => table('notifications')]]) toolbar.append(act(label, work));
+    for (const [label, work] of [['Обзор', overview], ['Допущенные скины и пороги', () => SkinAdmin.mount(body, {request, status, market: true})], ['\u041e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u044f', () => table('offers')], ['Сделки', () => table('trades')], ['Ограничения', restrictions], ['Обращения', () => table('appeals')], ['Журнал', () => audit()], ['Фоновые задачи', () => table('jobs')], ['Уведомления', () => table('notifications')]]) toolbar.append(act(label, work));
     await overview();
   }
   return {mount};

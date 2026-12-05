@@ -18,7 +18,7 @@ test('mobile skin market shows thumbnails, detail, quote, edit and reserved inst
   app.get('/api/v2/skin-market/account', (_, res) => res.json({reserves: [], appeals: [], trades: []}));
   app.use('/v2', createPlainFrontendRouter(path.resolve('app/frontend/plain')));
   const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  t.after(() => new Promise(resolve => {server.closeAllConnections();server.close(resolve);}));
   const browser = await openBrowser({blockedUrls: ['*telegram.org/*']}); t.after(() => browser.close());
   const click = label => browser.evaluate(`(() => {const detail=document.getElementById('market-detail'), scope=detail&&!detail.hidden?detail:document; const button=[...scope.querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(label)}); if(!button)throw Error('Button missing');button.click();})()`);
   await browser.navigate('http://127.0.0.1:' + server.address().port + '/v2/pages/market/');
@@ -27,7 +27,7 @@ test('mobile skin market shows thumbnails, detail, quote, edit and reserved inst
   assert.equal(await browser.evaluate('document.querySelector(".market-offer skin")'), null);
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
   await click('Открыть'); await browser.waitFor('!document.getElementById("market-detail").hidden');
-  assert.equal(await browser.evaluate('document.querySelector("#market-detail img").naturalWidth>90'), true);
+  await browser.waitFor('document.querySelector("#market-detail img").naturalWidth>90');
   await click('Купить'); await browser.waitFor('document.querySelector("#market-detail h2").textContent==="Подтверждение"');
   assert.equal(requests.some(req => req.quoteId), false);
   assert.match(await browser.evaluate('document.getElementById("market-detail").textContent'), /3 DF/);
@@ -37,14 +37,19 @@ test('mobile skin market shows thumbnails, detail, quote, edit and reserved inst
   await click('Открыть'); await browser.waitFor('!![...document.querySelectorAll("#market-detail button")].find(b=>b.textContent==="Редактировать")');
   await click('Редактировать'); await browser.waitFor('!!document.querySelector("#market-detail form")');
   assert.equal(await browser.evaluate('document.querySelector("#market-detail select").disabled'), true);
-  await click('Назад'); offer.own = false; offer.side = 'buy';
-  await click('Продать'); await click('Открыть');
-  await browser.waitFor('!![...document.querySelectorAll("#market-detail button")].find(b=>b.textContent==="Продать по заявке")');
-  assert.deepEqual(await browser.evaluate('[...document.querySelector("#market-detail select").options].map(o=>o.value)'), ['91']);
-  await click('Продать по заявке'); await browser.waitFor('document.querySelector("#market-detail h2").textContent==="Подтверждение"');
-  assert.equal(requests.at(-1).instanceId, '91');
-  await click('Назад');
+  await browser.evaluate('document.getElementById("market-detail").hidden=true;document.getElementById("market-sell").click()');
+  await browser.waitFor('!document.getElementById("market-create").hidden');
+  assert.equal(await browser.evaluate('document.getElementById("market-sales").hidden'), false);
+  await browser.evaluate('document.getElementById("market-buy").click()');
+  assert.equal(await browser.evaluate('document.getElementById("market-create").hidden'), true);
   await browser.screenshot(path.resolve('temp/skin-market-mobile.png'));
+  await browser.navigate('http://127.0.0.1:' + server.address().port + '/v2/pages/market/?demo=1');
+  await browser.waitFor('document.querySelectorAll(".market-offer").length===4');
+  assert.equal(await browser.evaluate('document.getElementById("market-create").hidden'),true);
+  await browser.evaluate('document.getElementById("market-rarity").value="EPIC";document.getElementById("market-filters").requestSubmit()');
+  await browser.waitFor('document.querySelectorAll(".market-offer").length===1');
+  assert.equal(await browser.evaluate('document.querySelector(".market-offer").dataset.rarity'),'EPIC');
+  await browser.screenshot(path.resolve('temp/skin-market-demo.png'));
 });
 
 test('technical skin forms share the existing workspace and submit exact catalogue settings', {skip: !findChrome()}, async t => {
@@ -58,7 +63,7 @@ test('technical skin forms share the existing workspace and submit exact catalog
   app.get('/api/admin/tech/skins/market/overview', (_, res) => res.json({control: {paused: 1}, reserves: [], totals: [], jobs: []}));
   app.get('/skin-assets/fixture.png', (_, res) => res.sendFile(path.resolve('images/promo_fat.png')));
   app.use('/v2', createPlainFrontendRouter(path.resolve('app/frontend/plain')));
-  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve)); t.after(() => new Promise(resolve => server.close(resolve)));
+  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve)); t.after(() => new Promise(resolve => {server.closeAllConnections();server.close(resolve);}));
   const browser = await openBrowser({blockedUrls: ['*telegram.org/*'], initScript: 'window.confirm=()=>true; window.Telegram={WebApp:{ready(){},expand(){},initData:"fixture",initDataUnsafe:{user:{id:1234}}}};'}); t.after(() => browser.close());
   await browser.navigate('http://127.0.0.1:' + server.address().port + '/v2/pages/admin/');
   await browser.waitFor('document.readyState==="complete" && !!document.getElementById("tech-password")');

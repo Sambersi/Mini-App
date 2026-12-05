@@ -45,8 +45,8 @@ async function destroySkin(connection, {playerId, skinId, instanceId, actor = pl
 }
 
 async function clearMissingActive(connection, playerId, skinId) {
-  await connection.execute("UPDATE player_preferences p SET selected_instance_id=NULL WHERE p.player_id=? AND NOT EXISTS (SELECT 1 FROM user_skins u WHERE u.id=p.selected_instance_id AND u.user_id=p.player_id AND u.state<>'destroyed')", [String(playerId)]);
-  await connection.execute("UPDATE player_preferences SET selected_skin_id=NULL WHERE player_id=? AND selected_skin_id=? AND NOT EXISTS (SELECT 1 FROM user_skins WHERE user_id=? AND skin_id=? AND state<>'destroyed')", [String(playerId), skinId, String(playerId), skinId]);
+  await connection.execute("UPDATE player_preferences p SET selected_instance_id=NULL WHERE p.player_id=? AND NOT EXISTS (SELECT 1 FROM user_skins u WHERE u.id=p.selected_instance_id AND u.user_id=p.player_id AND u.state='owned')", [String(playerId)]);
+  await connection.execute("UPDATE player_preferences SET selected_skin_id=NULL WHERE player_id=? AND selected_skin_id=? AND NOT EXISTS (SELECT 1 FROM user_skins WHERE user_id=? AND skin_id=? AND state='owned')", [String(playerId), skinId, String(playerId), skinId]);
 }
 
 async function retirePlayerSkins(connection, playerId, actor, key) {
