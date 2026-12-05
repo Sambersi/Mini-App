@@ -29,6 +29,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-back svg path,.dc-help svg circle").length'),3);
   await browser.evaluate("document.querySelector('[data-sector=\"5\"]').click();document.querySelector('.dc-submit').click()");
   await browser.waitFor("!sessionStorage.getItem('dream-pending')",10000);assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].sector,5);
+  state.bets=[1,2,5,10,20,40].map(sector=>({sector,amount:'9223372036854775807'}));
   state.multiplier='14';state.phase='MULTIPLIER';state.deadline=Date.now()+3500;
   await browser.waitFor("document.querySelector('.dc-submit').disabled && document.querySelector('[data-sector=\"5\"] small').textContent.includes('71')");
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true);
@@ -42,8 +43,17 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
     await browser.waitFor('document.querySelector(".dc-wheel").clientWidth > 100');
     assert.equal(await browser.evaluate('document.querySelector("#dream").scrollHeight<=document.querySelector("#dream").clientHeight+1'),true,'no vertical scrolling at '+size);
     assert.equal(await browser.evaluate('document.querySelector("#dream").scrollWidth<=window.innerWidth'),true);
+    await browser.waitFor('[...document.querySelectorAll(".dc-sector em")].every(e=>e.textContent.includes("807"))');
+    assert.equal(await browser.evaluate('(()=>{return [...document.querySelectorAll(".dc-sector em")].every(e=>{const r=e.getBoundingClientRect(),b=e.closest("button").getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1&&r.bottom<=b.bottom&&r.left>=b.left&&r.right<=b.right})})()'),true,'large stakes fit at '+size);
     await browser.screenshot(path.resolve('temp/dream-mobile-'+size.join('x')+'.png'));
   }
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector.has-bet").length'),6);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-cell[data-value=m2] text").getAttribute("fill")'), '#16111f');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-cell[data-value=m7] rect").getAttribute("stroke-width")'), '3');
+  state.bets=[1,2,5,10,20,40].map(sector=>({sector,amount:'200000000'}));
+  await browser.setViewport({width:375,height:667,mobile:true});
+  await browser.waitFor('[...document.querySelectorAll(".dc-sector em")].every(e=>e.textContent.includes("200"))');
+  await browser.screenshot(path.resolve('temp/dream-stakes-375x667.png'));
   state.phase='SPINNING';state.spinId='2';state.fromAngle=0;state.toAngle=1920;state.deadline=Date.now()+8000;
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-hub")).transform'), 'none');
