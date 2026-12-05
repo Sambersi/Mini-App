@@ -33,6 +33,8 @@ module.exports = function createTechPanel({ notify, mainAdmin }) {
     if (!(await db.logFinance(entry)).success) throw new Error('TECH_AUDIT_FAILED');
   };
 
+  router.get('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);res.json(await db.getWalletLimits());}));
+  router.put('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);try{res.json(await db.saveWalletLimits(req.auth.userId,req.body||{}));}catch(e){res.status(e.code==='SETTINGS_CHANGED'?409:400).json({error:e.code});}}));
   router.get('/wheel-settings', route(async (req, res) => {
     if (req.auth.userId !== mainAdmin) return res.sendStatus(403);
     res.json(await db.getWebWheelSettings());

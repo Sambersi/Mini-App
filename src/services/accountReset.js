@@ -10,7 +10,8 @@ async function hasPendingBets(runtime,id){
     "SELECT b.id FROM double_bet_operations o JOIN double_bets_log b ON b.id=o.bet_id WHERE b.user_id=? AND b.payout_status='pending' LIMIT 1",[id]);
   const activeDice=await runtime.one(
     'SELECT o.bet_id FROM dice_bet_operations o JOIN dice_runtime_rounds r USING (round_id) WHERE o.player_id=? AND r.result_json IS NULL LIMIT 1',[id]);
-  return Boolean(activeDouble||activeDice);
+  const dream=await runtime.one('SELECT id FROM dream_bets WHERE player_id=? AND settled=0 LIMIT 1',[id]);
+  return Boolean(activeDouble||activeDice||dream);
 }
 
 function createAccountReset(runtime,{inventory,playerState,runTransaction}){

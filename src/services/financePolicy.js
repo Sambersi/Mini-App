@@ -2,13 +2,16 @@
 
 const { stakePattern, scaleStakeMatch } = require('../../utils/parseStake');
 
+const limitContext = new (require('node:async_hooks').AsyncLocalStorage)();
+const withWalletLimits = (limits, work) => limitContext.run(limits, work);
 const CARD_LIMITS = [10000000,12000000,14000000,16000000,18000000,20000000,22000000,24000000,26000000,28000000,30000000,32000000,34000000,36000000,38000000,40000000,42000000,44000000,44000000,45000000];
 const fail = code => { throw Object.assign(new Error(code), { code }); };
 function cardLimit(level) { return BigInt(CARD_LIMITS[Number(level) - 1] || CARD_LIMITS[0]); }
 // Effective old storage limits, rather than the larger instruction text. The
 // old discrepancy could silently discard the excess after a full debit.
 function mainLimit(level) {
-  return level >= 20 ? 200000000n : level >= 15 ? 185000000n : level >= 10 ? 175000000n : 140000000n;
+  const limits = limitContext.getStore() || ['140000000','175000000','185000000','200000000'];
+  return BigInt(limits[level >= 20 ? 3 : level >= 15 ? 2 : level >= 10 ? 1 : 0]);
 }
 function parseAmount(text) {
   if (typeof text !== 'string') fail('AMOUNT_INVALID');
@@ -43,4 +46,4 @@ function financePolicy({ kind, sender, recipient, senderBan, recipientBan, nowSe
   return cardLimit(recipient.account_level);
 }
 
-module.exports = { cardLimit, mainLimit, parseAmount, isBanned, financePolicy };
+module.exports = { withWalletLimits, cardLimit, mainLimit, parseAmount, isBanned, financePolicy };

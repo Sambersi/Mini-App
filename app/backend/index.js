@@ -89,6 +89,9 @@ app.delete('/api/admin/session', techAccess.authorize, (req, res) => {
   res.sendStatus(204);
 });
 app.use('/api/admin/logs', techAccess.authorize);
+app.use('/api/v2/dream', require('./dreamRoutes')(require('../../db')));
+let dreamTick=false;
+setInterval(async()=>{if(dreamTick)return;dreamTick=true;try{await require('../../db').advanceDream();}catch(e){console.error('[DREAM]',e.code||'FAILED');}finally{dreamTick=false;}},250).unref();
 app.use('/api/v2/skin-market', require('./skinRoutes').createSkinMarketRouter(require('../../db')));
 app.use('/api/admin/tech/skins', techAccess.authorize, require('./skinRoutes').createSkinAdminRouter(require('../../db')));
 app.get('/skin-assets/:file', (req,res)=>{

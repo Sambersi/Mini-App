@@ -344,6 +344,26 @@ const TechDetail = (() => {
     target.append(section);
   }
 
+  async function editWalletLimits() {
+    const detail = TechDetail.open('Лимиты кошелька PF', 'Загрузка…');
+    try {
+      const settings = await request('wallet-limits');
+      if (TechDetail.current() !== detail) return;
+      detail.replaceChildren(element('p', 'Общие лимиты всех режимов. Выплата сверх лимита сгорает. Снижение лимита не списывает имеющийся баланс.'));
+      const labels = ['Уровни карты 1–9', 'Уровни карты 10–14', 'Уровни карты 15–19', 'Уровень карты 20'];
+      const fields = settings.limits.map((amount, index) => {
+        const row = field(labels[index] + ', PF', 'limit' + index, { numeric: true, max: 18 });
+        row.querySelector('input').value = amount;
+        return row;
+      });
+      detail.append(form(fields, 'Сохранить', values => confirmed('Изменить общие лимиты кошелька', '', async () => {
+        await request('wallet-limits', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: settings.version, limits: settings.limits.map((_, i) => values['limit' + i]) }) });
+        status('Лимиты сохранены.');
+        await editWalletLimits();
+      })));
+    } catch { detail.textContent = 'Не удалось загрузить или сохранить лимиты.'; }
+  }
+
   async function editWheels() {
     const detail = TechDetail.open('Бонусные колёса', 'Загрузка…');
     try {

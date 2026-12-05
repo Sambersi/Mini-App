@@ -20,6 +20,7 @@ function createDatabaseRuntime(pool){
           await require('./migrate').applySkinCatalogMigration(connection);
           await require('./migrate').applySkinMarketMigration(connection);
           await require('./migrate').applySkinAdministrationMigration(connection);
+          await require('./migrate').applyDreamMigration(connection);
         }
         finally{connection.release();}
       }
@@ -47,7 +48,10 @@ function createDatabaseRuntime(pool){
         try{const value=await work();await active.connection.query('RELEASE SAVEPOINT '+name);return value;}
         catch(error){await active.connection.query('ROLLBACK TO SAVEPOINT '+name);await active.connection.query('RELEASE SAVEPOINT '+name);throw error;}
       }
-      return withTransaction(pool,c=>context.run({connection:c},work));
+      return withTransaction(pool, async c => {
+        const [[settings]] = await c.execute('SELECT limits_json FROM wallet_limit_settings WHERE id=1');
+        return require('../services/financePolicy').withWalletLimits(JSON.parse(settings.limits_json), () => context.run({connection:c},work));
+      });
     },
     currentExecutor(){return connection();},
     inTransaction(){return Boolean(context.getStore());},

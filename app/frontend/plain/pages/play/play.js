@@ -1,4 +1,53 @@
-// Страница «играть»: заглушка, данные загружаются в profile.js
-document.addEventListener('DOMContentLoaded', () => {
-    // Логика страницы (если понадобится)
-  });
+(() => {
+ 'use strict';
+ const colors={1:'#ffe071',2:'#62baff',5:'#dc76f4',10:'#62ffc1',20:'#ffac50',40:'#ff638f',m2:'#d4d0df',m7:'#ffce42'};
+ const root=document.createElement('section');root.id='dream';root.hidden=true;
+ root.innerHTML=`<div class="dc-inner"><header class="dc-head"><button class="dc-back" aria-label="Назад">←</button><h1>Dream Catcher</h1><button class="dc-help" aria-label="Правила">?</button><div class="dc-balance dc-glass"><img src="../../icons/PF.svg" alt="PF"><span id="dc-balance">—</span></div></header><div class="dc-history dc-glass"><b>История</b><div id="dc-history" style="display:flex;gap:5px"></div></div><div class="dc-stage"><div class="dc-disc"></div><div class="dc-pointer"></div><div class="dc-mult dc-glass">Множитель<br>не активирован</div><div class="dc-legend dc-glass">⚪ 2x Множитель<br>🟡 7x Множитель</div></div><div class="dc-status dc-glass"><strong id="dc-title">Подключение…</strong><small id="dc-subtitle"></small></div><div class="dc-sectors">${[1,2,5,10,20,40].map(x=>`<button class="dc-sector" data-sector="${x}" style="--dc:${colors[x]}" aria-pressed="${x===1}"><strong>${x}x</strong><small>Выплата x${x+1}</small><em></em></button>`).join('')}</div><div class="dc-controls dc-glass"><div class="dc-amount"><button data-change="minus" aria-label="Уменьшить">−</button><input id="dc-amount" type="text" inputmode="numeric" aria-label="Сумма ставки PF" value="1000"><button data-change="plus" aria-label="Увеличить">+</button></div><div class="dc-actions"><button data-change="double">X2</button><button data-change="half">Разделить</button><button data-change="min">Мин</button><button data-change="max">Макс</button></div><button class="dc-submit" disabled>Поставить</button><div class="dc-message" role="status"></div></div></div><div class="dc-rules" hidden><article><h2>Dream Catcher</h2><p>54 равных сектора: 1x — 23, 2x — 15, 5x — 7, 10x — 4, 20x — 2, 40x — 1. Ещё два сектора — множители 2x (серебро) и 7x (золото). Каждый сектор выпадает независимо с вероятностью 1/54.</p><p>Первая ставка запускает общий таймер 15 секунд. Ставка от 100 до 500 000 PF списывается сразу. Можно добавлять ставки на несколько чисел. Отмены нет. После таймера ставки закрыты до следующего раунда.</p><p>Полная выплата = выигравшая ставка × (число × накопленный множитель + 1). Проигравшие ставки не возвращаются.</p><p>Бонусы 2x и 7x перемножаются, сохраняют ставки и через 3,5 секунды запускают новое вращение. Число множителей не ограничено. Вращение длится 8 секунд.</p><p>Действует общий лимит кошелька по уровню карты. Часть выплаты сверх лимита сгорает. Настройки доступны в техпанели. Закрытие приложения не отменяет ставку или выплату.</p><p>Теоретический RTP до лимита кошелька: 1x — 95,34%; 2x — 95,51%; 5x — 91,24%; 10x — 96,58%; 20x — 92,74%; 40x — 90,81%.</p><button>Понятно</button></article></div>`;
+ document.body.append(root);
+ const $=s=>root.querySelector(s),fmt=x=>BigInt(x).toLocaleString('ru-RU');
+ let connected=false,current=null,sector=1,pending=null,busy=false,timer=null,offset=0,animation=null,lastSpin=null,lastPhase=null;
+ const amount=()=>Math.min(500000,Math.max(100,Math.floor(Number($('#dc-amount').value.replace(/\s/g,''))||100)));
+ const message=text=>$('.dc-message').textContent=text;
+ const errors={DREAM_CLOSED:'Ставки закрыты или раунд изменился.',INSUFFICIENT_FUNDS:'Недостаточно PF.',PLAYER_BANNED:'Игровой доступ ограничен.',DREAM_INVALID:'Проверьте сумму ставки.'};
+ async function request(path,options){const r=await fetch('/api/v2/dream/'+path,options);const data=await r.json();if(!r.ok)throw Object.assign(new Error(data.error),{code:data.error});return data;}
+ function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Ставки: '+left+' сек.','Выберите сектор и сумму PF'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Следующее вращение через '+left+' сек.'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=l[1];$('.dc-submit').disabled=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;}
+ function render(s){
+ connected=true;current=s;offset=s.serverNow-Date.now();$('#dc-balance').textContent=fmt(s.balance);
+ const mult=BigInt(s.multiplier);$('.dc-mult').textContent=mult===1n?'Множитель не активирован':'Множитель ×'+fmt(mult);
+ for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector);b.querySelector('small').textContent='Выплата x'+fmt(BigInt(x)*mult+1n);const total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);b.querySelector('em').textContent=total?'Ваша ставка: '+fmt(total)+' PF':'';}
+ $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).replace('m','')+'x';el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
+ if(s.spinId!==lastSpin||s.phase!==lastPhase){
+  animation?.cancel();const disc=$('.dc-disc');
+  if(s.phase==='SPINNING'){
+   const progress=Math.max(0,Math.min(1,1-(s.deadline-s.serverNow)/8000));
+   animation=disc.animate([{transform:'rotate('+s.fromAngle+'deg)'},{transform:'rotate('+s.toAngle+'deg)'}],{duration:8000,easing:'cubic-bezier(.22,.05,.18,1)',fill:'forwards'});animation.currentTime=progress*8000;
+  }else{disc.style.transform='rotate('+s.toAngle+'deg)';}
+  lastSpin=s.spinId;lastPhase=s.phase;
+ }
+ if(s.phase==='WAITING'&&s.lastBets?.length){const paid=s.lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n),burned=s.lastBets.reduce((n,b)=>n+BigInt(b.burned||0),0n);message('Выплата: '+fmt(paid)+' PF'+(burned?'. Сгорело сверх лимита: '+fmt(burned)+' PF':''));}
+ clock();
+ }
+ async function poll(){if(root.hidden)return;try{render(await request('state'));}catch{connected=false;message('Нет соединения. Восстанавливаем…');$('.dc-submit').disabled=true;}finally{timer=setTimeout(poll,1000);}}
+ $('#dc-amount').addEventListener('blur',()=>$('#dc-amount').value=amount());
+ root.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sector){sector=Number(b.dataset.sector);for(const el of root.querySelectorAll('[data-sector]'))el.setAttribute('aria-pressed',String(el===b));}
+  if(b.dataset.change){const n=amount(),actions={minus:n-100,plus:n+100,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=Math.min(500000,Math.max(100,actions[b.dataset.change]));}
+  if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
+  if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
+  if(b.classList.contains('dc-back')){root.hidden=true;clearTimeout(timer);animation?.cancel();return;}
+  if(b.classList.contains('dc-submit')){
+   if(busy||!current)return;busy=true;clock();
+   pending={roundId:current.roundId,sector,amount:String(amount()),attempt:crypto.randomUUID()};
+   sessionStorage.setItem('dream-pending',JSON.stringify(pending));
+   try{await request('bets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});pending=null;sessionStorage.removeItem('dream-pending');message('Ставка принята');render(await request('state'));}
+   catch(err){message(errors[err.code]||'Ответ не получен. Проверяем принятие ставки…');if(err.code&&err.code!=='UNAVAILABLE'){pending=null;sessionStorage.removeItem('dream-pending');}}
+   finally{busy=false;if(pending)recoverBet();clock();}
+  }
+ });
+ async function recoverBet(){if(!pending)return;try{await request('bets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});pending=null;sessionStorage.removeItem('dream-pending');message('Ставка принята');}catch(e){if(e.code&&e.code!=='UNAVAILABLE'){pending=null;sessionStorage.removeItem('dream-pending');message(errors[e.code]||'Ставка не принята');}}if(pending)setTimeout(recoverBet,2000);clock();}
+ try{pending=JSON.parse(sessionStorage.getItem('dream-pending'));}catch{}
+ if(pending)recoverBet();
+ document.getElementById('dream-open').addEventListener('click',()=>{root.hidden=false;lastPhase=null;poll();});
+ setInterval(()=>{if(!root.hidden)clock();},200);
+})();
