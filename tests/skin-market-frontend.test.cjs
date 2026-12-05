@@ -64,6 +64,9 @@ test('technical skin forms share the existing workspace and submit exact catalog
   await browser.waitFor('document.readyState==="complete" && !!document.getElementById("tech-password")');
   await browser.evaluate('document.getElementById("tech-password").value="fixture"; document.getElementById("tech-login").requestSubmit()');
   await browser.waitFor('!document.getElementById("tech-layout").classList.contains("hidden")');
+  await browser.evaluate('document.getElementById("tech-nav-toggle").click()');
+  assert.equal(await browser.evaluate('getComputedStyle(document.getElementById("tech-nav")).display'), 'grid');
+  assert.equal(await browser.evaluate('!!document.getElementById("admin-health")'), false);
   await browser.evaluate('document.querySelector("[data-tech=skins]").click()');
   await browser.waitFor('!!document.querySelector("#tech-content img")');
   await browser.evaluate('[...document.querySelectorAll("#tech-content button")].find(b=>b.textContent==="Редактировать").click()');

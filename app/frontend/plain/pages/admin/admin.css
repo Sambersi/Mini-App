@@ -111,7 +111,7 @@
   .tech-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 8px; position: relative; }
   #tech-nav-toggle { display: block; justify-self: start; }
   .tech-layout .tech-nav { display: none; position: absolute; top: 42px; left: 0; z-index: 12; width: min(215px, 100%); padding: 8px; background: #2a1b48; border: 1px solid #ffffff40; border-radius: 10px; box-shadow: 0 6px 14px #0804129c; }
-  #tech-nav-toggle[aria-expanded="true"] + .tech-nav { display: grid; }
+  .scroll-content:has(#tech-nav-toggle[aria-expanded="true"]) .tech-nav { display: grid; }
 }
 
 .tech-workspace { overflow: hidden; }
@@ -124,3 +124,7 @@
 .skin-type-form label { display: grid; gap: 6px; min-width: 0; }
 .skin-type-form input, .skin-type-form select, .skin-type-form textarea { width: 100%; min-width: 0; }
 .skin-type-form input[type="checkbox"] { width: auto; justify-self: start; }
+.mobile-screen[data-page="admin"] > .scroll-content > header { display: grid; grid-template-columns: 1fr auto; gap: 20px 12px; }
+.mobile-screen[data-page="admin"] > .scroll-content > header h1 { grid-column: 1 / -1; font-size: 26px; font-weight: 900; }
+#tech-nav-toggle { justify-self: end; }
+@media (max-width: 700px) { .tech-layout .tech-nav { position: fixed; top: 72px; left: auto; right: 16px; } }

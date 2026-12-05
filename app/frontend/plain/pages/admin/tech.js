@@ -76,7 +76,7 @@ const TechDetail = (() => {
     $('tech-logs').classList.add('hidden');
     $('tech-content').replaceChildren();
     $('logs-body').replaceChildren();
-    $('admin-health').textContent = '';
+
     $('tech-layout').classList.add('hidden');
     TechDetail.close({ restore: false });
     status(telegramInitData() ? message : 'Откройте F Bot из Telegram.');
@@ -455,12 +455,6 @@ const TechDetail = (() => {
     $('tech-login').classList.add('hidden');
     $('tech-layout').classList.remove('hidden');
     $('tech-nav').classList.remove('hidden');
-    fetch('/api/health').then(async response => {
-      if (!response.ok) return;
-      const { release } = await response.json();
-      if (active && release?.commit) $('admin-health').textContent =
-        'Релиз ' + release.commit + ' · ' + (release.activeStorage === 'mysql' ? 'MariaDB' : release.activeStorage);
-    }).catch(() => {});
     select('overview');
   }
 

@@ -2,7 +2,18 @@
 
 window.SkinMarketAdmin = (() => {
   const node = (tag, text, cls = '') => {const element = document.createElement(tag); element.textContent = text || ''; element.className = cls; if (tag === 'form') element.onsubmit = event => event.preventDefault(); return element;};
-  const value = input => input == null ? '—' : typeof input === 'object' ? JSON.stringify(input) : String(input);
+  const labels = {id:'Номер записи',player_id:'Telegram ID игрока',buy_blocked:'Покупка запрещена',sell_blocked:'Продажа запрещена',expires_ms:'Действует до',reason:'Причина',actor_id:'Telegram ID администратора',updated_ms:'Обновлено',created_ms:'Создано',finished_ms:'Завершено',ts:'Дата',owner_id:'Telegram ID владельца',side:'Предложение',skin_id:'ID шаблона',instance_id:'ID экземпляра',asset:'Валюта',price:'Цена',quantity:'Количество',remaining:'Осталось',filled:'Исполнено',reserved_amount:'Сумма в резерве',state:'Состояние',revision:'Версия условий',offer_id:'Номер предложения',buyer_id:'Telegram ID покупателя',seller_id:'Telegram ID продавца',fee:'Комиссия',trade_id:'Номер сделки',message:'Обращение',resolution:'Решение',paused:'Рынок приостановлен',amount:'Сумма',trades:'Количество сделок',turnover:'Оборот',fees:'Комиссии',action:'Действие',entity_type:'Объект',entity_id:'ID объекта',details:'Подробности',snapshot:'Условия сделки',name:'Название',display_name:'Имя игрока',numeric_id:'Игровой ID',telegram_id:'Telegram ID',serial_number:'Серийный номер',user_id:'Telegram ID владельца',market_frozen:'Торговля экземпляром запрещена',destroyed_ms:'Уничтожен',archived_at_ms:'Профиль архивирован',entry_type:'Операция',bucket:'Счёт',cash_delta:'Изменение средств банка',reserved_delta:'Изменение резерва',type:'Тип операции',attempts:'Попыток доставки',next_ms:'Следующая попытка',kind:'Уведомление',appeal_id:'Номер обращения',reserved_by:'Номер резерва',balance:'Баланс',cash:'Средства банка',reserved:'В резерве',before:'До изменения',after:'После изменения',source:'Источник',frozen:'Заморожен',playerId:'Telegram ID игрока',instanceId:'ID экземпляра',skinId:'ID шаблона',tradeId:'Номер сделки',offerId:'Номер предложения',gross:'Сумма сделки',serial:'Серия',buyer:'Telegram ID покупателя',seller:'Telegram ID продавца',proceeds:'Выручка',reserve:'Резерв',quantity:'Количество'};
+  const words = {open:'Открыто',filled:'Исполнено',cancelled:'Снято',pending:'Ожидает обработки',completed:'Завершено',resolved:'Решение принято',sending:'Отправляется',sent:'Доставлено',failed:'Не доставлено',unknown:'Результат неизвестен',owned:'У владельца',reserved:'В резерве',destroyed:'Уничтожен',buy:'Покупка',sell:'Продажа',main:'Основной',trade:'Сделка',instance:'Экземпляр',offer:'Предложение',skin:'Шаблон скина',player:'Игрок',appeal:'Обращение',market:'Рынок',rarity:'Редкость',operation:'Операция',quote:'Предпросмотр',image:'Изображение',evidence:'Вложение',activate:'Применение скина',mint:'Выпуск экземпляра',destroy:'Уничтожение экземпляра',offer_create:'Создание предложения',offer_edit:'Редактирование предложения',offer_cancel:'Снятие предложения',trade_df_burn:'Сделка с комиссией DF',trade_pf_bank:'Сделка с комиссией PF',transfer:'Передача экземпляра',market_restriction:'Изменение ограничений',market_pause:'Изменение доступности рынка',instance_freeze:'Ограничение торговли экземпляром',appeal_create:'Создание обращения',appeal_resolve:'Решение по обращению',trade_compensation:'Компенсация по сделке',operation_failed:'Операция отклонена',type_edit:'Изменение шаблона',type_create:'Создание шаблона',rarity_edit:'Изменение редкости',image_upload:'Загрузка изображения',evidence_upload:'Загрузка вложения',market_buy:'Покупка скина',market_sell:'Продажа скина',market_refund:'Возврат резерва',market_reserve:'Резервирование средств',market_fee:'Комиссия рынка',market_compensation:'Компенсация рынка'};
+  const hidden = new Set(['operation_key','event_key','token','lease_ms','request_hash','fingerprint','images_json','source_run_id','file_name','fileName','hash','originalHash']);
+  function value(input, key = '') {
+    if (input == null) return key === 'expires_ms' ? 'Бессрочно' : '—';
+    if (key.endsWith('_ms') || key === 'ts') return Number(input) ? new Date(Number(input)).toLocaleString('ru-RU') : '—';
+    if (['buy_blocked','sell_blocked','market_frozen','paused','frozen'].includes(key)) return Number(input) ? 'Да' : 'Нет';
+    if (typeof input === 'boolean') return input ? 'Да' : 'Нет';
+    if (typeof input === 'object') return Array.isArray(input) ? input.map(item => value(item)).join('\n\n') || 'Записей нет' : Object.entries(input).filter(([field]) => !hidden.has(field)).map(([field, item]) => (labels[field] || 'Дополнительные сведения') + ' — ' + value(item, field)).join('\n');
+    if (['details','snapshot'].includes(key)) {try {return value(JSON.parse(input));} catch {return 'Сведения недоступны';}}
+    return words[input] || String(input);
+  }
   async function mount(target, {request, status}) {
     target.replaceChildren();
     const toolbar = node('nav', '', 'logs-row skin-market-toolbar'), body = node('section', '', 'skin-market-body');
@@ -21,7 +32,7 @@ window.SkinMarketAdmin = (() => {
     };
     const dump = (parent, title, data) => {
       const section = node('section', '', 'tech-card glass-card'); section.append(node('h3', title));
-      const pre = node('pre', JSON.stringify(data, null, 2)); pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px'; section.append(pre); parent.append(section);
+      const pre = node('p', value(data)); section.append(pre); parent.append(section);
     };
     async function overview() {
       const data = await request('skins/market/overview'); body.replaceChildren();
@@ -37,11 +48,11 @@ window.SkinMarketAdmin = (() => {
       body.replaceChildren();
       for (const row of data) {
         const card = node('article', '', 'tech-card glass-card');
-        card.append(node('h3', (row.name || row.id || row.player_id) + ' · ' + (row.state || row.asset || '')), node('p', Object.entries(row).filter(([key]) => !['snapshot', 'images_json', 'message', 'resolution'].includes(key)).map(([key, field]) => key + ' — ' + value(field)).join('\n')));
+        card.append(node('h3', (view === 'restrictions' ? 'Ограничения игрока ' : 'Запись №') + (row.name || row.id || row.player_id)), node('p', value(row)));
         card.style.whiteSpace = 'pre-wrap';
         if (view === 'trades') card.append(act('Открыть сделку', () => tradeDetail(row.id)));
         else if (view === 'appeals') card.append(act('Разобрать обращение', () => appealDetail(row)));
-        else card.append(act('Подробности', () => {const panel = TechDetail.open(view + ' · ' + (row.id || row.player_id)); dump(panel, 'Запись', row);}));
+        else card.append(act('Подробности', () => {const panel = TechDetail.open('Подробности записи'); dump(panel, 'Сведения', row);}));
         body.append(card);
       }
       if (!data.length) body.append(node('p', 'Записей нет'));
@@ -103,14 +114,15 @@ window.SkinMarketAdmin = (() => {
     async function audit(before) {
       const query = new URLSearchParams(); if (before) query.set('before', before);
       const data = await request('skins/audit?' + query); body.replaceChildren();
-      const filters = node('div', '', 'logs-row'), entity = input(filters, 'Сущность (trade / instance / offer / skin)'), id = input(filters, 'ID');
+      const filters = node('div', '', 'logs-row'), entity = node('select', '', 'input'), id = input(filters, 'Номер объекта');
+      for (const [code, title] of [['','Все объекты'],['trade','Сделки'],['instance','Экземпляры'],['offer','Предложения'],['skin','Шаблоны'],['player','Игроки'],['appeal','Обращения'],['rarity','Редкости']]) {const option = node('option', title); option.value = code; entity.append(option);} filters.prepend(entity);
       filters.append(act('Найти', async () => {
         const rows = await request('skins/audit?' + new URLSearchParams({entity: entity.value, id: id.value})); render(rows);
       })); body.append(filters);
       function render(rows) {
         for (const old of body.querySelectorAll('.skin-audit-results')) old.remove();
         const results = node('div', '', 'skin-audit-results'); body.append(results);
-        for (const row of rows) dump(results, row.id + ' · ' + row.action + ' · ' + new Date(Number(row.ts)).toLocaleString('ru-RU'), row);
+        for (const row of rows) dump(results, 'Событие №' + row.id + ' · ' + value(row.action) + ' · ' + value(row.ts, 'ts'), row);
         results.append(act('Скачать эту страницу JSON', () => {
           const blob = new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'skin-market-audit.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         }));
