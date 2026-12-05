@@ -15,6 +15,9 @@ function createPlainFrontendRouter(frontendPath) {
       if (/\.(html|css|js)$/.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache, no-transform');
       }
+      if (/[\\/]media[\\/]loader-(?:intro\.mp4|loop\.mp4|poster\.jpg)$/.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=86400, no-transform');
+      }
       res.setHeader('X-Content-Type-Options', 'nosniff');
     },
   }));
