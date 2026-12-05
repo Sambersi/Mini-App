@@ -19,7 +19,7 @@ window.SkinAdmin = (() => {
       toolbar.append(eligibility);
     }
     if (!market) toolbar.append(action('Добавить скин', () => edit({})));
-    target.append(toolbar);
+    target.append(node('p', 'Всего шаблонов скинов — ' + data.skins.length, 'logs-cell-sub'), toolbar);
     const list = node('div'); target.append(list);
     const render = () => {
       list.replaceChildren();
