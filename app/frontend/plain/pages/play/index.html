@@ -6,17 +6,24 @@
   <style>html.fbot-loading{background:#171717}html.fbot-loading .mobile-screen{visibility:hidden}html.fbot-loading:not(:has(#fbot-loader)):before{content:'F BOT';position:fixed;inset:0;display:grid;place-items:center;color:#f5f3ff;background:#171717;font:bold 30px system-ui;z-index:2147483645}</style>
   <script data-cfasync="false">document.documentElement.classList.add('fbot-loading');setTimeout(async function recover(){if(document.getElementById('fbot-loader'))return;try{var r=await fetch('../../boot-loader.js?v=20261205-2',{cache:'reload',signal:AbortSignal.timeout(15000)});await r.text();if(r.ok){location.reload();return}}catch(e){}setTimeout(recover,5000)},15000);</script>
   <script data-cfasync="false" src="../../boot-loader.js?v=20261205-2"></script>
-  <link rel="stylesheet" href="play.css?v=20261205-wheel2">
   <title>F Bot — Играть</title>
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261202-3">
+  <link rel="stylesheet" href="play.css?v=20261205-games3">
 </head>
 <body>
 <div class="mobile-screen" data-page="играть">
 
   <div class="scroll-content">
-    <button class="dream-entry glass-card" id="dream-open"><strong>Dream Catcher</strong><span>Общее колесо · ставки PF</span></button>
+    <div class="play-grid" aria-label="Игровые режимы">
+      <button class="game-card game-card--dream" id="dream-open" aria-label="Играть в Dream Catcher"><img src="../../img/dream-cover.webp" alt="Dream Catcher" width="640" height="640" fetchpriority="high"></button>
+      <div class="game-card game-card--soon" aria-label="Новый режим — скоро"><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="3" y="16" width="26" height="21" rx="4"/><path d="M8 16V10a8 8 0 0 1 16 0v6"/></svg><span>Скоро</span></div>
+      <div class="game-card game-card--soon" aria-label="Новый режим — скоро"><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="3" y="16" width="26" height="21" rx="4"/><path d="M8 16V10a8 8 0 0 1 16 0v6"/></svg><span>Скоро</span></div>
+      <div class="game-card game-card--soon" aria-label="Новый режим — скоро"><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="3" y="16" width="26" height="21" rx="4"/><path d="M8 16V10a8 8 0 0 1 16 0v6"/></svg><span>Скоро</span></div>
+      <div class="game-card game-card--soon" aria-label="Новый режим — скоро"><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="3" y="16" width="26" height="21" rx="4"/><path d="M8 16V10a8 8 0 0 1 16 0v6"/></svg><span>Скоро</span></div>
+      <div class="game-card game-card--soon" aria-label="Новый режим — скоро"><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="3" y="16" width="26" height="21" rx="4"/><path d="M8 16V10a8 8 0 0 1 16 0v6"/></svg><span>Скоро</span></div>
+    </div>
 
   </div>
 
@@ -55,7 +62,7 @@
 
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="dream-wheel.js?v=20261205-wheel2"></script>
-<script data-cfasync="false" src="play.js?v=20261205-wheel2"></script>
+<script data-cfasync="false" src="dream-wheel.js?v=20261205-games3"></script>
+<script data-cfasync="false" src="play.js?v=20261205-games3"></script>
 </body>
 </html>

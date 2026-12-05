@@ -6,12 +6,27 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  const state={serverNow:Date.now(),roundId:'test-round',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'1000000',bets:[],lastBets:[],sectors:require('../src/services/dreamCatcher').SECTORS,history:[{id:'1',value:'m2'},{id:'2',value:2}]};
  app.get('/api/v2/dream/state',(req,res)=>res.json({...state,serverNow:Date.now()}));
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(fail){fail=false;return res.status(503).json({error:'UNAVAILABLE'});}res.json({success:true});});
- app.get('/v2/pages/play/',(req,res)=>res.send('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/v2/pages/play/play.css"></head><body><button id="dream-open">Dream</button><script src="/v2/auth-fetch.js"></script><script src="/v2/pages/play/dream-wheel.js"></script><script src="/v2/pages/play/play.js"></script></body></html>'));
+ app.get('/v2/pages/play/',(req,res)=>{
+  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|dream-wheel|play)\.js/.test(tag)?tag:'');
+  res.send(html);
+ });
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const browser=await openBrowser();
  try{
-  await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-submit').disabled");
+  await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");
+  await browser.waitFor('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),6);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),5);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon button,.game-card--soon a").length'),0);
+  for(const [width,height] of [[320,568],[430,900]]){
+    await browser.setViewport({width,height,mobile:true});
+    await browser.waitFor('document.querySelector(".play-grid").clientHeight>100');
+    assert.equal(await browser.evaluate('(()=>{const cards=[...document.querySelectorAll(".game-card")],nav=document.querySelector(".bottom-nav").getBoundingClientRect();return cards.every(c=>{const r=c.getBoundingClientRect();return r.width>80&&r.height>80&&r.left>=0&&r.right<=innerWidth&&r.bottom<=nav.top})})()'),true);
+    await browser.screenshot(path.resolve(`temp/game-picker-${width}x${height}.png`));
+  }
+  await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-submit').disabled");
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector").length'),6);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-back svg path,.dc-help svg circle").length'),3);
   await browser.evaluate("document.querySelector('[data-sector=\"5\"]').click();document.querySelector('.dc-submit').click()");
   await browser.waitFor("!sessionStorage.getItem('dream-pending')",10000);assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].sector,5);
   state.multiplier='14';state.phase='MULTIPLIER';state.deadline=Date.now()+3500;

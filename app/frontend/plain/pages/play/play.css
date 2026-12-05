@@ -27,3 +27,18 @@
 .dc-hub{overflow:hidden}.dc-hub img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 
 .dc-wheel{top:20px}.dc-pointer{top:-4%;height:13%}
+
+/* Game picker follows the six-card reference; shared navigation stays in place. */
+.mobile-screen[data-page="играть"] .scroll-content{padding:16px;box-sizing:border-box;justify-content:center}
+.play-grid{width:100%;max-width:470px;max-height:680px;flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:12px}
+.game-card{position:relative;min-width:0;min-height:0;overflow:hidden;border:1px solid #8255a7;border-radius:clamp(17px,5vw,25px);background:#24133b;box-sizing:border-box}
+.game-card--dream{padding:0;cursor:pointer;border-color:#bc77e7;box-shadow:0 0 9px #a04fd573,inset 0 0 0 1px #e4a6ff55;-webkit-tap-highlight-color:transparent}
+.game-card--dream img{display:block;width:100%;height:100%;object-fit:cover}.game-card--dream:focus-visible{outline:2px solid #f4d0ff;outline-offset:3px}
+.game-card--soon{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:11px;color:#c6a5ed;background:radial-gradient(ellipse at 100% 0,#45226666,transparent 70%),linear-gradient(125deg,#201232,#30194c);isolation:isolate}
+.game-card--soon:before{content:'';position:absolute;z-index:-1;width:150%;height:58%;border-radius:50%;transform:rotate(-29deg);top:3%;left:-24%;background:linear-gradient(145deg,#30194410,#0d091bb3);box-shadow:0 1px #7441a522}
+.game-card--soon svg{width:27px;height:34px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}.game-card--soon span{font-family:Montserrat,Arial,sans-serif;font-size:clamp(15px,4vw,20px);font-weight:500;line-height:1.2}
+#dream .dc-back{width:28px;height:24px;padding:0;display:grid;place-items:center;flex:none;border:1px solid #76578d85;border-radius:9px;background:linear-gradient(135deg,#49315799,#22192d);box-shadow:inset 0 1px #c395df1c;color:#f5eef9}
+#dream .dc-back svg{width:17px;height:17px;display:block}
+#dream .dc-help{width:22px;height:26px;padding:0;display:grid;place-items:center;flex:none;border:0;border-radius:0;background:transparent;box-shadow:none;color:#9165aa}
+#dream .dc-help svg{width:16px;height:16px;display:block}
+#dream .dc-back:focus-visible,#dream .dc-help:focus-visible{outline:2px solid #d5acee;outline-offset:2px}
