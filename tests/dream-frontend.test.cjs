@@ -51,8 +51,10 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
     await browser.screenshot(path.resolve('temp/dream-mobile-'+size.join('x')+'.png'));
   }
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector.has-bet").length'),6);
-  assert.equal(await browser.evaluate('document.querySelector(".dc-cell[data-value=m2] text").getAttribute("fill")'), '#16111f');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-cell[data-value=m7] rect").getAttribute("stroke-width")'), '3');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-bonus-label").length'),2);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>t.textContent==="MULTIPLIER"&&t.getAttribute("textLength")==="224")'),true);
+  assert.equal(await browser.evaluate('(()=>{const c=[...document.querySelectorAll(".dc-cell")],i=c.findIndex(v=>v.dataset.value==="m7");return c[(i+c.length-1)%c.length].dataset.value!=="1"&&c[(i+1)%c.length].dataset.value!=="1"})()'),true);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-cell[data-value=m7] .dc-bonus-band").getAttribute("fill")'), '#161323');
   state.bets=[1,2,5,10,20,40].map(sector=>({sector,amount:'200000000'}));
   await browser.setViewport({width:375,height:667,mobile:true});
   await browser.waitFor('[...document.querySelectorAll(".dc-sector em")].every(e=>e.textContent.includes("200"))');
