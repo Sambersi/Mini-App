@@ -344,6 +344,26 @@ const TechDetail = (() => {
     target.append(section);
   }
 
+  async function editDreamOdds() {
+    const detail=TechDetail.open('Dream Catcher — шансы', 'Загрузка…');
+    try {
+      const settings=await request('dream-odds');
+      if(TechDetail.current()!==detail)return;
+      detail.replaceChildren(element('p','Изменения действуют со следующего раунда, включая его бонусные вращения. При выключенном тестовом режиме все 54 ячейки равновероятны.'));
+      const toggle=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=settings.enabled;toggle.append(check,document.createTextNode(' Тестовые вероятности'));
+      detail.append(toggle);
+      const labels=['1x','2x — число','5x','10x','20x','40x','2x — серебряный бонус','7x — золотой бонус'];
+      const fields=settings.weights.map((v,i)=>{const row=field(labels[i]+', %','chance'+i,{max:6});const input=row.querySelector('input');input.type='number';input.min='0';input.max='100';input.step='0.01';input.value=(v/100).toFixed(2);return row;});
+      const total=element('p');const showTotal=()=>{total.textContent='Сумма: '+fields.reduce((n,f)=>n+Math.round(Number(f.querySelector('input').value)*100),0)/100+'% (нужно 100%)';};fields.forEach(f=>f.addEventListener('input',showTotal));showTotal();detail.append(total);
+      detail.append(form(fields,'Сохранить',values=>{
+        const weights=labels.map((_,i)=>Math.round(Number(String(values['chance'+i]).replace(',','.'))*100));
+        if(weights.some(v=>!Number.isInteger(v)||v<0||v>10000)||weights.reduce((a,b)=>a+b,0)!==10000||weights.slice(0,6).reduce((a,b)=>a+b,0)===0){status('Нужно ровно 100% и ненулевая вероятность хотя бы одного числового сектора.');return;}
+        confirmed('Изменить тестовые шансы Dream', 'Применятся к следующему раунду.',async()=>{await request('dream-odds',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:settings.version,enabled:check.checked,weights})});status('Шансы сохранены.');await editDreamOdds();});
+      }));
+      detail.append(button('Вернуть обычную модель',()=>confirmed('Выключить тестовые вероятности','Со следующего раунда.',async()=>{await request('dream-odds',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...settings,enabled:false})});await editDreamOdds();})));
+    } catch {detail.textContent='Не удалось загрузить или сохранить шансы. Откройте настройки заново.';}
+  }
+
   async function editWalletLimits() {
     const detail = TechDetail.open('Лимиты кошелька PF', 'Загрузка…');
     try {
@@ -416,7 +436,7 @@ const TechDetail = (() => {
     };
     menu.append(button('Репорты', () => open('Репорты', reports)), button('Чёрный список', () => open('Чёрный список', blacklist)),
       button('Создать промокод', () => promo(TechDetail.open('Создать промокод'))));
-    if (canEditWheels) menu.append(button('Бонусные колёса', editWheels));
+    if (canEditWheels) menu.append(button('Бонусные колёса', editWheels),button('Dream Catcher — шансы',editDreamOdds));
     target.append(menu, content);
   }
 

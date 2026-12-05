@@ -33,6 +33,8 @@ module.exports = function createTechPanel({ notify, mainAdmin }) {
     if (!(await db.logFinance(entry)).success) throw new Error('TECH_AUDIT_FAILED');
   };
 
+  router.get('/dream-odds', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);res.json(await db.getDreamOdds());}));
+  router.put('/dream-odds', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);try{res.json(await db.saveDreamOdds(req.auth.userId,req.body||{}));}catch(e){if(!['DREAM_ODDS_INVALID','SETTINGS_CHANGED','FORBIDDEN'].includes(e.code))throw e;res.status(e.code==='SETTINGS_CHANGED'?409:e.code==='FORBIDDEN'?403:400).json({error:e.code});}}));
   router.get('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);res.json(await db.getWalletLimits());}));
   router.put('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);try{res.json(await db.saveWalletLimits(req.auth.userId,req.body||{}));}catch(e){res.status(e.code==='SETTINGS_CHANGED'?409:400).json({error:e.code});}}));
   router.get('/wheel-settings', route(async (req, res) => {

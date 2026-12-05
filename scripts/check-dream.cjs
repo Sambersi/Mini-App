@@ -46,6 +46,20 @@ async function checkDream(runtime,sql){
   assert.equal((await svc.getDreamState('99002')).bets.length,0);assert.equal((await state()).bets.length,1);
   await finish(1);count+=4;
  }finally{await new Promise(r=>server.close(r));}
+
+ const initial=await svc.getDreamOdds();assert.equal(initial.enabled,false);
+ await assert.rejects(svc.saveDreamOdds('99002',{...initial,enabled:true}),{code:'FORBIDDEN'});
+ await assert.rejects(svc.saveDreamOdds('99001',{...initial,weights:[0,0,0,0,0,0,0,10000]}),{code:'DREAM_ODDS_INVALID'});
+ await assert.rejects(svc.saveDreamOdds('99001',{...initial,weights:[1,2,3]}),{code:'DREAM_ODDS_INVALID'});
+ const custom=await svc.saveDreamOdds('99001',{...initial,enabled:true,weights:[10000,0,0,0,0,0,0,0]});
+ await assert.rejects(svc.saveDreamOdds('99001',initial),{code:'SETTINGS_CHANGED'});
+ await bet('99001',1,'100');const roundId=(await state()).roundId;
+ assert.equal((await state()).testOdds,true);
+ await svc.saveDreamOdds('99001',{...custom,enabled:false});
+ svc=create();assert.equal((await state()).testOdds,true);
+ const [[frozen]]=await sql.execute('SELECT odds_json,odds_version FROM dream_rounds WHERE id=?',[roundId]);assert.deepEqual(JSON.parse(frozen.odds_json),[10000,0,0,0,0,0,0,0]);assert.equal(String(frozen.odds_version),custom.version);
+ await finish(1);await bet('99001',1,'100');assert.equal((await state()).testOdds,false);await finish(1);
+ count+=9;
  console.log('DREAM_MARIADB',count,'checks passed');
 }
 module.exports={checkDream};

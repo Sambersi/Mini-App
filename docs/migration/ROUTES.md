@@ -419,3 +419,5 @@
 | 'info_container' | handlers/buyContainer.js:225 | async (ctx) => { try { const infoMessage = ` ℹ️ <b>Как купить контейнер:</b> Используйте команду: <code>контейнер купить [номер] [количество]</code> Пример: <code>контейнер купить 1 5</code> — купить 5 CLASSIC контейнеро |
 | 'open_container_info' | handlers/buyContainer.js:244 | async (ctx) => { try { const userId = ctx.from.id.toString(); const user = await getUserById(userId); const openMessage = ` 🔑 <b>Как открыть контейнер:</b> Используйте команду: <code>контейнер открыть [номер]</code> При |
 | 'container_rewards_info' | handlers/buyContainer.js:284 | async (ctx) => { try { const rewardsInfo = ` 🎁 <b>Что может выпасть в контейнерах:</b> 📦 <b>CLASSIC Контейнер</b> Всегда содержит 1 предмет • PF: 85% шанс • DF: 0.4% шанс • Статус-привилегия: 0.001% шанс • Префикс в пр |
+
+6 декабря 2026: Техпанель → Управление → Dream Catcher — шансы; GET/PUT /api/admin/tech/dream-odds, MAIN_ADMIN + личная техсессия. Проценты применяются к следующему раунду.

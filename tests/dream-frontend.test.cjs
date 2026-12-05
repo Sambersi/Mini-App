@@ -31,9 +31,11 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate("document.querySelector('[data-sector=\"5\"]').click();document.querySelector('.dc-submit').click()");
   await browser.waitFor("!sessionStorage.getItem('dream-pending')",10000);assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].sector,5);
   state.bets=[1,2,5,10,20,40].map(sector=>({sector,amount:'9223372036854775807'}));
+  state.testOdds=true;
   state.multiplier='14';state.phase='MULTIPLIER';state.deadline=Date.now()+3500;
   await browser.waitFor("document.querySelector('.dc-submit').disabled && document.querySelector('[data-sector=\"5\"] small').textContent.includes('71')");
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true);
+  assert.equal(await browser.evaluate('document.querySelector("#dc-subtitle").textContent.includes("Тестовые шансы")'),true);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-cell").length'),54);
   assert.deepEqual(await browser.evaluate('Array.from(document.querySelectorAll(".dc-cell")).sort((a,b)=>a.dataset.index-b.dataset.index).map(c=>c.dataset.value)'),state.sectors.map(String));
   assert.equal(await browser.evaluate('(()=>{const c=[...document.querySelectorAll(".dc-cell")];return c.every((v,i)=>v.dataset.value!==c[(i+1)%54].dataset.value)})()'),true);
