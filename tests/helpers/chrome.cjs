@@ -89,6 +89,7 @@ async function openBrowser({ blockedUrls = [], initScript = '', http1 = false, v
       throw new Error('Browser condition timed out: ' + expression);
     }
     return { events, close, evaluate, waitFor,
+      setViewport: viewport => page('Emulation.setDeviceMetricsOverride', {...viewport,deviceScaleFactor:1}),
       navigate: url => page('Page.navigate', { url }),
       screenshot: async file => {
         const result = await page('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });

@@ -3,20 +3,44 @@ const test=require('node:test'),assert=require('node:assert/strict'),express=req
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('Dream mobile selection, multiplier payouts, server lock, history and replay identity',{skip:!findChrome()},async()=>{
  const app=express();app.use(express.json());let calls=[],fail=true;
- const state={serverNow:Date.now(),roundId:'test-round',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'1000000',bets:[],lastBets:[],history:[{id:'1',value:'m2'},{id:'2',value:2}]};
+ const state={serverNow:Date.now(),roundId:'test-round',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'1000000',bets:[],lastBets:[],sectors:require('../src/services/dreamCatcher').SECTORS,history:[{id:'1',value:'m2'},{id:'2',value:2}]};
  app.get('/api/v2/dream/state',(req,res)=>res.json({...state,serverNow:Date.now()}));
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(fail){fail=false;return res.status(503).json({error:'UNAVAILABLE'});}res.json({success:true});});
- app.get('/v2/pages/play/',(req,res)=>res.send('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/v2/pages/play/play.css"></head><body><button id="dream-open">Dream</button><script src="/v2/auth-fetch.js"></script><script src="/v2/pages/play/play.js"></script></body></html>'));
+ app.get('/v2/pages/play/',(req,res)=>res.send('<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/v2/pages/play/play.css"></head><body><button id="dream-open">Dream</button><script src="/v2/auth-fetch.js"></script><script src="/v2/pages/play/dream-wheel.js"></script><script src="/v2/pages/play/play.js"></script></body></html>'));
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const browser=await openBrowser();
  try{
-  await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream-open')");await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-submit').disabled");
+  await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-submit').disabled");
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector").length'),6);
   await browser.evaluate("document.querySelector('[data-sector=\"5\"]').click();document.querySelector('.dc-submit').click()");
   await browser.waitFor("!sessionStorage.getItem('dream-pending')",10000);assert.equal(calls.length,2);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].sector,5);
   state.multiplier='14';state.phase='MULTIPLIER';state.deadline=Date.now()+3500;
   await browser.waitFor("document.querySelector('.dc-submit').disabled && document.querySelector('[data-sector=\"5\"] small').textContent.includes('71')");
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-cell").length'),54);
+  assert.deepEqual(await browser.evaluate('Array.from(document.querySelectorAll(".dc-cell")).sort((a,b)=>a.dataset.index-b.dataset.index).map(c=>c.dataset.value)'),state.sectors.map(String));
+  assert.equal(await browser.evaluate('(()=>{const c=[...document.querySelectorAll(".dc-cell")];return c.every((v,i)=>v.dataset.value!==c[(i+1)%54].dataset.value)})()'),true);
+  for(const size of [[320,568],[375,667],[390,740],[430,900]]){
+    await browser.evaluate(`window.__size=${JSON.stringify(size)}`);
+    // Set the actual emulated viewport, not a CSS approximation.
+    await browser.setViewport({width:size[0],height:size[1],mobile:true});
+    await browser.waitFor('document.querySelector(".dc-wheel").clientWidth > 100');
+    assert.equal(await browser.evaluate('document.querySelector("#dream").scrollHeight<=document.querySelector("#dream").clientHeight+1'),true,'no vertical scrolling at '+size);
+    assert.equal(await browser.evaluate('document.querySelector("#dream").scrollWidth<=window.innerWidth'),true);
+    await browser.screenshot(path.resolve('temp/dream-mobile-'+size.join('x')+'.png'));
+  }
+  state.phase='SPINNING';state.spinId='2';state.fromAngle=0;state.toAngle=1920;state.deadline=Date.now()+8000;
+  await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-hub")).transform'), 'none');
+  state.phase='WAITING';state.toAngle=120;
+  await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===0');
+  for(const index of [0,6,7,26,53]){
+    const angle=(360-index*360/54)%360;state.toAngle=angle;state.spinId=String(100+index);state.sectorIndex=index;
+    const target=await browser.evaluate(`window.DreamWheel.angles({fromAngle:0,toAngle:${angle}}).to`);
+    await browser.waitFor(`Math.abs(parseFloat(document.querySelector('.dc-disc').style.transform.slice(7))-${target})<0.02`);
+    const delta=await browser.evaluate(`(()=>{const cell=document.querySelector('[data-index="${index}"] text').getBoundingClientRect();const wheel=document.querySelector('.dc-wheel').getBoundingClientRect();return Math.abs(cell.x+cell.width/2-wheel.x-wheel.width/2)})()`);
+    assert.ok(delta<2,'selected cell under pointer: '+index);
+  }
   await browser.screenshot(path.resolve('temp/dream-mobile.png'));
   await browser.evaluate("document.querySelector('.dc-help').click()");assert.equal(await browser.evaluate("document.querySelector('.dc-rules').hidden"),false);
  }catch(e){console.log(await browser.evaluate('document.body.innerText'));console.log(JSON.stringify(browser.events.filter(x=>x.method==="Runtime.exceptionThrown")));throw e;}finally{await browser.close();await new Promise(r=>server.close(r));}
