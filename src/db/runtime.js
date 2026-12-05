@@ -22,6 +22,7 @@ function createDatabaseRuntime(pool){
           await require('./migrate').applySkinAdministrationMigration(connection);
           await require('./migrate').applyDreamMigration(connection);
           await require('./migrate').applyDreamOddsMigration(connection);
+          await require('./migrate').applyDreamCommitmentsMigration(connection);
         }
         finally{connection.release();}
       }

@@ -1,5 +1,10 @@
 # Базы данных myBot
 
+## Хэш Dream и история, схема 041
+
+dream_randomness хранит immutable seed и commitment по round_id. Seed не выдаётся до завершения раунда. Индексы dream_round_finished и dream_bet_owner_page ускоряют proof и страницы своих ставок. Начатый до миграции раунд сохраняет прежний результат без выдуманного commitment. Детали — DREAM_FAIRNESS.md. Предзапуск применяет 041 после 040; старый runtime требует учёта версии схемы при откате.
+
+
 ## Тестовые шансы Dream, схема 040
 
 dream_odds_settings хранит версию восьми вероятностей и переключатель (изначально выключен). dream_rounds.odds_json/odds_version фиксируют снимок для всего раунда; NULL odds_json означает стандартную модель. Изменения настроек отражены before/after в finance_log (dream_odds_settings). Предзапуск применяет 040 после 039; для отката старого runtime необходимо учитывать проверку версии схемы.

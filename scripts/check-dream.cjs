@@ -13,6 +13,7 @@ async function checkDream(runtime,sql){
  const bet=async(id,sector,amount='1000',extra={})=>svc.placeDreamBet(id,{roundId:(await state()).roundId,sector,amount,attempt:randomUUID(),...extra});
  const finish=async(value)=>{draws.push(SECTORS.indexOf(value));time+=15000;await svc.advanceDream();assert.equal((await state()).phase,'SPINNING');time+=8000;await svc.advanceDream();if(typeof value==='number'){assert.equal((await state()).phase,'SETTLEMENT');await svc.advanceDream();}else assert.equal((await state()).phase,'MULTIPLIER');};
  assert.equal(SECTORS.length,54);for(const [v,n] of [[1,23],[2,15],[5,7],[10,4],[20,2],[40,1],['m2',1],['m7',1]])assert.equal(SECTORS.filter(x=>x===v).length,n);count++;
+ const concurrent=await Promise.all([state(),state()]);assert.equal(concurrent[0].fairness.hash,concurrent[1].fairness.hash);count++;
  assert.equal((await state()).phase,'WAITING');time+=10000;await svc.advanceDream();assert.equal((await state()).phase,'WAITING');count++;
  const r=(await state()).roundId,request={roundId:r,sector:5,amount:'1000',attempt:randomUUID()};
  await Promise.all([svc.placeDreamBet('99001',request),svc.placeDreamBet('99001',request),bet('99002',2)]);
@@ -44,6 +45,7 @@ async function checkDream(runtime,sql){
   const snapshot=await (await fetch(url+'/state',{headers:{Authorization:signed('99001')}})).json();assert.equal(snapshot.balance,(await state()).balance);
   const response=await fetch(url+'/bets',{method:'POST',headers:{Authorization:signed('99001'),'Content-Type':'application/json'},body:JSON.stringify({roundId:snapshot.roundId,sector:1,amount:'100',attempt:randomUUID(),userId:'99002'})});assert.equal(response.status,200);
   assert.equal((await svc.getDreamState('99002')).bets.length,0);assert.equal((await state()).bets.length,1);
+  const missing=await fetch(url+'/bets',{method:'POST',headers:{Authorization:signed('99009'),'Content-Type':'application/json'},body:JSON.stringify({roundId:snapshot.roundId,sector:1,amount:'100',attempt:randomUUID()})});assert.equal(missing.status,404);assert.equal((await missing.json()).error,'PLAYER_MISSING');count++;
   await finish(1);count+=4;
  }finally{await new Promise(r=>server.close(r));}
 
@@ -60,6 +62,11 @@ async function checkDream(runtime,sql){
  const [[frozen]]=await sql.execute('SELECT odds_json,odds_version FROM dream_rounds WHERE id=?',[roundId]);assert.deepEqual(JSON.parse(frozen.odds_json),[10000,0,0,0,0,0,0,0]);assert.equal(String(frozen.odds_version),custom.version);
  await finish(1);await bet('99001',1,'100');assert.equal((await state()).testOdds,false);await finish(1);
  count+=9;
+ const feed=await svc.getDreamBets('99001',{filter:'mine'});assert.ok(feed.items.length);assert.ok(feed.items.every(b=>b.mine));assert.ok(feed.items.every(b=>!Object.hasOwn(b,'player_id')));assert.ok(feed.items.some(b=>b.status==='won'));const wins=await svc.getDreamBets('99002',{filter:'wins'});assert.ok(wins.items.every(b=>b.status==='won'));await assert.rejects(svc.getDreamBets('99001',{filter:'invalid'}),{code:'DREAM_INVALID'});count+=3;
+ const oddsBefore=await svc.getDreamOdds();const fixed=await svc.saveDreamOdds('99001',{...oddsBefore,enabled:true,weights:[10000,0,0,0,0,0,0,0]});
+ await bet('99001',1,'100');const proofBefore=await state();assert.match(proofBefore.fairness.hash,/^[a-f0-9]{64}$/);assert.equal(proofBefore.fairness.seed,undefined);
+ const real=createDreamCatcher(runtime,{runTransaction,now:()=>time,mainAdmin:'99001'});time+=15000;await real.advanceDream();const spun=await real.getDreamState('99001');time+=8000;await real.advanceDream();await real.advanceDream();const proof=(await real.getDreamState('99001')).lastProof;
+ const {commitment,dreamRandom}=require('../src/services/dreamFairness');assert.equal(commitment(proof.seed),proofBefore.fairness.hash);assert.equal(require('../src/services/dreamCatcher').pickDreamSector(proof.weights,dreamRandom(proof.seed,0)),spun.sectorIndex);assert.equal(proof.spins[0],spun.sectorIndex);await svc.saveDreamOdds('99001',{...fixed,enabled:false,weights:oddsBefore.weights});count+=3;
  console.log('DREAM_MARIADB',count,'checks passed');
 }
 module.exports={checkDream};

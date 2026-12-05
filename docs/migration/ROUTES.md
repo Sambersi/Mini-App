@@ -421,3 +421,5 @@
 | 'container_rewards_info' | handlers/buyContainer.js:284 | async (ctx) => { try { const rewardsInfo = ` 🎁 <b>Что может выпасть в контейнерах:</b> 📦 <b>CLASSIC Контейнер</b> Всегда содержит 1 предмет • PF: 85% шанс • DF: 0.4% шанс • Статус-привилегия: 0.001% шанс • Префикс в пр |
 
 6 декабря 2026: Техпанель → Управление → Dream Catcher — шансы; GET/PUT /api/admin/tech/dream-odds, MAIN_ADMIN + личная техсессия. Проценты применяются к следующему раунду.
+
+6 декабря: Dream — ячейки ставят введённую сумму сразу, кнопка «Поставить» удалена. GET /api/v2/dream/bets?filter=all|mine|wins&before=ID — подписанный зарегистрированный игрок, 30 записей на страницу без Telegram ID/баланса. GET state включает commitment и proof только завершённого раунда.

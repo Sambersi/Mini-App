@@ -1,20 +1,14 @@
 (() => {
   'use strict';
   const FPS=60, CONTACT=75/FPS;
-  const clips={launch:{frames:130},loop:{frames:72},watch:{frames:30},idle:{frames:1}};
+  const clips={loop:{frames:72},watch:{frames:30},idle:{frames:1}};
   // Native 640px video -> 256px alpha frames. Contact is the furthest cane tip.
   const contact={x:11,y:138,radius:117.42657280190035};
   const base=new URL('../../media/dream/',document.currentScript.src);
   function sample(s,serverNow,spinMs){
-    if(s.phase==='SPINNING'){
-      const time=CONTACT+Math.max(0,spinMs)/1000;
-      return time<130/FPS?{clip:'launch',time}:{clip:'idle',time:0};
-    }
     if(s.phase==='BETTING'||s.phase==='MULTIPLIER'){
       const duration=s.phase==='BETTING'?15000:3500;
-      const remaining=(s.deadline-serverNow)/1000;
-      const elapsed=Math.max(0,duration/1000-remaining);
-      if(remaining<=CONTACT)return {clip:'launch',time:Math.min(CONTACT,Math.max(0,CONTACT-remaining))};
+      const elapsed=Math.max(0,(duration-(s.deadline-serverNow))/1000);
       if(elapsed<.5)return {clip:'watch',time:elapsed};
       return {clip:'loop',time:(elapsed-.5)%1.2};
     }
