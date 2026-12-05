@@ -204,7 +204,10 @@ test('mobile player profile preserves exact balances and opens the journal with 
       await browser.waitFor(`location.pathname.includes('/${tab}/') && document.readyState === 'complete'`);
     }
     await browser.waitFor('!document.getElementById("more-tech").classList.contains("hidden") && !document.getElementById("more-links").classList.contains("hidden")');
-    assert.equal(await browser.evaluate('document.querySelectorAll(".more-list > details").length'), 3);
+    assert.equal(await browser.evaluate('document.querySelectorAll(".more-list > details").length'), 4);
+    await browser.evaluate('document.querySelector("#referrals summary").click()');
+    assert.equal(await browser.evaluate('document.getElementById("referrals").open && location.pathname.includes("/more/")'), true);
+    assert.equal(await browser.evaluate('document.querySelector(".bottom-nav a").getAttribute("href")'), '../market/');
     await browser.evaluate('document.querySelector("#settings summary").click(); document.querySelector("#wheel-sound-enabled").click()');
     assert.equal(await browser.evaluate('localStorage.getItem("fbot-wheel-sound")'), 'off');
     await browser.evaluate('document.querySelector("#wheel-sound-enabled").click()');
