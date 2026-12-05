@@ -29,14 +29,17 @@ test('loader holds the complete screen until delayed data and retried image deco
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".mobile-screen")).visibility'),'visible');
 });
 
-test('failed startup keeps a retry screen; next navigation recovers; videos support range delivery',{skip:!findChrome()},async t=>{
+test('failed images keep a silent progress screen and recover automatically; videos support range delivery',{skip:!findChrome()},async t=>{
   const {state,url}=await fixture(t);state.broken=true;
   const browser=await openBrowser();t.after(()=>browser.close());
   await browser.navigate(url+'/fixture');
-  await browser.waitFor('!!document.querySelector("#fbot-loader button") && !document.querySelector("#fbot-loader button").hidden',15000);
+  await browser.waitFor('document.querySelector("#fbot-loader [role=progressbar]")');
+  await new Promise(resolve=>setTimeout(resolve,5500));
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".mobile-screen")).visibility'),'hidden');
+  assert.equal(await browser.evaluate('document.querySelectorAll("#fbot-loader button,#fbot-loader p").length'),0);
+  assert.ok(Number(await browser.evaluate('document.querySelector("#fbot-loader [role=progressbar]").getAttribute("aria-valuenow")'))<100);
   await browser.screenshot(path.resolve('temp/boot-loader-preview.png'));
-  state.broken=false;await browser.evaluate('document.querySelector("#fbot-loader button").click()');
+  state.broken=false;await browser.evaluate('window.dispatchEvent(new Event("online"))');
   await browser.waitFor('!!document.getElementById("fbot-loader") && document.getElementById("fbot-loader").hidden',15000);
   const media=await fetch(url+'/v2/media/loader-loop.mp4',{headers:{Range:'bytes=0-1023'}});
   assert.equal(media.status,206);assert.match(media.headers.get('content-type'),/video\/mp4/);
