@@ -1,4 +1,5 @@
 'use strict';
+const {canManageEconomy} = require('./economyAccess');
 const {randomInt,randomUUID,randomBytes,createHash}=require('node:crypto');
 const {lockWallet,saveWallet}=require('../repositories/wallets');
 const {commitment,dreamRandom}=require('./dreamFairness');
@@ -115,7 +116,7 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
  });}
  async function getWalletLimits(){const s=await runtime.one('SELECT * FROM wallet_limit_settings WHERE id=1');return {version:String(s.version),limits:JSON.parse(s.limits_json)};}
  async function saveWalletLimits(actor,{version,limits}){
-  if(actor!==mainAdmin)fail('FORBIDDEN');
+  if(!canManageEconomy(actor, mainAdmin))fail('FORBIDDEN');
   if(!Array.isArray(limits)||limits.length!==4||!limits.every(x=>typeof x==='string'&&/^[1-9]\d{0,17}$/.test(x)))fail('LIMITS_INVALID');
   return runTransaction(async()=>{
    const s=await runtime.one('SELECT version FROM wallet_limit_settings WHERE id=1 FOR UPDATE');if(String(s.version)!==version)fail('SETTINGS_CHANGED');
@@ -139,7 +140,7 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
  }
  async function getDreamOdds(lock=false){const row=await runtime.one('SELECT * FROM dream_odds_settings WHERE id=1'+(lock?' FOR UPDATE':''));return {version:String(row.version),enabled:!!Number(row.enabled),weights:JSON.parse(row.weights_json)};}
  async function saveDreamOdds(actor,{version,enabled,weights}){
-  if(!mainAdmin||actor!==mainAdmin)fail('FORBIDDEN');
+  if(!canManageEconomy(actor, mainAdmin))fail('FORBIDDEN');
   if(typeof enabled!=='boolean'||typeof version!=='string'||!Array.isArray(weights)||weights.length!==8||weights.some(v=>!Number.isInteger(v)||v<0||v>10000)||weights.reduce((a,b)=>a+b,0)!==10000||weights.slice(0,6).reduce((a,b)=>a+b,0)===0)fail('DREAM_ODDS_INVALID');
   return runTransaction(async()=>{
    await state();

@@ -1,5 +1,10 @@
 # Текущее состояние myBot
 
+## Economy settings access, 2026-12-06
+
+- Granted the requested second configured admin access to bonus wheel settings, Dream odds and wallet limits. Shared server permission covers overview and read/write routes and services. Other users remain restricted; ADMIN_IDS membership is required.
+- Dream odds/admin tests passed 3/3; manual Telegram login pending. Publish and verify health next.
+
 ## «Дримка тест» — свечение серии бонусов, 6 декабря 2026
 
 - Плашка общего множителя справа сверху имеет 4 состояния: без бонусов нет свечения; после первого мягкое, после второго усиленное; с третьего и далее максимальное мягко пульсирующее свечение и две лёгкие золотисто-белые искры. Уровень ограничен тремя, новые раунды сбрасывают свечение. При reduced-motion пульсация/искры/переходы отключены, статичный уровень остаётся.

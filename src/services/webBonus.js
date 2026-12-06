@@ -1,4 +1,5 @@
 'use strict';
+const {canManageEconomy} = require('./economyAccess');
 
 const { calculateAdjustment } = require('./balanceAdjustment');
 const { mainLimit } = require('./financePolicy');
@@ -29,7 +30,7 @@ function createWebBonus(runtime, { runTransaction, logFinance, now = Date.now, r
   }
 
   async function saveWebWheelSettings(actor, { version, normal, mega }) {
-    if (!mainAdmin || actor !== mainAdmin) return { error: 'FORBIDDEN' };
+    if (!canManageEconomy(actor, mainAdmin)) return { error: 'FORBIDDEN' };
     if (!validWheel(normal) || !validWheel(mega) || typeof version !== 'string' || !/^[1-9]\d{0,18}$/.test(version)) {
       return { error: 'INVALID' };
     }

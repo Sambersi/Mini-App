@@ -1,4 +1,5 @@
 'use strict';
+const {canManageEconomy} = require('../../src/services/economyAccess');
 
 const express = require('express');
 const db = require('../../db');
@@ -33,24 +34,24 @@ module.exports = function createTechPanel({ notify, mainAdmin }) {
     if (!(await db.logFinance(entry)).success) throw new Error('TECH_AUDIT_FAILED');
   };
 
-  router.get('/dream-odds', route(async(req,res)=>{res.set('Cache-Control','no-store');if(req.auth.userId!==mainAdmin)return res.sendStatus(403);res.json(await db.getDreamOdds());}));
-  router.put('/dream-odds', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);try{res.json(await db.saveDreamOdds(req.auth.userId,req.body||{}));}catch(e){if(!['DREAM_ODDS_INVALID','SETTINGS_CHANGED','FORBIDDEN'].includes(e.code))throw e;res.status(e.code==='SETTINGS_CHANGED'?409:e.code==='FORBIDDEN'?403:400).json({error:e.code});}}));
-  router.get('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);res.json(await db.getWalletLimits());}));
-  router.put('/wallet-limits', route(async(req,res)=>{if(req.auth.userId!==mainAdmin)return res.sendStatus(403);try{res.json(await db.saveWalletLimits(req.auth.userId,req.body||{}));}catch(e){res.status(e.code==='SETTINGS_CHANGED'?409:400).json({error:e.code});}}));
+  router.get('/dream-odds', route(async(req,res)=>{res.set('Cache-Control','no-store');if(!canManageEconomy(req.auth.userId, mainAdmin))return res.sendStatus(403);res.json(await db.getDreamOdds());}));
+  router.put('/dream-odds', route(async(req,res)=>{if(!canManageEconomy(req.auth.userId, mainAdmin))return res.sendStatus(403);try{res.json(await db.saveDreamOdds(req.auth.userId,req.body||{}));}catch(e){if(!['DREAM_ODDS_INVALID','SETTINGS_CHANGED','FORBIDDEN'].includes(e.code))throw e;res.status(e.code==='SETTINGS_CHANGED'?409:e.code==='FORBIDDEN'?403:400).json({error:e.code});}}));
+  router.get('/wallet-limits', route(async(req,res)=>{if(!canManageEconomy(req.auth.userId, mainAdmin))return res.sendStatus(403);res.json(await db.getWalletLimits());}));
+  router.put('/wallet-limits', route(async(req,res)=>{if(!canManageEconomy(req.auth.userId, mainAdmin))return res.sendStatus(403);try{res.json(await db.saveWalletLimits(req.auth.userId,req.body||{}));}catch(e){res.status(e.code==='SETTINGS_CHANGED'?409:400).json({error:e.code});}}));
   router.get('/wheel-settings', route(async (req, res) => {
-    if (req.auth.userId !== mainAdmin) return res.sendStatus(403);
+    if (!canManageEconomy(req.auth.userId, mainAdmin)) return res.sendStatus(403);
     res.json(await db.getWebWheelSettings());
   }));
 
   router.put('/wheel-settings', route(async (req, res) => {
-    if (req.auth.userId !== mainAdmin) return res.sendStatus(403);
+    if (!canManageEconomy(req.auth.userId, mainAdmin)) return res.sendStatus(403);
     const result = await db.saveWebWheelSettings(req.auth.userId, req.body ?? {});
     res.status({ INVALID: 400, FORBIDDEN: 403, SETTINGS_CHANGED: 409 }[result.error] ?? 200).json(result);
   }));
 
   router.get('/overview', route(async (req, res) => {
     const overview = await db.getTechOverview();
-    res.json({ ...overview, canEditWheels: req.auth.userId === mainAdmin, apiMemoryBytes: process.memoryUsage().rss });
+    res.json({ ...overview, canEditWheels: canManageEconomy(req.auth.userId, mainAdmin), apiMemoryBytes: process.memoryUsage().rss });
   }));
 
   router.get('/admins', route(async (req, res) => {
