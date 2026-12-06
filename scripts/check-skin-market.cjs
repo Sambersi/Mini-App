@@ -43,8 +43,8 @@ deletion.confirmAll=true;const removed=await api.deleteSkinTemplate('98001',dele
 assert.equal(await one('SELECT id FROM skins WHERE id=?',[type.id]),undefined);
 assert.equal(String((await one("SELECT COUNT(*) AS total FROM user_skins WHERE skin_id=? AND state<>'destroyed'",[type.id])).total),'0');
 assert.equal((await one('SELECT state FROM skin_market_offers WHERE id=?',[active.offerId])).state,'cancelled');
-const readyType=await api.saveSkinType('98001',admin({...base,issue_limit:'2'}));
-await sql.execute('UPDATE players SET numeric_id=numeric_id+100000');await sql.execute("UPDATE players SET numeric_id=1 WHERE telegram_id='98001'");const maintenance=require('./ensure-market-test-cards.cjs');const ready=await maintenance.ensureMarketTestCards(api,{actorId:'98001',requestKey:'fixture'});assert.ok(ready.available>=2);assert.equal((await maintenance.ensureMarketTestCards(api,{actorId:'98001',requestKey:'fixture'})).issued,0);
+
+await sql.execute('UPDATE players SET numeric_id=numeric_id+100000');await sql.execute("UPDATE players SET numeric_id=1 WHERE telegram_id='98001'");const maintenance=require('./ensure-market-test-cards.cjs');const ready=await maintenance.ensureMarketTestCards(api,{actorId:'98001',requestKey:'fixture'});assert.ok(ready.available>=2);const testType=(await api.getSkinCatalog()).skins.find(s=>Number(s.market_enabled));assert.equal(String(testType.issue_limit),'2');assert.equal(Number(testType.shop_enabled),0);assert.equal(testType.drop_sources,'');assert.equal((await maintenance.ensureMarketTestCards(api,{actorId:'98001',requestKey:'fixture'})).issued,0);
 assert.equal((await api.getSkinMarketAccount('98003',{salesOnly:'1'})).trades.length,2);
 assert.equal((await api.getSkinMarketAccount('98004',{salesOnly:'1'})).trades.length,0);
 console.log('SKIN_TEMPLATE_DELETION passed: permissions, second confirmation, stale count, all owners, listings, idempotency');
