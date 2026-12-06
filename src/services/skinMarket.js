@@ -220,11 +220,11 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       result.sellerSales = String(sales.total);
       return result;
     },
-    async getSkinMarketAccount(actorId, {before = '9223372036854775807', appealsBefore = '9223372036854775807'} = {}) {
+    async getSkinMarketAccount(actorId, {before = '9223372036854775807', appealsBefore = '9223372036854775807', salesOnly = '0'} = {}) {
       return {
         appeals: await runtime.many('SELECT id,trade_id,state,message,resolution,created_ms,updated_ms FROM skin_market_appeals WHERE player_id=? AND id<? ORDER BY id DESC LIMIT 50', [String(actorId), integer(appealsBefore)]),
         reserves: await runtime.many("SELECT asset,SUM(reserved_amount) AS amount FROM skin_market_offers WHERE owner_id=? AND state='open' AND side='buy' GROUP BY asset", [String(actorId)]),
-        trades: await runtime.many('SELECT id,offer_id,instance_id,asset,price,fee,created_ms,snapshot,IF(buyer_id=?,1,0) AS is_buyer FROM skin_market_trades WHERE (buyer_id=? OR seller_id=?) AND id<? ORDER BY id DESC LIMIT 50', [String(actorId), String(actorId), String(actorId), integer(before)]),
+        trades: await runtime.many('SELECT id,offer_id,instance_id,asset,price,fee,created_ms,snapshot,IF(buyer_id=?,1,0) AS is_buyer FROM skin_market_trades WHERE (buyer_id=? OR seller_id=?) AND (?=0 OR seller_id=?) AND id<? ORDER BY id DESC LIMIT 50', [String(actorId), String(actorId), String(actorId), salesOnly==='1'?1:0, String(actorId), integer(before)]),
       };
     },
     async cancelPlayerSkinMarketOffers(playerId, actorId = playerId) {

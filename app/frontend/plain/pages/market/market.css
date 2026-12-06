@@ -10,19 +10,14 @@
 .market-modes button { flex: 1; }
 #market-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 14px; }
 #market-filters>* { width: 100%; min-width: 0; }
-.market-offer { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 12px; border: 1px solid #777; padding: 12px; margin-bottom: 12px; }
-.market-offer img { width: 90px; height: 65px; object-fit: contain; background: #111; }
 .market-offer p { margin: 0 0 7px; overflow-wrap: anywhere; }
-#market-detail { position: fixed; inset: 0; z-index: 100; overflow-y: auto; padding: max(20px,env(safe-area-inset-top)) 18px 90px; background: #181818; }
 #market-detail>* { max-width: 550px; margin-left: auto; margin-right: auto; }
 #market-detail img { display: block; width: 100%; height: auto; border: 1px solid #777; }
-#market-detail img.market-zoom { max-width: none; width: 150%; }
 #market-detail label { display: grid; gap: 6px; margin-bottom: 12px; }
 #market-detail form { display: grid; gap: 10px; }
 #market-status { min-height: 20px; overflow-wrap: anywhere; }
 .market-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .market-trade { border-top: 1px solid #666; padding: 12px 0; }
-body.market-detail-open { overflow: hidden; }
 [data-rarity="ORDINARY"] { --rarity:#75b8ff; }
 [data-rarity="EPIC"] { --rarity:#c497ff; }
 [data-rarity="LEGENDARY"] { --rarity:#ffce56; }
@@ -30,12 +25,38 @@ body.market-detail-open { overflow: hidden; }
 [data-rarity="EXCLUSIVE+"] { --rarity:#ff83bd; }
 p[data-rarity] { color:var(--rarity); }
 .market-offer[data-rarity],.market-trade[data-rarity] { border-color:var(--rarity); }
-#market-menu { position:fixed; left:0; top:0; bottom:80px; z-index:90; width:240px; max-width:80vw; background:#20192c; padding:90px 16px 16px; box-shadow:4px 0 18px #0008; }
-#market-menu button { display:block; width:100%; margin:12px 0; }
-.market-heading { position:relative; z-index:91; }
 [hidden] { display:none !important; }
 option[value="ORDINARY"] { color:#75b8ff; }
 option[value="EPIC"] { color:#c497ff; }
 option[value="LEGENDARY"] { color:#ffce56; }
 option[value="EXCLUSIVE"] { color:#54eadc; }
 option[value="EXCLUSIVE+"] { color:#ff83bd; }
+.market-tools { display:flex;gap:6px;flex-wrap:wrap; }
+.market-tools button { padding:6px 8px;font-size:12px; }
+#market-status:empty { display:none; }
+#market-filters { gap:6px;margin:0; }
+#market-filters input,#market-filters select { padding:7px 6px;font-size:12px;min-height:34px; }
+.market-offer { display:block;padding:0;margin-bottom:8px;border:1px solid var(--rarity,#777); }
+.market-offer-summary { display:grid;grid-template-columns:72px minmax(0,1fr);gap:9px;padding:9px 22px 9px 9px;cursor:pointer;position:relative; }
+.market-offer-summary::after { content:'⌄';position:absolute;right:7px;top:8px;color:#bbb; }
+.market-offer-summary[aria-expanded="true"]::after { transform:rotate(180deg); }
+.market-offer-summary:focus-visible { outline:2px solid var(--rarity,#ccc);outline-offset:2px; }
+.market-offer-summary small,.market-offer-summary strong { display:block;overflow-wrap:anywhere;line-height:1.35; }
+.market-offer-summary small { font-size:11px;color:var(--rarity,#bbb); }
+.market-offer-summary strong { font-size:13px; }
+.market-workspace .market-thumb { padding:0;border:0;background:none;align-self:center; }
+.market-offer .market-thumb img { width:72px;height:52px;display:block; }
+.market-expanded { border-top:1px solid #777;padding:10px;font-size:12px; }
+.market-expanded p { margin-bottom:7px; }
+.market-seller { display:flex;gap:8px;align-items:center;margin-bottom:8px; }
+.market-avatar { display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#41354e;flex-shrink:0;overflow:hidden; }
+.market-avatar img { width:34px;height:34px;object-fit:cover; }
+#market-detail { position:static;inset:auto;z-index:auto;overflow:visible;padding:14px;border:1px solid #777;background:#181818; }
+#market-detail>* { min-width:0;max-width:100%; }
+#market-detail h2,#market-sales h2,#market-list-title { font-size:16px;margin-top:10px; }
+#market-detail input,#market-detail select,#market-detail textarea { width:100%;min-width:0; }
+#market-image-dialog { border:0;padding:0;background:none;max-width:none;max-height:95dvh;overflow:auto;width:min(550px,calc(100vw - 24px)); }
+#market-image-dialog::backdrop { background:#000c; }
+.market-image-panel { position:relative;padding-top:48px; }
+.market-image-panel img { width:100%;height:auto;display:block; }
+.market-image-panel button { position:absolute;right:0;top:0;width:44px;height:44px;background:#28212e;color:white;border:1px solid #aaa;font-size:28px;border-radius:8px;cursor:pointer; }

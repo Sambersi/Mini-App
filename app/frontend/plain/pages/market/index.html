@@ -10,30 +10,29 @@
   <script data-cfasync="false" src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="../../style.css?v=20261127-1">
   <link rel="stylesheet" href="../../tg.css?v=20261206-scroll25">
-  <link rel="stylesheet" href="market.css?v=20261205-4">
+  <link rel="stylesheet" href="market.css?v=20261206-workspace1">
 </head>
 <body>
 <div class="mobile-screen" data-page="market">
   <main class="scroll-content market-workspace">
-    <header class="market-heading"><button id="market-menu-toggle" type="button" aria-expanded="false" aria-controls="market-menu">☰</button><h1>Рынок</h1></header>
-    <aside id="market-menu" hidden><button id="market-inventory" type="button">Мои скины</button><button id="market-mine" type="button">Мои сделки и обращения</button><button id="market-demo" type="button">Пример расположения</button></aside>
+    <header class="market-heading"><h1>Рынок карт</h1></header>
+    <div class="market-tools"><button id="market-inventory" type="button">Мои карты</button><button id="market-mine" type="button">Сделки</button><button id="market-demo" type="button">Пример</button></div>
     <p id="market-status" role="status" aria-live="polite"></p>
     <nav class="market-modes" aria-label="Режим рынка"><button id="market-buy" type="button" aria-pressed="true">Купить</button><button id="market-sell" type="button" aria-pressed="false">Продать</button></nav>
     <form id="market-filters">
       <select id="market-type" aria-label="Тип скина"><option value="">Все скины</option></select>
       <select id="market-rarity" aria-label="Редкость"><option value="">Все редкости</option></select>
       <select id="market-asset" aria-label="Валюта"><option value="">PF и DF</option><option>PF</option><option>DF</option></select>
+      <select id="market-sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select>
       <input id="market-min" inputmode="numeric" placeholder="Цена от" aria-label="Минимальная цена">
       <input id="market-max" inputmode="numeric" placeholder="Цена до" aria-label="Максимальная цена">
-      <input id="market-serial" placeholder="Серийный номер" aria-label="Серийный номер">
-      <select id="market-sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option></select>
-      <button type="submit">Применить</button>
     </form>
+    <button id="market-create" type="button" hidden>Создать объявление</button>
+    <section id="market-detail" hidden aria-label="Рабочая область рынка"></section>
+    <h2 id="market-list-title" hidden>Мои объявления</h2>
     <div id="market-list"></div>
     <nav id="market-pages" aria-label="Страницы рынка"></nav>
-    <button id="market-create" type="button" hidden>Создать объявление</button>
-    <button id="market-sales" type="button" hidden>История продаж</button>
-    <section id="market-detail" hidden aria-label="Карточка предложения"></section>
+    <section id="market-sales" hidden aria-label="История продаж"></section>
   </main>
   <nav class="bottom-nav glass-card">
     <a class="bottom-nav__item bottom-nav__item--active" aria-current="page" href="../market/"><span class="bottom-nav__btn bottom-nav__btn--active">▦</span><span class="bottom-nav__label bottom-nav__label--active">рынок</span></a>
@@ -43,8 +42,9 @@
     <a class="bottom-nav__item" href="../more/"><span class="bottom-nav__btn"><img class="bottom-nav__btn-icon" src="../../icons/еще_off.svg" alt=""></span><span class="bottom-nav__label">еще</span></a>
   </nav>
 </div>
+<dialog id="market-image-dialog" aria-label="Изображение карты"></dialog>
 <script data-cfasync="false" src="../../auth-fetch.js?v=20261202-2"></script>
 <script data-cfasync="false" src="../../app.js?v=20261202-3"></script>
-<script data-cfasync="false" src="market.js?v=20261205-4"></script>
+<script data-cfasync="false" src="market.js?v=20261206-workspace1"></script>
 </body>
 </html>

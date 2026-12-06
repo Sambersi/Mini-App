@@ -30,9 +30,9 @@
     return data;
   }
   const button = (text, work) => {const node = element('button', text); node.type = 'button'; node.onclick = async () => {node.disabled = true; try {await work();} catch (error) {status(error.message); alert(error.message);} finally {node.disabled = false;}}; return node;};
-  function close() {$('market-detail').hidden = true; $('market-detail').replaceChildren(); document.body.classList.remove('market-detail-open');}
+  function close() {$('market-list').hidden=false;$('market-pages').hidden=false;$('market-filters').hidden=mode!=='buy';$('market-create').hidden=mode!=='sell';$('market-sales').hidden=mode!=='sell';$('market-detail').hidden = true; $('market-detail').replaceChildren(); document.body.classList.remove('market-detail-open');}
   function detail(title) {
-    const body = $('market-detail'); body.replaceChildren(button('Назад', close), element('h2', title)); body.hidden = false; document.body.classList.add('market-detail-open'); return body;
+    const body = $('market-detail'); body.replaceChildren(button('Назад', close), element('h2', title)); body.hidden = false; $('market-list').hidden=mode!=='sell';$('market-pages').hidden=mode!=='sell';$('market-filters').hidden=true;$('market-create').hidden=true;$('market-sales').hidden=mode!=='sell';body.scrollIntoView({block:'start'}); return body;
   }
   function option(select, value, text) {const node = element('option', text); node.value = value; select.append(node);}
   function field(form, label, value = '', choices) {
@@ -53,30 +53,31 @@
     }
     body.append(button('Подтвердить', async () => {
       const result = await api('commit', {quoteId: terms.id});
-      close(); status(result.demo ? '??? ???????? ??????. ???????? ?????? ???.' : result.tradeId ? 'Сделка №' + result.tradeId + ' завершена.' : 'Предложение сохранено.');
+      close(); status(result.demo ? 'Тестовый пример. Реальной сделки нет.' : result.tradeId ? 'Сделка №' + result.tradeId + ' завершена.' : 'Предложение сохранено.');
       await load();
+      if(mode==='sell')await salesHistory();
     }));
   }
-  async function offerView(id) {
-    const offer = await api('offers/' + id), body = detail(offer.skin.name);
-    body.append(paint(element('p',rarityNames[offer.skin.rarity]||offer.skin.rarity),offer.skin.rarity));
-    const image = element('img'); image.src = assetUrl(offer.skin.file_name); image.alt = offer.skin.name; body.append(image);
-    body.append(button('Увеличить изображение', () => image.classList.toggle('market-zoom')));
-    for (const text of ['Опубликовано — '+new Date(Number(offer.created_ms)).toLocaleString('ru-RU'),'Завершённых продаж продавца — '+offer.sellerSales, 'Серийный номер — ' + offer.serial, 'Выпущено ' + offer.skin.issued_count + ' из ' + offer.skin.issue_limit,
-      offer.skin.description || '', 'Участник — ' + offer.owner.name + ' (id: ' + offer.owner.id + ')', 'Цена — ' + offer.price + ' ' + offer.asset, 'Остаток — ' + offer.remaining]) body.append(element('p', text));
-    if (offer.state !== 'open') {body.append(element('p', 'Предложение закрыто')); return;}
-    if (offer.own) {
-      const actions = element('div'); actions.className = 'market-row';
-      if (!Number(offer.filled)) actions.append(button('Редактировать', () => createForm(offer)));
-      actions.append(button('Снять с рынка', () => quote({action: 'cancel', offerId: id}))); body.append(actions);
-    } else if (offer.side === 'sell') body.append(button('Купить', () => quote({action: 'accept', offerId: id})));
-
+  async function offerView(id, target) {
+    const offer=await api('offers/'+id);if(!target){await load();target=document.querySelector('[data-offer-id="'+id+'"] .market-expanded');}if(!target)return;
+    if(!target.isConnected)return;
+    target.replaceChildren();target.hidden=false;
+    const seller=element('div');seller.className='market-seller';const avatar=element('span',Array.from(offer.owner.name||'?')[0]);avatar.className='market-avatar';seller.append(avatar,element('p',offer.owner.name+' · ID '+offer.owner.id));target.append(seller);
+    if(!demo)fetch('/api/v2/skin-market/offers/'+encodeURIComponent(id)+'/avatar').then(async response=>{if(!response.ok||response.status===204)return;const url=URL.createObjectURL(await response.blob());if(!avatar.isConnected){URL.revokeObjectURL(url);return;}const img=element('img');img.alt=offer.owner.name;img.src=url;img.onload=()=>URL.revokeObjectURL(url);avatar.replaceChildren(img);}).catch(()=>{});
+    for(const text of ['Опубликовано — '+new Date(Number(offer.created_ms)).toLocaleString('ru-RU'),'Продаж у продавца — '+offer.sellerSales,'Серия — '+offer.serial,'Выпущено '+offer.skin.issued_count+' из '+offer.skin.issue_limit,offer.skin.description||''])target.append(element('p',text));
+    const actions=element('div');actions.className='market-row';
+    if(offer.state==='open'){if(offer.own){actions.append(button('Редактировать',()=>createForm(offer)),button('Удалить объявление',()=>quote({action:'cancel',offerId:id})));}else actions.append(button('Купить',()=>quote({action:'accept',offerId:id})));}
+    target.append(actions);
   }
+  function zoom(file,name){const dialog=$('market-image-dialog');dialog.replaceChildren();const panel=element('div');panel.className='market-image-panel';const image=element('img');image.src=assetUrl(file);image.alt=name;const closeButton=button('×',()=>dialog.close());closeButton.setAttribute('aria-label','Закрыть изображение');panel.append(closeButton,image);dialog.append(panel);dialog.showModal();closeButton.focus();}
 
   async function createForm(existing) {
+    const startMode=mode;
     instances = await api('instances');
+    if(mode!==startMode)return;
     const side = 'sell';
     const body = detail(existing ? 'Редактировать объявление' : 'Создать объявление');
+    if(!existing&&!instances.some(item=>item.state==='owned'&&Number(item.market_enabled)&&!Number(item.market_frozen))){body.append(element('p','У вас нет доступных для продажи карт. Здесь появятся разрешённые для рынка карты, которые ещё не выставлены.'));return;}
     const form = element('form'); body.append(form);
     const available = instances.filter(item => item.state === 'owned' && Number(item.market_enabled) && !Number(item.market_frozen));
     const choose = available.map(item => [String(item.instance_id), item.name + ' #' + item.serial_number]);
@@ -101,19 +102,20 @@
     const sequence = ++requestSequence;
     const query = new URLSearchParams({page: String(page)});
     query.set('side', 'sell'); if (mode === 'sell') {query.set('mine', '1');query.set('state','open');}
-    for (const [id, key] of [['type', 'skinId'], ['rarity', 'rarity'], ['asset', 'asset'], ['min', 'min'], ['max', 'max'], ['sort', 'sort'], ['serial', 'serial']]) if ($('market-' + id).value) query.set(key, $('market-' + id).value);
+    if(mode==='buy') for (const [id, key] of [['type', 'skinId'], ['rarity', 'rarity'], ['asset', 'asset'], ['min', 'min'], ['max', 'max'], ['sort', 'sort'], ['serial', 'serial']]) if ($('market-' + id)?.value) query.set(key, $('market-' + id).value);
     const data = await api('offers?' + query);
     if (sequence !== requestSequence) return;
     $('market-list').replaceChildren();
     if (Number(data.control?.paused)) status('Рынок временно приостановлен. Можно просматривать и снимать свои предложения.');
-    for (const offer of data.items) {
-      const row = element('article'); row.className = 'market-offer';
-      paint(row,offer.rarity);
-      const image = element('img'); image.src = assetUrl(offer.file_name); image.alt = offer.name;
-      const content = element('div');
-      content.append(element('p', offer.name), paint(element('p', (rarityNames[offer.rarity]||offer.rarity) + ' · ' + offer.serial_number),offer.rarity),
-        element('p', offer.owner_name + ' · id ' + offer.owner_game_id), element('p', offer.price + ' ' + offer.asset + ' · ' + offer.remaining + ' шт.'), button('Открыть', () => offerView(offer.id)));
-      row.append(image, content); $('market-list').append(row);
+    for(const offer of data.items){
+      const row=paint(element('article'),offer.rarity);row.className='market-offer';row.dataset.offerId=offer.id;
+      const summary=element('div');summary.className='market-offer-summary';summary.tabIndex=0;summary.setAttribute('role','button');summary.setAttribute('aria-expanded','false');summary.setAttribute('aria-label',offer.name+' ? '+offer.price+' '+offer.asset);
+      const imageButton=button('',()=>zoom(offer.file_name,offer.name));imageButton.className='market-thumb';imageButton.setAttribute('aria-label','Увеличить '+offer.name);const image=element('img');image.src=assetUrl(offer.file_name);image.alt=offer.name;imageButton.append(image);
+      const content=element('div');content.append(element('strong',offer.name),paint(element('small',rarityNames[offer.rarity]||offer.rarity),offer.rarity),element('small',offer.owner_name),element('strong',offer.price+' '+offer.asset));summary.append(imageButton,content);
+      const expanded=element('div');expanded.className='market-expanded';expanded.hidden=true;let loading=false;
+      const toggle=async()=>{if(loading)return;if(!expanded.hidden){expanded.hidden=true;summary.setAttribute('aria-expanded','false');return;}loading=true;try{await offerView(offer.id,expanded);summary.setAttribute('aria-expanded','true');}catch(error){status(error.message);}finally{loading=false;}};
+      summary.onclick=event=>{if(!event.target.closest('button'))toggle();};summary.onkeydown=event=>{if(event.target===summary&&['Enter',' '].includes(event.key)){event.preventDefault();toggle();}};
+      row.append(summary,expanded);$('market-list').append(row);
     }
     if (!data.items.length) $('market-list').append(element('p', 'Предложений нет'));
     $('market-pages').replaceChildren();
@@ -125,9 +127,18 @@
     for(const item of items){const row=paint(element('article'),item.rarity);row.className='market-trade';const image=element('img');image.src=assetUrl(item.file_name);image.alt=item.name;row.append(image,element('p',item.name+' · '+(rarityNames[item.rarity]||item.rarity)),element('p',item.serial_number),element('p',item.state==='reserved'?'Выставлен на продажу — использование заблокировано':'Доступен'));const apply=button('Применить к карте',async()=>{await api('instances/activate',{instanceId:item.instance_id});status('Скин применён');close();});apply.disabled=item.state!=='owned';row.append(apply);body.append(row);}
     if(!items.length)body.append(element('p','У вас пока нет скинов.'));
   }
+  async function salesHistory(before) {
+    const section=$('market-sales'),data=await api('account?'+new URLSearchParams({salesOnly:'1',...(before?{before}:{})}));
+    if(mode!=='sell')return;
+    section.replaceChildren(element('h2','История продаж'));
+    for(const trade of data.trades.filter(trade=>!Number(trade.is_buyer))){const snapshot=typeof trade.snapshot==='string'?JSON.parse(trade.snapshot):trade.snapshot;const row=element('article');row.className='market-trade';row.append(element('p',snapshot.name+' · '+trade.price+' '+trade.asset),element('small',new Date(Number(trade.created_ms)).toLocaleString('ru-RU')),button('Подробнее',()=>account(undefined,undefined,true)));section.append(row);}
+    if(!data.trades.length)section.append(element('p','Завершённых продаж пока нет.'));
+    if(data.trades.length===50)section.append(button('Ранние продажи',()=>salesHistory(data.trades.at(-1).id)));
+  }
   async function account(before, appealsBefore, salesOnly = false) {
     page = 0;
     const query = new URLSearchParams(); if (before) query.set('before', before); if (appealsBefore) query.set('appealsBefore', appealsBefore);
+    if(salesOnly)query.set('salesOnly','1');
     const data = await api('account?' + query);
     const body = detail(salesOnly ? 'История продаж' : 'Мои сделки и обращения');
     body.append(button('Вернуться к рынку', close),button('Мои скины',inventory));
@@ -164,14 +175,12 @@
     };
   }
   document.addEventListener('DOMContentLoaded', async () => {
-    function setMode(next) {mode=next; page=0; close(); $('market-buy').setAttribute('aria-pressed',String(mode==='buy')); $('market-sell').setAttribute('aria-pressed',String(mode==='sell')); $('market-create').hidden=mode!=='sell'; $('market-sales').hidden=mode!=='sell'; load().catch(error=>status(error.message));}
+    function setMode(next) {mode=next; page=0; close(); $('market-buy').setAttribute('aria-pressed',String(mode==='buy')); $('market-sell').setAttribute('aria-pressed',String(mode==='sell')); $('market-create').hidden=mode!=='sell'; $('market-sales').hidden=mode!=='sell';$('market-filters').hidden=mode!=='buy';$('market-list-title').hidden=mode!=='sell';if(mode==='sell')salesHistory().catch(error=>status(error.message)); load().catch(error=>status(error.message));}
     $('market-buy').onclick=()=>setMode('buy');
     $('market-sell').onclick=()=>setMode('sell');
-    $('market-sales').onclick=()=>account(undefined,undefined,true).catch(error=>status(error.message));
-    $('market-menu-toggle').onclick=()=>{const menu=$('market-menu');menu.hidden=!menu.hidden;$('market-menu-toggle').setAttribute('aria-expanded',String(!menu.hidden));};
     $('market-inventory').onclick=()=>inventory().catch(error=>status(error.message));
     $('market-demo').onclick=()=>{location.search='?demo=1';};
-    $('market-filters').onsubmit = event => {event.preventDefault(); page = 0; load().catch(error => status(error.message));};
+    let filterTimer;const filterChanged=()=>{clearTimeout(filterTimer);++requestSequence;filterTimer=setTimeout(()=>{page=0;load().catch(error=>status(error.message));},180);};$('market-filters').oninput=filterChanged;$('market-filters').onchange=filterChanged;$('market-filters').onsubmit=event=>{event.preventDefault();filterChanged();};$('market-image-dialog').onclick=event=>{if(event.target===$('market-image-dialog'))$('market-image-dialog').close();};
     $('market-create').onclick = () => createForm().catch(error => status(error.message));
     $('market-mine').onclick = () => account().catch(error => status(error.message));
     try {
