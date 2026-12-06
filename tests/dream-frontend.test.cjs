@@ -149,7 +149,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.screenshot(path.resolve('temp/dream-center-result.png'));
   state.roundId='second-round';state.bets=[{sector:5,amount:'1000'},{sector:5,amount:'250'},{sector:2,amount:'12500'}];
   await browser.waitFor('document.querySelector(".dc-sector:nth-child(2) .dc-pool-total").textContent==="13к"');
-  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.getAttribute("textLength"))<=201)'),true);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.dataset.length)<=201&&t.querySelectorAll("text").length===10)'),true);
   for(const size of [[320,568],[430,900]]){
     await browser.setViewport({width:size[0],height:size[1],mobile:true});
     assert.equal(await browser.evaluate('(()=>{const b=[...document.querySelectorAll(".dc-sector")].map(n=>n.getBoundingClientRect());return Math.abs(b[0].top-b[2].top)<1&&Math.abs(b[3].top-b[5].top)<1&&b[3].top>b[0].bottom})()'),true,'two rows of three');

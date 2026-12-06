@@ -30,6 +30,12 @@
     return [500 + radius * Math.sin(a), 500 - radius * Math.cos(a)];
   };
   const pair = p => p.map(n => n.toFixed(3)).join(' ');
+  function bonusWord(length,scale,end,ink){
+    const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font='800 100px Arial';
+    const chars=[...'MULTIPLIER'],metrics=chars.map(c=>ctx?.measureText(c)),widths=metrics.map(m=>m?.width||60),sum=widths.reduce((a,b)=>a+b,0);let offset=0;
+    const letters=chars.map((char,i)=>{const span=length*widths[i]/sum,pos=116+offset+span,band=(44-24*(pos-67)/(end+6-67))*scale,height=Math.max(8,band-4),ascent=metrics[i]?.actualBoundingBoxAscent||73,descent=metrics[i]?.actualBoundingBoxDescent||0,sy=height/(ascent+descent);const text=`<text x="0" y="${(ascent-descent)/2}" transform="translate(${offset} 0) scale(1 ${sy})" textLength="${span-1.5}" lengthAdjust="spacingAndGlyphs" font-size="100">${char}</text>`;offset+=span;return text;}).join('');
+    return `<g class="dc-bonus-label" data-length="${length}" transform="translate(500 116) rotate(90)" fill="${ink}" font-family="Arial,sans-serif" font-weight="800">${letters}</g>`;
+  }
   function mount(wheel, sectors) {
     if (!Array.isArray(sectors) || sectors.length !== 54 || sectors.some(v => !Object.hasOwn(palette, v))) throw Error('Invalid wheel sectors');
     const signature = 'test:'+JSON.stringify(sectors);mountedSectors=sectors;
@@ -44,7 +50,7 @@
       const label = String(value).replace('m','')+'x', bonus = typeof value === 'string';
       const ink=value==='m2'?'#f0f3ff':'#ffe19a';
       const caption=bonus
-        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M${500-22*scale} 67 Q500 63 ${500+22*scale} 67 L${500+10*scale} ${labelEnd+6} L${500-10*scale} ${labelEnd+6} Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="${27*scale}" font-weight="800">${label}</text><text class="dc-bonus-label" transform="translate(500 116) rotate(90)" dominant-baseline="central" textLength="${bonusLength}" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-family="Arial,sans-serif" font-weight="800" font-size="${18*scale}">MULTIPLIER</text></g>`
+        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M${500-22*scale} 67 Q500 63 ${500+22*scale} 67 L${500+10*scale} ${labelEnd+6} L${500-10*scale} ${labelEnd+6} Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="${27*scale}" font-weight="800">${label}</text>${bonusWord(bonusLength,scale,labelEnd,ink)}</g>`
         : `<g transform="rotate(${angle} 500 500)"><rect x="${500-labelWidth/2}" y="78" width="${labelWidth}" height="65" rx="${labelWidth/2}" fill="#101015" stroke="#ffffff33" stroke-width="1.5"/><text x="500" y="116" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-weight="800" font-size="${value===1?27*scale:Number(value)>=10?23:27}">${label}</text></g>`;
       return `<g class="dc-cell" data-index="${index}" data-value="${value}" data-angle="${angle}" data-width="${width}"><title>Сектор ${index+1}: ${bonus?'множитель ':''}${label}</title><path d="M500 500 L${pair(a)} A450 450 0 0 1 ${pair(b)} Z" fill="${bonus?`url(#dc-sector-${value})`:palette[value]}" stroke="${bonus?(value==='m2'?'#fffaff':'#fff1a3'):'#d7a140'}" stroke-width="${bonus?3.5:1.5}"/>${caption}</g>`;
     }).join('');
