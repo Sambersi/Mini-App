@@ -5,7 +5,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  const app=express();app.use(express.json());let calls=[],fail=true,dropRefresh=false,currentFeed=true;
  const state={fairness:{hash:require('../src/services/dreamFairness').commitment('12'.repeat(32))},serverNow:Date.now(),roundId:'test-round',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'1000000',bets:[],lastBets:[],sectors:require('../src/services/dreamCatcher').SECTORS,history:[{id:'1',value:'m2'},{id:'2',value:2}]};
  app.get('/api/v2/dream/state',(req,res)=>{if(dropRefresh){dropRefresh=false;return res.status(502).send('temporary upstream failure');}res.json({...state,serverNow:Date.now()});});
- app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'):items});});
+ app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',bonuses:[2,7,2],multiplier:'28',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'):items});});
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(calls.length===4)return res.status(404).json({error:'PLAYER_MISSING'});if(fail){fail=false;return res.status(503).send('Temporary gateway failure');}dropRefresh=true;res.json({success:true,balance:'999000'});});
  app.get('/v2/pages/play/',(req,res)=>{
   const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-live-bets|dream-wheel|dream-wheel-test|dream-character|play)\.js/.test(tag)?tag:'');
@@ -111,6 +111,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1');
   await browser.evaluate('document.querySelector("[data-feed=all]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===3');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-round-bonuses")].some(n=>n.textContent.includes("2x → 7x → 2x · итог ×28"))'),true);
+  assert.equal(await browser.evaluate('document.querySelector("#dc-history").textContent.includes("2x MULT")'),true);
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).scrollbarWidth'),'none');
   await browser.evaluate('document.querySelector(".dc-bets-panel").scrollIntoView()');
   assert.equal(await browser.evaluate('document.querySelector(".dc-bet-chip.lost .dc-bet-result").textContent.includes("−2")'),true);
   assert.equal(await browser.evaluate('document.querySelector(".dc-bet-chip.won .dc-bet-result").textContent.includes("+5")'),true);
@@ -136,6 +139,16 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-test-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.variant==="test"&&document.querySelector(".dc-cell").hasAttribute("data-width")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-head h1").textContent'),'Дримка тест');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-message")).display'),'none');
+  state.lastResult={roundId:state.roundId,stake:'2000',payout:'0',finished:Date.now()};
+  // A new tracked result is displayed over the stationary center, never in the controls.
+  state.roundId='center-result';state.bets=[{sector:2,amount:'1000'},{sector:5,amount:'1250'}];state.lastResult.roundId=state.roundId;
+  await browser.waitFor('document.querySelector(".dc-wheel > .dc-outcome")');
+  await browser.waitFor('(()=>{const t=document.querySelector(".dc-wheel > .dc-outcome").getBoundingClientRect(),h=document.querySelector(".dc-hub").getBoundingClientRect();return Math.abs(t.y+t.height/2-h.y-h.height/2)<1})()');
+  assert.equal(await browser.evaluate('parseFloat(getComputedStyle(document.querySelector(".dc-wheel > .dc-outcome")).fontSize)>=19'),true);
+  await browser.screenshot(path.resolve('temp/dream-center-result.png'));
+  state.roundId='second-round';state.bets=[{sector:5,amount:'1000'},{sector:5,amount:'250'},{sector:2,amount:'12500'}];
+  await browser.waitFor('document.querySelector(".dc-sector:nth-child(2) .dc-pool-total").textContent==="13к"');
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.getAttribute("textLength"))<=201)'),true);
   for(const size of [[320,568],[430,900]]){
     await browser.setViewport({width:size[0],height:size[1],mobile:true});

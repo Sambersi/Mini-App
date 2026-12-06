@@ -18,7 +18,8 @@
  const syncSound=()=>{const enabled=sound?.isEnabled()!==false;$('.dc-sound').classList.toggle('is-muted',!enabled);$('.dc-sound').setAttribute('aria-pressed',String(enabled));$('.dc-sound').setAttribute('aria-label',enabled?'Выключить звук':'Включить звук');};syncSound();root.addEventListener('pointerdown',()=>sound?.unlock());
  const character=window.DreamCharacter.create($('.dc-wheel'),()=>animation?.currentTime);
  const amount=()=>Math.min(500000,Math.max(100,Math.floor(Number($('#dc-amount').value.replace(/\s/g,''))||100)));
- const message=text=>$('.dc-message').textContent=text;
+ let feedback='';
+ const message=text=>{$('.dc-message').textContent=text;feedback=/^(Выплата:|Ставка принята|Ставка по нажатию)/.test(text)?'':text;if(root.dataset.variant==='test'){if(current)clock();else $('#dc-subtitle').textContent=feedback;}};
  const errors={PLAYER_MISSING:'Завершите регистрацию в боте и откройте Mini App заново.',AUTH_REQUIRED:'Откройте Mini App заново для входа.',FORBIDDEN:'Игровой доступ ограничен.',REJECTED:'Ставка не принята. Обновите вход в приложение.',DREAM_CLOSED:'Ставки закрыты или раунд изменился.',INSUFFICIENT_FUNDS:'Недостаточно PF.',PLAYER_BANNED:'Игровой доступ ограничен.',DREAM_INVALID:'Проверьте сумму ставки.'};
 
  const storePending=()=>{try{if(pending)sessionStorage.setItem('dream-pending',JSON.stringify(pending));else sessionStorage.removeItem('dream-pending');}catch{}};
@@ -39,7 +40,8 @@
    for(const bet of data.items){
     if(filter==='current'&&bet.roundId!==roundId)continue;
     const key=(bet.playerRef||bet.name)+':'+(bet.roundId||'current');let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
-    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';row.append(title,chips,total);$('#dc-feed-list').append(row);}
+    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);$('#dc-feed-list').append(row);}
+    const bonusLine=row.querySelector('.dc-round-bonuses');bonusLine.textContent=bet.bonuses?.length?'Бонусы: '+bet.bonuses.map(x=>x+'x').join(' → ')+' · итог ×'+(bet.multiplier||'1'):'Бонусы не выпадали';
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;
     const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.style.setProperty('--bet-color',colors[bet.sector]);chip.dataset.betId=bet.id;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
     const label=document.createElement('strong');label.textContent=bet.sector+'x · '+fmt(bet.amount)+' PF';const result=document.createElement('span');result.className='dc-bet-result';result.textContent=bet.status==='accepted'?'Текущая ставка':bet.status==='lost'?'Проигрыш −'+fmt(bet.amount)+' PF':'Выигрыш '+(BigInt(bet.net)>=0n?'+':'')+fmt(bet.net)+' PF';chip.append(label,result);row.querySelector('.dc-player-bets').append(chip);
@@ -59,20 +61,21 @@
   for(let i=0;i<12;i++){const n=document.createElement('i');n.className='dc-spark';n.style.setProperty('--sx',(Math.random()*70-35)+'px');n.style.setProperty('--sy',(-12-Math.random()*45)+'px');n.style.animationDelay=(Math.random()*.2)+'s';$('.dc-wheel').append(n);}
   effectTimer=setTimeout(()=>{$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.is-winner,.dc-spark').forEach(n=>{if(n.classList.contains('dc-spark'))n.remove();else n.classList.remove('is-winner');});},2000);
  }
- function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число — сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=(current.testOdds?'Тестовые шансы · ':'')+l[1];for(const b of root.querySelectorAll('[data-sector]'))b.disabled=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;}
+ function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число — сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=root.dataset.variant==='test'&&feedback?feedback:(current.testOdds?'Тестовые шансы · ':'')+l[1];for(const b of root.querySelectorAll('[data-sector]'))b.disabled=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;}
  function render(s){
  if(root.hidden||current&&s.serverNow<current.serverNow)return;
  wheelView.mount($('.dc-wheel'),s.sectors);
  if(prefill){$('#dc-amount').value=fmt(DreamUI.suggestedStake(s.balance));prefill=false;}
  if(s.bets.length)trackRound(s.roundId);
- const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-stage').append(toast);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
+ const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';(root.dataset.variant==='test'?$('.dc-wheel'):$('.dc-stage')).append(toast);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
  if(lastPhase==='SPINNING'&&s.phase!=='SPINNING')celebrate(s);
+ if(current?.roundId!==s.roundId||feedback.startsWith('Нет соединения.'))feedback='';
  connected=true;current=s;offset=s.serverNow-Date.now();$('#dc-balance').textContent=fmt(s.balance);
  const mult=BigInt(s.multiplier);$('.dc-mult').textContent=mult===1n?'Множитель не активирован':'Множитель ×'+fmt(mult);
  for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);if(root.dataset.variant==='test')b.setAttribute('aria-pressed',String(total>0n));b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent=JSON.stringify(s.lastProof,null,2);
- $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).replace('m','')+'x';el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
+ $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).startsWith('m')?String(h.value).slice(1)+'x MULT':h.value+'x'+(BigInt(h.multiplier||1)>1n?' · ×'+h.multiplier:'');el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
  if(s.spinId!==lastSpin||s.phase!==lastPhase){
   stopFlapper();animation?.cancel();const disc=$('.dc-disc'),visual=wheelView.angles(s);
   if(s.phase==='SPINNING'){
@@ -81,7 +84,7 @@
   }else{disc.style.transform='rotate('+visual.to+'deg)';}
   lastSpin=s.spinId;lastPhase=s.phase;
  }
- if(s.phase==='WAITING'&&s.lastBets?.length){const paid=s.lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n),burned=s.lastBets.reduce((n,b)=>n+BigInt(b.burned||0),0n);message('Выплата: '+fmt(paid)+' PF'+(burned?'. Сгорело сверх лимита: '+fmt(burned)+' PF':''));}
+ if(root.dataset.variant!=='test'&&s.phase==='WAITING'&&s.lastBets?.length){const paid=s.lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n),burned=s.lastBets.reduce((n,b)=>n+BigInt(b.burned||0),0n);message('Выплата: '+fmt(paid)+' PF'+(burned?'. Сгорело сверх лимита: '+fmt(burned)+' PF':''));}
  if(feedFilter==='current'&&feedRound!==s.roundId){feedRound=s.roundId;resetFeed();}
  if(Date.now()-lastFeed>2500)feed();
  character.sync(s);liveBets.sync(s,root.dataset.variant==='test');
@@ -110,6 +113,6 @@
 
  try{pending=JSON.parse(sessionStorage.getItem('dream-pending'));if(pending&&pending.owner!==owner()){pending=null;storePending();message('Проверьте прошлые ставки в разделе «Мои».');}}catch{}
  if(pending)recoverBet();
- for(const id of ['dream-open','dream-test-open'])document.getElementById(id).addEventListener('click',()=>{const test=id==='dream-test-open';wheelView=test?window.DreamWheelTest:window.DreamWheel;root.dataset.variant=test?'test':'stable';$('.dc-head h1').textContent=test?'Дримка тест':'Dream Catcher';root.hidden=false;root.scrollTop=0;prefill=true;lastFeed=0;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
+ for(const id of ['dream-open','dream-test-open'])document.getElementById(id).addEventListener('click',()=>{const test=id==='dream-test-open';wheelView=test?window.DreamWheelTest:window.DreamWheel;root.dataset.variant=test?'test':'stable';if(test)root.querySelectorAll('.dc-outcome').forEach(n=>n.remove());feedback='';if(test)$('#dc-subtitle').setAttribute('role','status');else $('#dc-subtitle').removeAttribute('role');$('.dc-head h1').textContent=test?'Дримка тест':'Dream Catcher';root.hidden=false;root.scrollTop=0;prefill=true;lastFeed=0;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
  setInterval(()=>{if(!root.hidden)clock();},200);
 })();

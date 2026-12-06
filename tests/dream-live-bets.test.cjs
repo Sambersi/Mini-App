@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),express=require('express'),path=require('node:path');
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('live bets seed once, queue at most three, exclude own bets and stop on exit',{skip:!findChrome()},async()=>{
- const app=express();app.get('/',(q,r)=>r.send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/v2/pages/play/play.css"><section id="dream" data-variant="test"><div class="dc-stage" style="height:400px"></div></section><script src="/v2/pages/play/dream-live-bets.js"></script>'));app.use('/v2',express.static(path.resolve('app/frontend/plain')));const s=app.listen(0,'127.0.0.1');await new Promise(r=>s.once('listening',r));const b=await openBrowser();
- try{
+ const app=express();app.get('/',(q,r)=>r.send('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/v2/pages/play/play.css"><section id="dream" data-variant="test"><div class="dc-stage" style="height:400px"></div></section><script src="/v2/pages/play/dream-live-bets.js"></script>'));app.use('/v2',express.static(path.resolve('app/frontend/plain')));const s=app.listen(0,'127.0.0.1');await new Promise(r=>s.once('listening',r));let b;
+ try{b=await openBrowser();
   await b.navigate('http://127.0.0.1:'+s.address().port);await b.waitFor('window.DreamLiveBets');
   await b.evaluate('window.items=[{id:"1",roundId:"r",status:"accepted",mine:false,name:"Old",sector:2,amount:"1000"}];window.calls=0;window.shown=[];window.maximum=0;window.live=DreamLiveBets.create(document.querySelector(".dc-stage"),async()=>{calls++;return {items}});new MutationObserver(records=>{maximum=Math.max(maximum,document.querySelectorAll(".dc-live-bet").length);for(const r of records)for(const n of r.addedNodes)if(n.dataset?.betId)shown.push(n.dataset.betId)}).observe(document.querySelector(".dc-live-bets"),{childList:true});live.sync({roundId:"r",phase:"BETTING"},true)');
   await b.waitFor('calls===1');assert.equal(await b.evaluate('document.querySelectorAll(".dc-live-bet").length'),0);
@@ -20,5 +20,5 @@ test('live bets seed once, queue at most three, exclude own bets and stop on exi
   await b.evaluate('window.resolveLate=null;window.late=DreamLiveBets.create(document.querySelector(".dc-stage"),()=>new Promise(r=>resolveLate=r));late.sync({roundId:"a",phase:"BETTING"},true)');
   await b.waitFor('resolveLate');await b.evaluate('late.stop();resolveLate({items:[{id:"999",roundId:"a",mine:false,status:"accepted",name:"Late",sector:5,amount:"100"}]})');
   assert.equal(await b.evaluate('document.querySelectorAll(".dc-live-bet").length'),0);
- }finally{await b.close();await new Promise(r=>s.close(r));}
+ }finally{await b?.close();await new Promise(r=>s.close(r));}
 });

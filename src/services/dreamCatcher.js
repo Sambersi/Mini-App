@@ -105,13 +105,13 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   const wallet=await runtime.one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main' FOR UPDATE",[String(playerId)]);
   if(!wallet)fail('PLAYER_MISSING');
   const bets=await runtime.many('SELECT sector,amount,settled,payout,burned FROM dream_bets WHERE round_id=? AND player_id=? ORDER BY id FOR UPDATE',[s.round_id,String(playerId)]);
-  const history=await runtime.many('SELECT id,sector_index FROM dream_spins WHERE finished_ms<=? ORDER BY id DESC LIMIT 30',[now()]);
+  const history=await runtime.many('SELECT id,sector_index,multiplier FROM dream_spins WHERE finished_ms<=? ORDER BY id DESC LIMIT 30',[now()]);
   const lastBets=await runtime.many('SELECT payout,burned,amount,round_id FROM dream_bets WHERE player_id=? AND round_id=(SELECT round_id FROM dream_bets WHERE player_id=? AND settled=1 ORDER BY id DESC LIMIT 1) AND settled=1',[String(playerId),String(playerId)]);
   const resultRound=lastBets.length?await runtime.one('SELECT finished_ms FROM dream_rounds WHERE id=?',[lastBets[0].round_id]):null;
   const lastResult=lastBets.length?{roundId:lastBets[0].round_id,stake:String(lastBets.reduce((n,b)=>n+BigInt(b.amount),0n)),payout:String(lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n)),finished:Number(resultRound?.finished_ms||0)}:null;
   const config=await getDreamOdds(true),round=await runtime.one('SELECT odds_json FROM dream_rounds WHERE id=? FOR UPDATE',[s.round_id]);
   const testOdds=s.phase==='WAITING'?config.enabled:!!round?.odds_json;
-  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index]})),sectors:SECTORS};
+  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index],multiplier:String(h.multiplier||1)})),sectors:SECTORS};
  });}
  async function getWalletLimits(){const s=await runtime.one('SELECT * FROM wallet_limit_settings WHERE id=1');return {version:String(s.version),limits:JSON.parse(s.limits_json)};}
  async function saveWalletLimits(actor,{version,limits}){
@@ -133,7 +133,9 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   if(filter==='wins')where.push('b.settled=1 AND b.sector=r.result_sector');
   if(before!==null){where.push('b.id<?');args.push(before);}
   const rows=await runtime.many('SELECT b.id,b.player_id,b.round_id,b.sector,b.amount,b.settled,b.payout,b.burned,r.result_sector,r.started_ms,p.display_name,p.numeric_id FROM dream_bets b JOIN dream_rounds r ON r.id=b.round_id LEFT JOIN players p ON p.telegram_id=b.player_id'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY b.id DESC LIMIT 31',args);
-  return {next:rows.length>30?String(rows[29].id):null,items:rows.slice(0,30).map(b=>({id:String(b.id),mine:String(b.player_id)===String(playerId),name:b.display_name||'Игрок',playerRef:b.numeric_id==null?'deleted:'+b.id:String(b.numeric_id),roundId:b.round_id,sector:b.sector,amount:String(b.amount),payout:String(b.payout||0),burned:String(b.burned||0),net:String(BigInt(b.payout||0)-BigInt(b.amount)),status:!b.settled?'accepted':Number(b.sector)===Number(b.result_sector)?'won':'lost',started:Number(b.started_ms)}))};
+  const roundIds=[...new Set(rows.slice(0,30).map(b=>b.round_id))],bonuses=new Map();
+  if(roundIds.length){const spins=await runtime.many('SELECT round_id,sector_index FROM dream_spins WHERE round_id IN ('+roundIds.map(()=>'?').join(',')+') AND sector_index IN (?,?) AND finished_ms<=? ORDER BY id',[...roundIds,SECTORS.indexOf('m2'),SECTORS.indexOf('m7'),now()]);for(const spin of spins){if(!bonuses.has(spin.round_id))bonuses.set(spin.round_id,[]);bonuses.get(spin.round_id).push(Number(SECTORS[spin.sector_index].slice(1)));}}
+  return {next:rows.length>30?String(rows[29].id):null,items:rows.slice(0,30).map(b=>({id:String(b.id),mine:String(b.player_id)===String(playerId),name:b.display_name||'Игрок',playerRef:b.numeric_id==null?'deleted:'+b.id:String(b.numeric_id),roundId:b.round_id,bonuses:bonuses.get(b.round_id)||[],multiplier:String((bonuses.get(b.round_id)||[]).reduce((n,v)=>n*BigInt(v),1n)),sector:b.sector,amount:String(b.amount),payout:String(b.payout||0),burned:String(b.burned||0),net:String(BigInt(b.payout||0)-BigInt(b.amount)),status:!b.settled?'accepted':Number(b.sector)===Number(b.result_sector)?'won':'lost',started:Number(b.started_ms)}))};
  }
  async function getDreamOdds(lock=false){const row=await runtime.one('SELECT * FROM dream_odds_settings WHERE id=1'+(lock?' FOR UPDATE':''));return {version:String(row.version),enabled:!!Number(row.enabled),weights:JSON.parse(row.weights_json)};}
  async function saveDreamOdds(actor,{version,enabled,weights}){

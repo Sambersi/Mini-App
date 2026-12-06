@@ -24,9 +24,9 @@ async function checkDream(runtime,sql){
  await finish(5);assert.equal((await state()).balance,'1004000');await svc.advanceDream();assert.equal((await state()).balance,'1004000');count++;
  const personal=(await state()).lastResult;assert.equal(personal.roundId,r);assert.equal(personal.stake,'2000');assert.equal(personal.payout,'6000');assert.ok(personal.finished>0);count++;
  for(const value of [1,2,5,10,20,40]){const before=BigInt((await state()).balance);await bet('99001',value,'100');await finish(value);assert.equal(BigInt((await state()).balance),before+100n*BigInt(value));count++;}
- await bet('99001',5);await finish('m7');assert.equal((await state()).multiplier,'7');await assert.rejects(bet('99002',1),{code:'DREAM_CLOSED'});count++;
- for(const value of ['m2','m7',5]){time+=3500;draws.push(SECTORS.indexOf(value));svc=create();await svc.advanceDream();const spinning=await state();assert.equal(spinning.phase,'SPINNING');svc=create();assert.equal((await state()).sectorIndex,spinning.sectorIndex);time+=8000;await svc.advanceDream();count++;}
- assert.equal((await state()).multiplier,'98');await svc.advanceDream();assert.equal((await state()).phase,'WAITING');count++;
+ await bet('99001',5);await finish('m7');assert.equal((await state()).multiplier,'7');assert.deepEqual((await svc.getDreamBets('99001',{filter:'current'})).items[0].bonuses,[7]);await assert.rejects(bet('99002',1),{code:'DREAM_CLOSED'});count++;
+ for(const value of ['m2','m7',5]){const revealed=(await svc.getDreamBets('99001',{filter:'current'})).items[0].bonuses;time+=3500;draws.push(SECTORS.indexOf(value));svc=create();await svc.advanceDream();const spinning=await state();assert.equal(spinning.phase,'SPINNING');svc=create();assert.equal((await state()).sectorIndex,spinning.sectorIndex);time+=8000;await svc.advanceDream();count++;}
+ assert.equal((await state()).multiplier,'98');const bonusHistory=await svc.getDreamBets('99001',{filter:'mine'});assert.deepEqual(bonusHistory.items[0].bonuses,[7,2,7]);assert.equal(bonusHistory.items[0].multiplier,'98');await svc.advanceDream();assert.equal((await state()).phase,'WAITING');count++;
  const settings=await svc.getWalletLimits();await svc.saveWalletLimits('99001',{version:settings.version,limits:['1000000','1000000','1000000','1000000']});
  await assert.rejects(svc.saveWalletLimits('99001',{version:settings.version,limits:settings.limits}),{code:'SETTINGS_CHANGED'});count++;
  await sql.execute("UPDATE wallets SET balance=999950 WHERE player_id='99001' AND asset='PF' AND bucket='main'");
