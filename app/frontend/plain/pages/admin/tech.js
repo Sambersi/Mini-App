@@ -344,22 +344,41 @@ const TechDetail = (() => {
     target.append(section);
   }
 
-  async function editDreamOdds() {
+  async function editDreamOdds(savedSettings=null,notice="") {
     const detail=TechDetail.open('Dream Catcher — шансы', 'Загрузка…');
     try {
-      const settings=await request('dream-odds');
+      const settings=(Array.isArray(savedSettings?.weights)?savedSettings:null)||await request('dream-odds',{cache:'no-store'});
       if(TechDetail.current()!==detail)return;
       detail.replaceChildren(element('p','Изменения действуют со следующего раунда, включая его бонусные вращения. При выключенном тестовом режиме все 54 ячейки равновероятны.'));
       const toggle=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=settings.enabled;toggle.append(check,document.createTextNode(' Тестовые вероятности'));
       detail.append(toggle);
+      if(notice)detail.append(element('p',notice,'dream-odds-notice'));
       const labels=['1x','2x — число','5x','10x','20x','40x','2x — серебряный бонус','7x — золотой бонус'];
-      const fields=settings.weights.map((v,i)=>{const row=field(labels[i]+', %','chance'+i,{max:6});const input=row.querySelector('input');input.type='number';input.min='0';input.max='100';input.step='0.01';input.value=(v/100).toFixed(2);return row;});
-      const total=element('p');const showTotal=()=>{total.textContent='Сумма: '+fields.reduce((n,f)=>n+Math.round(Number(f.querySelector('input').value)*100),0)/100+'% (нужно 100%)';};fields.forEach(f=>f.addEventListener('input',showTotal));showTotal();detail.append(total);
-      detail.append(form(fields,'Сохранить',values=>{
-        const weights=labels.map((_,i)=>Math.round(Number(String(values['chance'+i]).replace(',','.'))*100));
-        if(weights.some(v=>!Number.isInteger(v)||v<0||v>10000)||weights.reduce((a,b)=>a+b,0)!==10000||weights.slice(0,6).reduce((a,b)=>a+b,0)===0){status('Нужно ровно 100% и ненулевая вероятность хотя бы одного числового сектора.');return;}
-        confirmed('Изменить тестовые шансы Dream', 'Применятся к следующему раунду.',async()=>{await request('dream-odds',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:settings.version,enabled:check.checked,weights})});status('Шансы сохранены.');await editDreamOdds();});
-      }));
+      const fields=settings.weights.map((v,i)=>{const row=field(labels[i]+', %','chance'+i,{max:6});const input=row.querySelector('input');input.type='text';input.inputMode='decimal';input.pattern='[0-9]+([.,][0-9]{1,2})?';input.value=(v/100).toFixed(2);return row;});
+      const total=element('p',null,'dream-odds-total');total.setAttribute('aria-live','polite');
+      const problem=element('p','','tech-inline-error');problem.setAttribute('role','alert');
+      let locked=null,plan=null;
+      const inputs=fields.map(f=>f.querySelector('input')),hints=[],choices=[];
+      const values=()=>inputs.map(input=>DreamOddsUI.parse(input.value));
+      const format=n=>(n/100).toFixed(2);
+      const applyAll=button('Выровнять остальные до 100%',()=>{if(!plan)return;inputs.forEach((input,i)=>input.value=format(plan[i]));showTotal(true);});
+      fields.forEach((row,i)=>{const hint=element('span','','dream-odds-ghost'),choice=button('Принять',()=>{if(!plan)return;inputs[i].value=format(plan[i]);showTotal(true);},'btn-mini ghost dream-odds-accept');hint.hidden=choice.hidden=true;row.classList.add('dream-odds-field');row.append(hint,choice);hints.push(hint);choices.push(choice);inputs[i].addEventListener('input',()=>{locked=i;showTotal();});});
+      function showTotal(keepPlan=false){
+        const weights=values(),valid=weights.every(v=>v!==null),sum=weights.reduce((n,v)=>n+(v||0),0);
+        total.textContent=valid?'Сумма: '+format(sum)+'%'+(sum===10000?' ✓':sum>10000?' — выше 100%':' — ниже 100%'):'Введите шансы от 0 до 100%, не более двух знаков после запятой.';
+        total.classList.toggle('is-invalid',!valid||sum!==10000);total.classList.toggle('is-excess',valid&&sum>10000);
+        if(!keepPlan)plan=valid?DreamOddsUI.recommend(weights,locked):null;
+        if(valid&&sum===10000)plan=null;
+        fields.forEach((row,i)=>{const visible=!!plan&&i!==locked&&plan[i]!==weights[i];hints[i].hidden=choices[i].hidden=!visible;row.classList.toggle('is-locked',i===locked);hints[i].textContent=visible?'Предлагаем '+format(plan[i])+'% ('+(plan[i]>weights[i]?'+':'−')+format(Math.abs(plan[i]-weights[i]))+' п.п.)':'';choices[i].setAttribute('aria-label','Принять '+labels[i]+' '+(plan?format(plan[i]):'')+'%');});
+        applyAll.hidden=!plan;problem.textContent='';
+      }
+      detail.append(total,element('p','Последнее изменённое поле сохраняем. Остальные поправки распределяем по числу секторов: это только рекомендации. При малом шансе остаток распределяется между остальными.'),applyAll,problem);
+      const oddsForm=form(fields,'Сохранить',()=>{
+        const weights=values();
+        if(weights.some(v=>v===null)||weights.reduce((a,b)=>a+b,0)!==10000||weights.slice(0,6).reduce((a,b)=>a+b,0)===0){showTotal();problem.textContent='Нужно ровно 100% и ненулевая вероятность хотя бы одного числового сектора.';problem.scrollIntoView({block:'nearest'});return;}
+        const payload={version:settings.version,enabled:check.checked,weights};
+        confirmed('Изменить тестовые шансы Dream', 'Применятся к следующему раунду. '+(payload.enabled?'Тестовые вероятности включены.':'Тестовые вероятности выключены: игра использует обычные шансы.'),async()=>{const saved=await request('dream-odds',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});status('Шансы сохранены.');await editDreamOdds(saved,'Шансы сохранены. Версия '+saved.version+'. '+(saved.enabled?'Включатся со следующего раунда.':'Тестовые вероятности выключены.'));});
+      });oddsForm.noValidate=true;detail.append(oddsForm);showTotal();
       detail.append(button('Вернуть обычную модель',()=>confirmed('Выключить тестовые вероятности','Со следующего раунда.',async()=>{await request('dream-odds',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...settings,enabled:false})});await editDreamOdds();})));
     } catch {detail.textContent='Не удалось загрузить или сохранить шансы. Откройте настройки заново.';}
   }
