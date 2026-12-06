@@ -143,3 +143,14 @@
 .dc-entry-loader[hidden],.dc-entry-loader [hidden]{display:none}.dc-entry-loader video{width:min(280px,75vw);height:min(280px,50dvh);object-fit:contain}
 .dc-entry-progress{width:144px;height:3px;margin-top:12px;border-radius:4px;overflow:hidden;background:#ffffff20}.dc-entry-progress i{height:100%;display:block;background:#eee6ff;width:0}
 .dc-entry-error{max-width:320px;text-align:center;color:#e9ddf5;font-size:14px;line-height:1.5}.dc-entry-error button{margin:5px;padding:8px 14px;border:1px solid #9777b5;border-radius:10px;background:#30213f;color:#eee}
+
+#dream[data-variant=test] .dc-mult{transition:box-shadow .45s,border-color .45s,color .45s}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="0"]{box-shadow:none}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="1"]{border-color:#d4bd7d99;color:#f4dfaf;box-shadow:0 0 6px #ffcf6040,inset 0 0 3px #ffe4a51a}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="2"]{border-color:#f3d87acc;color:#ffeabc;box-shadow:0 0 12px #ffcf6070,inset 0 0 5px #ffe4a533}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="3"]{border-color:#fff2b0;color:#fff4d8;box-shadow:0 0 18px #ffcf6099,inset 0 0 7px #ffe4a54d;animation:dc-bonus-streak 2.8s ease-in-out infinite}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="3"]::before,#dream[data-variant=test] .dc-mult[data-bonus-tier="3"]::after{content:'';position:absolute;bottom:15%;left:18%;width:2px;height:2px;border-radius:50%;background:#fff7d9;box-shadow:0 0 4px #ffeab5;pointer-events:none;animation:dc-bonus-ember 2s ease-out infinite}
+#dream[data-variant=test] .dc-mult[data-bonus-tier="3"]::after{left:78%;animation-delay:.9s;animation-duration:2.4s}
+@keyframes dc-bonus-streak{50%{box-shadow:0 0 23px #ffcf60b0,inset 0 0 8px #ffe4a55c}}
+@keyframes dc-bonus-ember{0%,100%{opacity:0;transform:translate(0,0) scale(.5)}20%{opacity:.7}85%{opacity:0;transform:translate(6px,-27px) scale(.2)}}
+@media(prefers-reduced-motion:reduce){#dream[data-variant=test] .dc-mult[data-bonus-tier]{transition:none;animation:none}#dream[data-variant=test] .dc-mult[data-bonus-tier]::before,#dream[data-variant=test] .dc-mult[data-bonus-tier]::after{display:none;animation:none}}
