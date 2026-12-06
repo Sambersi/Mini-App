@@ -16,6 +16,11 @@ await b.evaluate('document.querySelector("[data-tech=manage]").click()');
 await b.waitFor('[...document.querySelectorAll("button")].some(b=>b.textContent==="Dream Catcher — шансы")');
 await b.evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent==="Dream Catcher — шансы").click()');
 await b.waitFor('document.querySelectorAll("#tech-detail-body input[name^=chance]").length===8');
+assert.equal(await b.evaluate('document.querySelector("#tech-detail-body").textContent.includes("Изменения действуют со следующего раунда")'),false);
+assert.equal(await b.evaluate('document.querySelector(".dream-odds-help").open'),false);
+await b.evaluate('document.querySelector(".dream-odds-help summary").click()');assert.equal(await b.evaluate('document.querySelector(".dream-odds-help").open'),true);
+await b.evaluate('document.querySelector(".dream-odds-help summary").click()');
+assert.equal(await b.evaluate('document.querySelector(".dream-odds-check").classList.contains("hidden")'),false);
 for(const [width,height] of [[320,568],[430,900]]){
  await b.setViewport({width,height,mobile:true});
  await b.waitFor('document.querySelector("#tech-workspace").getBoundingClientRect().height>innerHeight*.6');
@@ -26,6 +31,7 @@ for(const [width,height] of [[320,568],[430,900]]){
 await b.evaluate('(()=>{const e=document.querySelector("input[name=chance0]");e.value="52,59";e.dispatchEvent(new Event("input",{bubbles:true}));})()');
 assert.equal(await b.evaluate('document.querySelector(".dream-odds-total").textContent.includes("110.00%")'),true);
 await b.evaluate('document.querySelector("#tech-detail-body form").requestSubmit()');
+assert.equal(await b.evaluate('document.querySelector(".dream-odds-check").classList.contains("hidden")'),true);
 assert.equal(saved.length,0);assert.equal(await b.evaluate('document.querySelector("#tech-detail-body .tech-inline-error").textContent.includes("100%")'),true);
 await b.setViewport({width:320,height:568,mobile:true});
 assert.equal(await b.evaluate('document.querySelector("#tech-detail-body").scrollWidth<=document.querySelector("#tech-detail-body").clientWidth+1'),true);
@@ -35,7 +41,7 @@ assert.equal(await b.evaluate('document.querySelector("input[name=chance1]").par
 await b.evaluate('document.querySelector("input[name=chance1]").parentElement.querySelector(".dream-odds-accept").click()');
 assert.equal(await b.evaluate('document.querySelector("input[name=chance0]").value'),'52,59');
 await b.evaluate('[...document.querySelectorAll("#tech-detail-body button")].find(b=>b.textContent==="Выровнять остальные до 100%").click()');
-assert.equal(await b.evaluate('document.querySelector(".dream-odds-total").textContent.includes("100.00% ✓")'),true);
+assert.equal(await b.evaluate('document.querySelector(".dream-odds-total").textContent.includes("100.00%")'),true);
 await b.evaluate('(()=>{const e=document.querySelector("input[name=chance0]");e.value="42,59";e.dispatchEvent(new Event("input",{bubbles:true}));})()');
 assert.equal(await b.evaluate('document.querySelector(".dream-odds-total").textContent.includes("90.00%")'),true);
 await b.screenshot(path.resolve('temp/dream-odds-recommendations.png'));

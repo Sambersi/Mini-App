@@ -133,3 +133,5 @@
 @media (max-width:760px){.tech-layout{grid-template-rows:minmax(0,1fr)}}
 
 .dream-odds-total{padding:9px;border-radius:8px;background:#224936;color:#c0f5d2}.dream-odds-total.is-invalid{background:#63451f;color:#ffe0a6}.dream-odds-total.is-excess{background:#602c40;color:#ffd2df}.dream-odds-field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.dream-odds-field input{grid-column:1/-1}.dream-odds-ghost{font-size:12px;color:#c5b3e4;opacity:.85;align-self:center;overflow-wrap:anywhere}.dream-odds-accept{font-size:11px;padding:4px 7px}.dream-odds-field [hidden]{display:none}.dream-odds-field.is-locked{border-left:2px solid #bd9ce9;padding-left:7px}.dream-odds-notice{color:#b4edcb}
+
+.dream-odds-total{display:flex;align-items:center;gap:7px}.dream-odds-check{width:18px;height:18px;flex:none}.dream-odds-check.hidden{display:none}.dream-odds-help{margin:8px 0;color:#bfaecf;font-size:12px;line-height:1.45}.dream-odds-help summary{cursor:pointer;font-size:12px}.dream-odds-help p{margin:6px 0;font-size:11px}

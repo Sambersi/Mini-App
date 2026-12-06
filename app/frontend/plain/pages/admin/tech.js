@@ -349,13 +349,14 @@ const TechDetail = (() => {
     try {
       const settings=(Array.isArray(savedSettings?.weights)?savedSettings:null)||await request('dream-odds',{cache:'no-store'});
       if(TechDetail.current()!==detail)return;
-      detail.replaceChildren(element('p','Изменения действуют со следующего раунда, включая его бонусные вращения. При выключенном тестовом режиме все 54 ячейки равновероятны.'));
+      detail.replaceChildren();
       const toggle=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=settings.enabled;toggle.append(check,document.createTextNode(' Тестовые вероятности'));
       detail.append(toggle);
       if(notice)detail.append(element('p',notice,'dream-odds-notice'));
       const labels=['1x','2x — число','5x','10x','20x','40x','2x — серебряный бонус','7x — золотой бонус'];
       const fields=settings.weights.map((v,i)=>{const row=field(labels[i]+', %','chance'+i,{max:6});const input=row.querySelector('input');input.type='text';input.inputMode='decimal';input.pattern='[0-9]+([.,][0-9]{1,2})?';input.value=(v/100).toFixed(2);return row;});
       const total=element('p',null,'dream-odds-total');total.setAttribute('aria-live','polite');
+      const totalText=element('span'),totalIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');totalIcon.classList.add('dream-odds-check');totalIcon.setAttribute('viewBox','0 0 20 20');totalIcon.setAttribute('aria-hidden','true');totalIcon.innerHTML='<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m6 10 2.5 2.5L14 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';total.append(totalText,totalIcon);
       const problem=element('p','','tech-inline-error');problem.setAttribute('role','alert');
       let locked=null,plan=null;
       const inputs=fields.map(f=>f.querySelector('input')),hints=[],choices=[];
@@ -365,14 +366,16 @@ const TechDetail = (() => {
       fields.forEach((row,i)=>{const hint=element('span','','dream-odds-ghost'),choice=button('Принять',()=>{if(!plan)return;inputs[i].value=format(plan[i]);showTotal(true);},'btn-mini ghost dream-odds-accept');hint.hidden=choice.hidden=true;row.classList.add('dream-odds-field');row.append(hint,choice);hints.push(hint);choices.push(choice);inputs[i].addEventListener('input',()=>{locked=i;showTotal();});});
       function showTotal(keepPlan=false){
         const weights=values(),valid=weights.every(v=>v!==null),sum=weights.reduce((n,v)=>n+(v||0),0);
-        total.textContent=valid?'Сумма: '+format(sum)+'%'+(sum===10000?' ✓':sum>10000?' — выше 100%':' — ниже 100%'):'Введите шансы от 0 до 100%, не более двух знаков после запятой.';
+        totalText.textContent=valid?'Сумма: '+format(sum)+'%'+(sum===10000?'':sum>10000?' — выше 100%':' — ниже 100%'):'Введите шансы от 0 до 100%, не более двух знаков после запятой.';
+        totalIcon.classList.toggle('hidden',!valid||sum!==10000);total.classList.toggle('is-valid',valid&&sum===10000);
         total.classList.toggle('is-invalid',!valid||sum!==10000);total.classList.toggle('is-excess',valid&&sum>10000);
         if(!keepPlan)plan=valid?DreamOddsUI.recommend(weights,locked):null;
         if(valid&&sum===10000)plan=null;
         fields.forEach((row,i)=>{const visible=!!plan&&i!==locked&&plan[i]!==weights[i];hints[i].hidden=choices[i].hidden=!visible;row.classList.toggle('is-locked',i===locked);hints[i].textContent=visible?'Предлагаем '+format(plan[i])+'% ('+(plan[i]>weights[i]?'+':'−')+format(Math.abs(plan[i]-weights[i]))+' п.п.)':'';choices[i].setAttribute('aria-label','Принять '+labels[i]+' '+(plan?format(plan[i]):'')+'%');});
         applyAll.hidden=!plan;problem.textContent='';
       }
-      detail.append(total,element('p','Последнее изменённое поле сохраняем. Остальные поправки распределяем по числу секторов: это только рекомендации. При малом шансе остаток распределяется между остальными.'),applyAll,problem);
+      const help=element('details',null,'dream-odds-help');help.append(element('summary','Как выравниваются шансы'),element('p','Последнее изменённое поле сохраняем. Остальные поправки распределяем по числу секторов: это только рекомендации. При малом шансе остаток распределяется между остальными.'));
+      detail.append(total,help,applyAll,problem);
       const oddsForm=form(fields,'Сохранить',()=>{
         const weights=values();
         if(weights.some(v=>v===null)||weights.reduce((a,b)=>a+b,0)!==10000||weights.slice(0,6).reduce((a,b)=>a+b,0)===0){showTotal();problem.textContent='Нужно ровно 100% и ненулевая вероятность хотя бы одного числового сектора.';problem.scrollIntoView({block:'nearest'});return;}
