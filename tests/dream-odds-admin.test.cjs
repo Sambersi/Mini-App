@@ -16,6 +16,13 @@ await b.evaluate('document.querySelector("[data-tech=manage]").click()');
 await b.waitFor('[...document.querySelectorAll("button")].some(b=>b.textContent==="Dream Catcher — шансы")');
 await b.evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent==="Dream Catcher — шансы").click()');
 await b.waitFor('document.querySelectorAll("#tech-detail-body input[type=number]").length===8');
+for(const [width,height] of [[320,568],[430,900]]){
+ await b.setViewport({width,height,mobile:true});
+ await b.waitFor('document.querySelector("#tech-workspace").getBoundingClientRect().height>innerHeight*.6');
+ assert.ok(await b.evaluate('document.querySelector("#tech-detail-body").getBoundingClientRect().height')>height*.4);
+ assert.equal(await b.evaluate('document.querySelector("#tech-detail-body").scrollWidth<=document.querySelector("#tech-detail-body").clientWidth+1'),true);
+ await b.screenshot(path.resolve(`temp/dream-odds-panel-${width}x${height}.png`));
+}
 await b.evaluate('document.querySelector("#tech-detail-body input[type=checkbox]").checked=true;document.querySelectorAll("#tech-detail-body input[type=number]").forEach((e,i)=>e.value=i===0?100:0);document.querySelector("#tech-detail-body form").requestSubmit()');
 await b.waitFor('[...document.querySelectorAll("#tech-detail-footer button")].some(b=>b.textContent==="Подтвердить")');
 await b.evaluate('[...document.querySelectorAll("#tech-detail-footer button")].find(b=>b.textContent==="Подтвердить").click()');

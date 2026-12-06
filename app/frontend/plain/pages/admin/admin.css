@@ -128,3 +128,6 @@
 .mobile-screen[data-page="admin"] > .scroll-content > header h1 { grid-column: 1 / -1; font-size: 26px; font-weight: 900; }
 #tech-nav-toggle { justify-self: end; }
 @media (max-width: 700px) { .tech-layout .tech-nav { position: fixed; top: 72px; left: auto; right: 16px; } }
+
+/* The mobile navigation is positioned out of flow: the workspace owns the row. */
+@media (max-width:760px){.tech-layout{grid-template-rows:minmax(0,1fr)}}
