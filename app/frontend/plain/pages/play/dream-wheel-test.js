@@ -37,12 +37,15 @@
     if (wheel.dataset.sectors === signature) return;
     wheel.dataset.sectors = signature;
     const slots=layout(sectors);
+    const diameter=wheel.getBoundingClientRect().width||1000,hub=wheel.querySelector('.dc-hub');
+    const hubDiameter=hub?.getBoundingClientRect().width||diameter*.34;
+    const labelEnd=Math.floor(500-hubDiameter/diameter*500-14),bonusLength=Math.max(80,labelEnd-116);
     const cells = slots.map(({index,value,angle,start,end,width}) => {
       const a = point(start, 450), b = point(end, 450),scale=width/(360/54),labelWidth=(Number(value)>=10?44:40)*scale;
       const label = String(value).replace('m','')+'x', bonus = typeof value === 'string';
       const ink=value==='m2'?'#f0f3ff':'#ffe19a';
       const caption=bonus
-        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M478 67 Q500 63 522 67 L508 350 L492 350 Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="27" font-weight="800">${label}</text><text class="dc-bonus-label" transform="translate(500 121) rotate(90)" dominant-baseline="central" textLength="224" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-family="Arial,sans-serif" font-weight="800" font-size="18">MULTIPLIER</text></g>`
+        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M478 67 Q500 63 522 67 L510 ${labelEnd+6} L490 ${labelEnd+6} Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="27" font-weight="800">${label}</text><text class="dc-bonus-label" transform="translate(500 116) rotate(90)" dominant-baseline="central" textLength="${bonusLength}" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-family="Arial,sans-serif" font-weight="800" font-size="18">MULTIPLIER</text></g>`
         : `<g transform="rotate(${angle} 500 500)"><rect x="${500-labelWidth/2}" y="78" width="${labelWidth}" height="65" rx="${labelWidth/2}" fill="#101015" stroke="#ffffff33" stroke-width="1.5"/><text x="500" y="116" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-weight="800" font-size="${value===1?27*scale:Number(value)>=10?23:27}">${label}</text></g>`;
       return `<g class="dc-cell" data-index="${index}" data-value="${value}" data-angle="${angle}" data-width="${width}"><title>Сектор ${index+1}: ${bonus?'множитель ':''}${label}</title><path d="M500 500 L${pair(a)} A450 450 0 0 1 ${pair(b)} Z" fill="${bonus?`url(#dc-sector-${value})`:palette[value]}" stroke="${bonus?(value==='m2'?'#fffaff':'#fff1a3'):'#d7a140'}" stroke-width="${bonus?3.5:1.5}"/>${caption}</g>`;
     }).join('');

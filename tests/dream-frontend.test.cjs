@@ -135,6 +135,12 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-test-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.variant==="test"&&document.querySelector(".dc-cell").hasAttribute("data-width")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-head h1").textContent'),'Дримка тест');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.getAttribute("textLength"))<=201)'),true);
+  for(const size of [[320,568],[430,900]]){
+    await browser.setViewport({width:size[0],height:size[1],mobile:true});
+    assert.equal(await browser.evaluate('(()=>{const h=document.querySelector(".dc-hub").getBoundingClientRect(),cx=h.x+h.width/2,cy=h.y+h.height/2;return [...document.querySelectorAll(".dc-bonus-label")].every(t=>{const b=t.getBBox(),m=t.getScreenCTM();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].every(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return Math.hypot(p.x-cx,p.y-cy)>h.width/2+1})})})()'),true,'whole multiplier caption clears the hub');
+  }
+  await browser.screenshot(path.resolve('temp/dream-test-bonus-caption.png'));
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-pins circle").length'),54);
   assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".dc-cell")].flatMap(c=>{const r=c.querySelector("rect"),t=c.querySelector("text");return r&&t.getBBox().width>Number(r.getAttribute("width"))-1?[{value:c.dataset.value,width:Number(r.getAttribute("width")),text:t.getBBox().width,font:getComputedStyle(t).font}]:[]})'),[],'test labels fit inside the resized pills');
   for(const index of [0,7,26,53]){
