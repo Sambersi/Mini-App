@@ -71,5 +71,7 @@ const wheelSound = (() => {
     tone(0, 148, 98, 0.23, 0.12);
   }
 
-  return { isEnabled: () => enabled, setEnabled, unlock, tick, start, reward };
+  function bet(){tone(0,1046,880,.075,.09,'triangle');tone(.055,1568,1319,.1,.07);}
+  function loss(){tone(0,294,220,.2,.08,'triangle');tone(.13,220,147,.24,.065);}
+  return { bet, loss, isEnabled: () => enabled, setEnabled, unlock, tick, start, reward };
 })();

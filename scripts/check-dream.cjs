@@ -22,6 +22,7 @@ async function checkDream(runtime,sql){
  await assert.rejects(bet('99001',1,'99'),{code:'DREAM_INVALID'});await assert.rejects(bet('99001',1,'500001'),{code:'DREAM_INVALID'});count++;
  time=deadline;await assert.rejects(bet('99001',1),{code:'DREAM_CLOSED'});count++;
  await finish(5);assert.equal((await state()).balance,'1004000');await svc.advanceDream();assert.equal((await state()).balance,'1004000');count++;
+ const personal=(await state()).lastResult;assert.equal(personal.roundId,r);assert.equal(personal.stake,'2000');assert.equal(personal.payout,'6000');assert.ok(personal.finished>0);count++;
  for(const value of [1,2,5,10,20,40]){const before=BigInt((await state()).balance);await bet('99001',value,'100');await finish(value);assert.equal(BigInt((await state()).balance),before+100n*BigInt(value));count++;}
  await bet('99001',5);await finish('m7');assert.equal((await state()).multiplier,'7');await assert.rejects(bet('99002',1),{code:'DREAM_CLOSED'});count++;
  for(const value of ['m2','m7',5]){time+=3500;draws.push(SECTORS.indexOf(value));svc=create();await svc.advanceDream();const spinning=await state();assert.equal(spinning.phase,'SPINNING');svc=create();assert.equal((await state()).sectorIndex,spinning.sectorIndex);time+=8000;await svc.advanceDream();count++;}
@@ -31,6 +32,8 @@ async function checkDream(runtime,sql){
  await sql.execute("UPDATE wallets SET balance=999950 WHERE player_id='99001' AND asset='PF' AND bucket='main'");
  assert.equal((await api.updateMainBalance('99001',1000,randomUUID())),true);assert.equal((await state()).balance,'1000000');count++;
  await sql.execute("UPDATE wallets SET balance=999950 WHERE player_id='99001' AND asset='PF' AND bucket='main'");await bet('99001',40,'100');await finish(40);const final=await state();assert.equal(final.balance,'1000000');assert.equal(final.lastBets[0].payout,'150');assert.equal(final.lastBets[0].burned,'3950');count++;
+ assert.equal(final.lastResult.stake,'100');assert.equal(final.lastResult.payout,'150');count++;
+ await bet('99001',1,'100');await finish(2);const lost=await state();assert.equal(lost.lastResult.stake,'100');assert.equal(lost.lastResult.payout,'0');count++;
  const before=(await state()).balance;await assert.rejects(runtime.transaction(async()=>{await bet('99001',1);throw Error('ROLLBACK');}));assert.equal((await state()).balance,before);count++;
  await svc.saveWalletLimits('99001',{version:(await svc.getWalletLimits()).version,limits:settings.limits});
 

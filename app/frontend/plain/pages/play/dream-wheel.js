@@ -32,14 +32,14 @@
     wheel.querySelector('.dc-disc svg').insertAdjacentHTML('beforeend',walls+`<g class="dc-pins">${bulbs}</g>`);
     wheel.querySelector('.dc-rim').innerHTML=`<defs><linearGradient id="dc-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5b7"/><stop offset=".22" stop-color="#ffc638"/><stop offset=".5" stop-color="#8d4908"/><stop offset=".7" stop-color="#ffde6e"/><stop offset="1" stop-color="#e79910"/></linearGradient></defs><circle cx="500" cy="500" r="474" fill="none" stroke="#412009" stroke-width="48"/><circle cx="500" cy="500" r="474" fill="none" stroke="url(#dc-gold)" stroke-width="43"/><circle cx="500" cy="500" r="495" fill="none" stroke="#ffe89a" stroke-width="3"/><circle cx="500" cy="500" r="452" fill="none" stroke="#ffe399" stroke-width="5"/>`;
   }
-  function animateFlapper(wheel,animation){
-    const pin=wheel.querySelector('.dc-pointer'),step=360/54;let raf=0,angle=0,velocity=0,last=0;
+  function animateFlapper(wheel,animation,onTick=()=>{}){
+    const pin=wheel.querySelector('.dc-pointer'),step=360/54;let raf=0,angle=0,velocity=0,last=0,lastBoundary=null;
     function tick(time){
       if(animation.playState==='idle'||animation.playState==='finished'){pin.style.transform='';return;}
       const dt=Math.min(2,(time-last)/16.667||1);last=time;
       const matrix=getComputedStyle(wheel.querySelector('.dc-disc')).transform;
       const m=/matrix\(([^)]+)\)/.exec(matrix);let target=0;
-      if(m){const v=m[1].split(',').map(Number),rotation=Math.atan2(v[1],v[0])*180/Math.PI,phase=((rotation+step/2)%step+step)%step,d=Math.min(phase,step-phase);if(d<1.1)target=-18*(1-d/1.1);}
+      if(m){const v=m[1].split(',').map(Number),rotation=Math.atan2(v[1],v[0])*180/Math.PI,phase=((rotation+step/2)%step+step)%step,d=Math.min(phase,step-phase),boundary=Math.floor((rotation+step/2)/step);if(lastBoundary!==null&&boundary!==lastBoundary)onTick();lastBoundary=boundary;if(d<1.1)target=-18*(1-d/1.1);}
       velocity+=(target-angle)*.22*dt;velocity*=Math.pow(.65,dt);angle+=velocity*dt;pin.style.transform='rotate('+angle+'deg)';raf=requestAnimationFrame(tick);
     }
     raf=requestAnimationFrame(tick);return ()=>{cancelAnimationFrame(raf);pin.style.transform='';};

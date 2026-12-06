@@ -1,42 +1,49 @@
 (() => {
   'use strict';
-  const FPS=60, CONTACT=75/FPS;
-  const clips={loop:{frames:72},watch:{frames:30},idle:{frames:1}};
-  // Native 640px video -> 256px alpha frames. Contact is the furthest cane tip.
-  const contact={x:11,y:138,radius:117.42657280190035};
+  const FPS=60;
+  const clips={loop:{frames:84},watch:{frames:43},stow:{frames:36},idle:{frames:1}};
   const base=new URL('../../media/dream/',document.currentScript.src);
   function sample(s,serverNow,spinMs){
+    if(s.phase==='SPINNING')return spinMs<600?{clip:'stow',time:Math.max(0,spinMs)/1000}:{clip:'idle',time:0};
     if(s.phase==='BETTING'||s.phase==='MULTIPLIER'){
       const duration=s.phase==='BETTING'?15000:3500;
       const elapsed=Math.max(0,(duration-(s.deadline-serverNow))/1000);
-      if(elapsed<.5)return {clip:'watch',time:elapsed};
-      return {clip:'loop',time:(elapsed-.5)%1.2};
+      if(elapsed<43/FPS)return {clip:'watch',time:elapsed};
+      return {clip:'loop',time:clips.loop.frames?(elapsed-43/FPS)%(clips.loop.frames/FPS):0};
     }
     return {clip:'idle',time:0};
   }
+  function countdown(s,serverNow){
+    if(!['BETTING','MULTIPLIER'].includes(s.phase))return '';
+    const seconds=Math.max(0,Math.ceil((s.deadline-serverNow)/1000));
+    return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  }
+
   function create(wheel,getSpinMs){
-    const canvas=document.createElement('canvas');canvas.className='dc-character';canvas.width=canvas.height=256;canvas.setAttribute('aria-hidden','true');wheel.append(canvas);
+    const timer=document.createElement('span');timer.className='dc-hub-timer';timer.hidden=true;wheel.querySelector('.dc-hub').append(timer);
+    const canvas=document.createElement('canvas');canvas.className='dc-character dc-character--pocket';wheel.querySelector('.dc-hub').classList.add('dc-hub--pocket');canvas.width=canvas.height=256;canvas.setAttribute('aria-hidden','true');wheel.append(canvas);
     const ctx=canvas.getContext('2d'),images={};let latest=null,offset=0,raf=0,ready=false,lastKey='';
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
-    const loaded=Promise.all(Object.keys(clips).map(name=>new Promise(resolve=>{
-      const image=new Image();image.hidden=true;image.alt='';image.setAttribute('aria-hidden','true');image.onload=()=>{images[name]=image;resolve();};image.src=new URL(name+'.png',base).href;wheel.append(image);
-    }))).then(()=>{ready=true;wheel.querySelector('.dc-hub').classList.add('dc-hub--animated');canvas.classList.add('is-ready');}).catch(()=>{});
+    const loaded=Promise.all(Object.keys(clips).map(name=>new Promise((resolve,reject)=>{
+      if(!clips[name].frames){reject(Error('MISSING_LOOP_ASSET'));return;}
+      const image=new Image(),timeout=setTimeout(()=>reject(Error('MEDIA_TIMEOUT')),8000);image.onload=()=>{clearTimeout(timeout);images[name]=image;resolve();};image.onerror=()=>{clearTimeout(timeout);reject(Error('MEDIA_FAILED'));};image.src=new URL('pocket-'+name+'.png',base).href;
+    }))).then(()=>{ready=true;return true;}).catch(()=>false);
     function draw(){
       if(!latest)return;
+      const serverNow=Date.now()+offset,text=countdown(latest,serverNow);timer.textContent=text;timer.hidden=!text;
       if(ready){
-        const serverNow=Date.now()+offset;
         const spinMs=getSpinMs()??Math.max(0,8000-(latest.deadline-serverNow));
         const pose=motion.matches?{clip:'idle',time:0}:sample(latest,serverNow,spinMs);
         const frame=Math.min(clips[pose.clip].frames-1,Math.floor(pose.time*FPS)),key=pose.clip+':'+frame;
-        if(key!==lastKey){const columns=pose.clip==='idle'?1:10;ctx.clearRect(0,0,256,256);ctx.drawImage(images[pose.clip],frame%columns*256,Math.floor(frame/columns)*256,256,256,0,0,256,256);canvas.dataset.clip=pose.clip;canvas.dataset.frame=String(frame);lastKey=key;}
+        if(key!==lastKey){const columns=pose.clip==='idle'?1:10;ctx.clearRect(0,0,256,256);ctx.drawImage(images[pose.clip],frame%columns*256,Math.floor(frame/columns)*256,256,256,0,0,256,256);wheel.querySelector('.dc-hub').classList.add('dc-hub--animated');canvas.classList.add('is-ready');canvas.dataset.clip=pose.clip;canvas.dataset.frame=String(frame);lastKey=key;}
       }
       raf=requestAnimationFrame(draw);
     }
     return {
       loaded,
-      sync(s){latest=s;offset=s.serverNow-Date.now();if(!raf)raf=requestAnimationFrame(draw);},
+      sync(s){latest=s;timer.hidden=!['BETTING','MULTIPLIER'].includes(s.phase);offset=s.serverNow-Date.now();if(!raf)raf=requestAnimationFrame(draw);},
       stop(){cancelAnimationFrame(raf);raf=0;latest=null;},
     };
   }
-  window.DreamCharacter={create,sample,contact,CONTACT};
+  window.DreamCharacter={create,sample,countdown};
 })();

@@ -106,10 +106,12 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   if(!wallet)fail('PLAYER_MISSING');
   const bets=await runtime.many('SELECT sector,amount,settled,payout,burned FROM dream_bets WHERE round_id=? AND player_id=? ORDER BY id FOR UPDATE',[s.round_id,String(playerId)]);
   const history=await runtime.many('SELECT id,sector_index FROM dream_spins WHERE finished_ms<=? ORDER BY id DESC LIMIT 30',[now()]);
-  const lastBets=await runtime.many('SELECT payout,burned FROM dream_bets WHERE player_id=? AND round_id=(SELECT round_id FROM dream_bets WHERE player_id=? AND settled=1 ORDER BY id DESC LIMIT 1) AND settled=1',[String(playerId),String(playerId)]);
+  const lastBets=await runtime.many('SELECT payout,burned,amount,round_id FROM dream_bets WHERE player_id=? AND round_id=(SELECT round_id FROM dream_bets WHERE player_id=? AND settled=1 ORDER BY id DESC LIMIT 1) AND settled=1',[String(playerId),String(playerId)]);
+  const resultRound=lastBets.length?await runtime.one('SELECT finished_ms FROM dream_rounds WHERE id=?',[lastBets[0].round_id]):null;
+  const lastResult=lastBets.length?{roundId:lastBets[0].round_id,stake:String(lastBets.reduce((n,b)=>n+BigInt(b.amount),0n)),payout:String(lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n)),finished:Number(resultRound?.finished_ms||0)}:null;
   const config=await getDreamOdds(true),round=await runtime.one('SELECT odds_json FROM dream_rounds WHERE id=? FOR UPDATE',[s.round_id]);
   const testOdds=s.phase==='WAITING'?config.enabled:!!round?.odds_json;
-  return {fairness:secretPublic,lastProof,testOdds,lastBets,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index]})),sectors:SECTORS};
+  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index]})),sectors:SECTORS};
  });}
  async function getWalletLimits(){const s=await runtime.one('SELECT * FROM wallet_limit_settings WHERE id=1');return {version:String(s.version),limits:JSON.parse(s.limits_json)};}
  async function saveWalletLimits(actor,{version,limits}){
