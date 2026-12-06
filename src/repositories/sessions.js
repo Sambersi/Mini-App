@@ -17,7 +17,7 @@ function createSessionsRepository(pool,{now=()=>Date.now()}={}) {
     },
     async saveRegistrationSession(userId,data) {
       const timestamp=seconds();
-      await pool.execute('INSERT INTO registration_sessions(user_id,registration_data,last_accessed,started_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE registration_data=VALUES(registration_data),last_accessed=VALUES(last_accessed)',[String(userId),JSON.stringify(data),timestamp,timestamp]);
+      await pool.execute('INSERT INTO registration_sessions(user_id,registration_data,last_accessed,started_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE registration_data=VALUES(registration_data),last_accessed=VALUES(last_accessed),started_at=IF(started_at IS NULL OR started_at<=0,VALUES(started_at),started_at)',[String(userId),JSON.stringify(data),timestamp,timestamp]);
     },
     async destroyRegistrationSession(userId) {
       await pool.execute('DELETE FROM registration_sessions WHERE user_id=?',[String(userId)]);

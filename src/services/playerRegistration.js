@@ -72,8 +72,10 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
           await connection.execute('UPDATE player_referral_state SET referral_join_date=? WHERE player_id=?',[user.referral_join_date||Math.floor(now()/1000),id]);
           return;
         }
-        const [ids]=await connection.execute('SELECT numeric_id,legacy_rowid FROM players');
-        const numericId=firstAvailableNumericId([...ids.map(row=>row.numeric_id),...(await connection.execute('SELECT numeric_id FROM removed_player_accounts'))[0].map(row=>row.numeric_id)]);
+        // The transaction may already have a snapshot from wallet settings.
+        // Read current IDs after acquiring the allocator mutex.
+        const [ids]=await connection.execute('SELECT numeric_id,legacy_rowid FROM players FOR UPDATE');
+        const numericId=firstAvailableNumericId([...ids.map(row=>row.numeric_id),...(await connection.execute('SELECT numeric_id FROM removed_player_accounts FOR UPDATE'))[0].map(row=>row.numeric_id)]);
         const rowid=ids.reduce((max,row)=>row.legacy_rowid!==null&&BigInt(row.legacy_rowid)>max?BigInt(row.legacy_rowid):max,0n)+1n;
         if(rowid>MAX)fail('PLAYER_IDS_EXHAUSTED');
         const timestamp=now();
@@ -102,13 +104,16 @@ function createPlayerRegistration(pool,{now=()=>Date.now(),config=CONFIG,runTran
           if(row)players.set(key,row);
         }
         const player=players.get(id);if(!player)fail('PLAYER_MISSING');
-        const [[receipt]]=await connection.execute('SELECT result_json FROM registration_completions WHERE player_id=?',[id]);
+        const [[receipt]]=await connection.execute('SELECT result_json FROM registration_completions WHERE player_id=? FOR UPDATE',[id]);
         if(Number(player.registered)){
           await connection.execute('DELETE FROM registration_sessions WHERE user_id=?',[id]);
           return receipt?{...JSON.parse(receipt.result_json),alreadyRegistered:true}:{playerId:id,alreadyRegistered:true,referrerId:null};
         }
         if(!session?.registrationInProgress||!session.policyAccepted||!hasCaptchaProof(session))fail('REGISTRATION_PROOF_REQUIRED');
-        if((saved.started_at&&now()/1000-Number(saved.started_at)>86400)||(session.startedAt&&now()-Number(session.startedAt)>86400000))fail('REGISTRATION_EXPIRED');
+        // MariaDB returns DECIMAL zero as the truthy string "0.000000000000".
+        // Legacy sessions use zero for an unknown start, not the Unix epoch.
+        const startedSeconds=Number(saved.started_at);
+        if((startedSeconds>0&&now()/1000-startedSeconds>86400)||(session.startedAt&&now()-Number(session.startedAt)>86400000))fail('REGISTRATION_EXPIRED');
         if(Number(session.captchaLockedUntil)>now())fail('REGISTRATION_CAPTCHA_LOCKED');
         if(receipt){
           await connection.execute('UPDATE players SET registered=1 WHERE telegram_id=?',[id]);

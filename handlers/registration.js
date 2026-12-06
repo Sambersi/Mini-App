@@ -212,8 +212,8 @@ async function handlePrivacyPolicyAcceptance(ctx) {
     const userId = ctx.from.id.toString();
     let session = (await getRegistrationSession(userId));
 
-    // ЗАЩИТА: сессия отсутствует, политика уже принята или регистрация не идёт
-    if (!session || session.policyAccepted || !session.registrationInProgress) {
+    // Повтор принятия после сбоя должен повторить атомарное завершение.
+    if (!session || !session.registrationInProgress) {
       console.log(`[POLICY] Пользователь ${userId}: политика уже принята или сессия отсутствует. Пропускаем.`);
       await ctx.answerCbQuery('Регистрация уже завершена или находится в процессе.');
       return;
