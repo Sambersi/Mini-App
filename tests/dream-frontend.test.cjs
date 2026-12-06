@@ -8,7 +8,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',bonuses:[2,7,2],multiplier:'28',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'):items});});
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(calls.length===4)return res.status(404).json({error:'PLAYER_MISSING'});if(fail){fail=false;return res.status(503).send('Temporary gateway failure');}dropRefresh=true;res.json({success:true,balance:'999000'});});
  app.get('/v2/pages/play/',(req,res)=>{
-  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-live-bets|dream-wheel|dream-wheel-test|dream-character|play)\.js/.test(tag)?tag:'');
+  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel|dream-wheel-test|dream-character|play)\.js/.test(tag)?tag:'');
   res.send(html);
  });
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));

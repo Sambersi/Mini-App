@@ -135,3 +135,11 @@
 .dc-history{overflow:hidden}
 .dc-history>b{flex:none}
 #dc-history{flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;padding-right:16px;box-sizing:border-box;-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 20px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 20px),transparent 100%)}
+
+/* The hub stays black until an animation frame or the new fallback is ready. */
+.dc-hub{background:#000}.dc-hub img{visibility:hidden!important}.dc-hub--fallback:not(.dc-hub--animated) img{visibility:visible!important}
+.dc-is-loading>.dc-inner,.dc-is-loading>.dc-bets-panel{visibility:hidden}
+.dc-entry-loader{position:fixed;inset:0;z-index:30;background:#171717;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;box-sizing:border-box}
+.dc-entry-loader[hidden],.dc-entry-loader [hidden]{display:none}.dc-entry-loader video{width:min(280px,75vw);height:min(280px,50dvh);object-fit:contain}
+.dc-entry-progress{width:144px;height:3px;margin-top:12px;border-radius:4px;overflow:hidden;background:#ffffff20}.dc-entry-progress i{height:100%;display:block;background:#eee6ff;width:0}
+.dc-entry-error{max-width:320px;text-align:center;color:#e9ddf5;font-size:14px;line-height:1.5}.dc-entry-error button{margin:5px;padding:8px 14px;border:1px solid #9777b5;border-radius:10px;background:#30213f;color:#eee}
