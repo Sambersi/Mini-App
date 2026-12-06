@@ -29,6 +29,7 @@
    if(!r.ok){const definitive=[400,401,403,404,409].includes(r.status);throw Object.assign(new Error('HTTP error'),{code:definitive?(data.error&&data.error!=='UNAVAILABLE'?data.error:r.status===401?'AUTH_REQUIRED':'REJECTED'):'UNAVAILABLE'});}return data;
   }finally{clearTimeout(timeout);}
  }
+ const liveBets=window.DreamLiveBets?.create($('.dc-stage'),request)||{sync(){},stop(){}};
  function acceptReceipt(result){const accepted=pending;if(accepted){const b=root.querySelector('[data-sector="'+accepted.sector+'"]'),float=document.createElement('span');float.className='dc-stake-float';float.textContent=fmt(accepted.amount)+' PF';const r=b.getBoundingClientRect(),box=root.getBoundingClientRect();float.style.setProperty('--float-x',(r.left+r.width/2-box.left)+'px');float.style.top=(r.top-box.top+root.scrollTop)+'px';root.append(float);float.addEventListener('animationend',()=>float.remove(),{once:true});setTimeout(()=>float.remove(),1800);trackRound(result.roundId||accepted.roundId);sound?.bet();}pending=null;storePending();if(current&&result.balance!==undefined){current.balance=result.balance;$('#dc-balance').textContent=fmt(result.balance);if(result.serverNow)current.serverNow=Math.max(current.serverNow,result.serverNow);}message('Ставка принята');request('state').then(render).catch(()=>{});}
  function resetFeed(){feedRequest++;feedCursor=null;lastFeed=0;$('#dc-feed-list').replaceChildren();$('#dc-feed-empty').hidden=false;$('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-more').hidden=true;}
  async function feed(more=false){
@@ -74,7 +75,7 @@
  if(s.phase==='WAITING'&&s.lastBets?.length){const paid=s.lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n),burned=s.lastBets.reduce((n,b)=>n+BigInt(b.burned||0),0n);message('Выплата: '+fmt(paid)+' PF'+(burned?'. Сгорело сверх лимита: '+fmt(burned)+' PF':''));}
  if(feedFilter==='current'&&feedRound!==s.roundId){feedRound=s.roundId;resetFeed();}
  if(Date.now()-lastFeed>2500)feed();
- character.sync(s);
+ character.sync(s);liveBets.sync(s,root.dataset.variant==='test');
  clock();
  }
  async function poll(session=pollSession){if(root.hidden||session!==pollSession)return;try{const s=await request('state');if(session===pollSession)render(s);}catch{if(session!==pollSession||root.hidden)return;connected=false;message('Нет соединения. Восстанавливаем…');for(const b of root.querySelectorAll('[data-sector]'))b.disabled=true;}finally{if(session===pollSession&&!root.hidden){const remaining=current?current.deadline-Date.now()-offset:0;const delay=current&&['BETTING','MULTIPLIER'].includes(current.phase)&&remaining<1500?150:1000;timer=setTimeout(()=>poll(session),delay);}}}
@@ -86,7 +87,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(Math.min(500000,Math.max(100,actions[b.dataset.change])));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();return;}
   if(b.dataset.sector){
    if(busy||pending||!connected||!current||!['WAITING','BETTING'].includes(current.phase))return;busy=true;clock();
    pending={owner:owner(),roundId:current.roundId,sector,amount:String(amount()),attempt:operationId()};
