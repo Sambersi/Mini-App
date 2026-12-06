@@ -125,9 +125,10 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   });
  }
  async function getDreamBets(playerId,{filter='all',before=null}={}){
-  if(!['all','mine','wins'].includes(filter)||before!==null&&(typeof before!=='string'||!/^\d{1,19}$/.test(before)))fail('DREAM_INVALID');
+  if(!['current','all','mine','wins'].includes(filter)||before!==null&&(typeof before!=='string'||!/^\d{1,19}$/.test(before)))fail('DREAM_INVALID');
   const viewer=await runtime.one('SELECT registered,archived_at_ms FROM players WHERE telegram_id=?',[String(playerId)]);if(!viewer||!viewer.registered||viewer.archived_at_ms!=null)fail('PLAYER_MISSING');
   const where=[],args=[];
+  if(filter==='current')where.push("b.round_id=(SELECT round_id FROM dream_state WHERE id=1) AND r.status='active'");
   if(filter==='mine'){where.push('b.player_id=?');args.push(String(playerId));}
   if(filter==='wins')where.push('b.settled=1 AND b.sector=r.result_sector');
   if(before!==null){where.push('b.id<?');args.push(before);}

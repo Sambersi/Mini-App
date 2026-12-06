@@ -4,6 +4,7 @@ const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('suggested stake uses five percent and the balance decade step',()=>{
  const window={};vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-ui.js','utf8'),{window});
  for(const [balance,stake]of [['0','100'],['2000','100'],['10000','500'],['100000','5000'],['999999','45000'],['1000000','50000'],['1283643','50000'],['9999999','450000'],['10000000','500000'],['200000000','500000']])assert.equal(window.DreamUI.suggestedStake(balance),stake,balance);
+ for(const [balance,step]of [['10000',500n],['100000',5000n],['999999',5000n],['1000000',50000n],['1283643',50000n],['10000000',500000n]])assert.equal(window.DreamUI.stakeStep(balance),step);
 });
 test('pocket clock follows two rounds and retains timer with missing media',{skip:!findChrome()},async()=>{
  const app=express();app.get('/',(req,res)=>res.send('<link rel="stylesheet" href="/v2/pages/play/play.css"><div class="dc-stage" style="width:320px;height:340px"><div class="dc-wheel" style="width:400px"><div class="dc-disc"></div><div class="dc-hub"><img src="/v2/img/dream-logo.png"></div></div></div><script src="/v2/pages/play/dream-character.js"></script>'));app.use('/v2',express.static(path.resolve('app/frontend/plain')));

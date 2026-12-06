@@ -66,6 +66,12 @@ async function checkDream(runtime,sql){
  await finish(1);await bet('99001',1,'100');assert.equal((await state()).testOdds,false);await finish(1);
  count+=9;
  const feed=await svc.getDreamBets('99001',{filter:'mine'});assert.ok(feed.items.length);assert.ok(feed.items.every(b=>b.mine));assert.ok(feed.items.every(b=>!Object.hasOwn(b,'player_id')));assert.ok(feed.items.some(b=>b.status==='won'));const wins=await svc.getDreamBets('99002',{filter:'wins'});assert.ok(wins.items.every(b=>b.status==='won'));await assert.rejects(svc.getDreamBets('99001',{filter:'invalid'}),{code:'DREAM_INVALID'});count+=3;
+ assert.deepEqual((await svc.getDreamBets('99001',{filter:'current'})).items,[]);count++;
+ await bet('99001',1,'100');await bet('99002',2,'100');const activeId=(await state()).roundId;
+ const activeFeed=await svc.getDreamBets('99001',{filter:'current'});assert.equal(activeFeed.items.length,2);assert.ok(activeFeed.items.every(b=>b.roundId===activeId&&b.status==='accepted'));assert.ok(activeFeed.items.some(b=>!b.mine));count++;
+ await finish('m2');assert.equal((await svc.getDreamBets('99001',{filter:'current'})).items.length,2);time+=3500;await finish(1);
+ assert.deepEqual((await svc.getDreamBets('99001',{filter:'current'})).items,[]);
+ const history=await svc.getDreamBets('99001',{filter:'all'});assert.ok(history.items.some(b=>b.roundId===activeId&&b.mine));assert.ok(history.items.some(b=>b.roundId===activeId&&!b.mine));count++;
  const oddsBefore=await svc.getDreamOdds();const fixed=await svc.saveDreamOdds('99001',{...oddsBefore,enabled:true,weights:[10000,0,0,0,0,0,0,0]});
  await bet('99001',1,'100');const proofBefore=await state();assert.match(proofBefore.fairness.hash,/^[a-f0-9]{64}$/);assert.equal(proofBefore.fairness.seed,undefined);
  const real=createDreamCatcher(runtime,{runTransaction,now:()=>time,mainAdmin:'99001'});time+=15000;await real.advanceDream();const spun=await real.getDreamState('99001');time+=8000;await real.advanceDream();await real.advanceDream();const proof=(await real.getDreamState('99001')).lastProof;
