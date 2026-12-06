@@ -41,16 +41,24 @@
     const key=(bet.playerRef||bet.name)+':'+(bet.roundId||'current');let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
     if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';row.append(title,chips,total);$('#dc-feed-list').append(row);}
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;
-    const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.dataset.betId=bet.id;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
+    const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.style.setProperty('--bet-color',colors[bet.sector]);chip.dataset.betId=bet.id;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
     const label=document.createElement('strong');label.textContent=bet.sector+'x · '+fmt(bet.amount)+' PF';const result=document.createElement('span');result.className='dc-bet-result';result.textContent=bet.status==='accepted'?'Текущая ставка':bet.status==='lost'?'Проигрыш −'+fmt(bet.amount)+' PF':'Выигрыш '+(BigInt(bet.net)>=0n?'+':'')+fmt(bet.net)+' PF';chip.append(label,result);row.querySelector('.dc-player-bets').append(chip);
     if(bet.mine)row.dataset.mine='true';
     const all=[...row.querySelectorAll('.dc-bet-chip')],active=all.some(c=>c.dataset.status==='accepted'),net=all.reduce((n,c)=>n+BigInt(c.dataset.net),0n),stake=all.reduce((n,c)=>n+BigInt(c.dataset.amount),0n),total=row.querySelector('.dc-player-total');
-    total.textContent=active?'Текущие ставки: '+fmt(stake)+' PF':'Итого по показанным ставкам: '+(net>=0n?'+':'')+fmt(net)+' PF';row.classList.toggle('lost',!active&&net<0n);row.classList.toggle('won',!active&&net>=0n);
+    total.textContent=active?'Текущие ставки: '+fmt(stake)+' PF':(root.dataset.variant==='test'?'Итого: ':'Итого по показанным ставкам: ')+(net>=0n?'+':'')+fmt(net)+' PF';row.classList.toggle('lost',!active&&net<0n);row.classList.toggle('won',!active&&net>=0n);
    }
    $('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-empty').hidden=!!$('#dc-feed-list').children.length;$('#dc-feed-more').hidden=!feedCursor;
   }catch{if(seq===feedRequest)$('#dc-feed-empty').textContent='Не удалось загрузить ставки. Обновим при восстановлении связи.';}
  }
 
+ let celebrated='',effectTimer=0;
+ function celebrate(s){
+  if(root.hidden||root.dataset.variant!=='test'||!s.spinId||s.spinId==='0'||celebrated===s.spinId)return;
+  celebrated=s.spinId;clearTimeout(effectTimer);$('.dc-disc').classList.add('is-result');root.querySelectorAll('.dc-cell').forEach(c=>c.classList.toggle('is-winner',Number(c.dataset.index)===Number(s.sectorIndex)));
+  root.querySelectorAll('.dc-spark').forEach(n=>n.remove());
+  for(let i=0;i<12;i++){const n=document.createElement('i');n.className='dc-spark';n.style.setProperty('--sx',(Math.random()*70-35)+'px');n.style.setProperty('--sy',(-12-Math.random()*45)+'px');n.style.animationDelay=(Math.random()*.2)+'s';$('.dc-wheel').append(n);}
+  effectTimer=setTimeout(()=>{$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.is-winner,.dc-spark').forEach(n=>{if(n.classList.contains('dc-spark'))n.remove();else n.classList.remove('is-winner');});},2000);
+ }
  function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число — сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=(current.testOdds?'Тестовые шансы · ':'')+l[1];for(const b of root.querySelectorAll('[data-sector]'))b.disabled=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;}
  function render(s){
  if(root.hidden||current&&s.serverNow<current.serverNow)return;
@@ -58,9 +66,10 @@
  if(prefill){$('#dc-amount').value=fmt(DreamUI.suggestedStake(s.balance));prefill=false;}
  if(s.bets.length)trackRound(s.roundId);
  const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-stage').append(toast);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
+ if(lastPhase==='SPINNING'&&s.phase!=='SPINNING')celebrate(s);
  connected=true;current=s;offset=s.serverNow-Date.now();$('#dc-balance').textContent=fmt(s.balance);
  const mult=BigInt(s.multiplier);$('.dc-mult').textContent=mult===1n?'Множитель не активирован':'Множитель ×'+fmt(mult);
- for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
+ for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent=JSON.stringify(s.lastProof,null,2);
  $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).replace('m','')+'x';el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
@@ -68,7 +77,7 @@
   stopFlapper();animation?.cancel();const disc=$('.dc-disc'),visual=wheelView.angles(s);
   if(s.phase==='SPINNING'){
    const progress=Math.max(0,Math.min(1,1-(s.deadline-s.serverNow)/8000));
-   const motion=wheelView.motion?.(s);animation=disc.animate(motion?.keyframes||[{transform:'rotate('+visual.from+'deg)'},{transform:'rotate('+visual.to+'deg)'}],{duration:8000,easing:motion?.easing||'cubic-bezier(.22,.05,.18,1)',fill:'forwards'});animation.currentTime=progress*8000;stopFlapper=wheelView.animateFlapper($('.dc-wheel'),animation,()=>sound?.tick(.45));if(progress<.1)sound?.start();
+   const motion=wheelView.motion?.(s);animation=disc.animate(motion?.keyframes||[{transform:'rotate('+visual.from+'deg)'},{transform:'rotate('+visual.to+'deg)'}],{duration:8000,easing:motion?.easing||'cubic-bezier(.22,.05,.18,1)',fill:'forwards'});animation.currentTime=progress*8000;const spinning=animation;animation.finished.then(()=>{if(animation===spinning)celebrate(s);}).catch(()=>{});stopFlapper=wheelView.animateFlapper($('.dc-wheel'),animation,()=>sound?.tick(.45));if(progress<.1)sound?.start();
   }else{disc.style.transform='rotate('+visual.to+'deg)';}
   lastSpin=s.spinId;lastPhase=s.phase;
  }
@@ -87,7 +96,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(Math.min(500000,Math.max(100,actions[b.dataset.change])));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
   if(b.dataset.sector){
    if(busy||pending||!connected||!current||!['WAITING','BETTING'].includes(current.phase))return;busy=true;clock();
    pending={owner:owner(),roundId:current.roundId,sector,amount:String(amount()),attempt:operationId()};
@@ -101,6 +110,6 @@
 
  try{pending=JSON.parse(sessionStorage.getItem('dream-pending'));if(pending&&pending.owner!==owner()){pending=null;storePending();message('Проверьте прошлые ставки в разделе «Мои».');}}catch{}
  if(pending)recoverBet();
- for(const id of ['dream-open','dream-test-open'])document.getElementById(id).addEventListener('click',()=>{const test=id==='dream-test-open';wheelView=test?window.DreamWheelTest:window.DreamWheel;root.dataset.variant=test?'test':'stable';$('.dc-head h1').textContent=test?'Дримка тест':'Dream Catcher';root.hidden=false;root.scrollTop=0;prefill=true;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
+ for(const id of ['dream-open','dream-test-open'])document.getElementById(id).addEventListener('click',()=>{const test=id==='dream-test-open';wheelView=test?window.DreamWheelTest:window.DreamWheel;root.dataset.variant=test?'test':'stable';$('.dc-head h1').textContent=test?'Дримка тест':'Dream Catcher';root.hidden=false;root.scrollTop=0;prefill=true;lastFeed=0;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
  setInterval(()=>{if(!root.hidden)clock();},200);
 })();

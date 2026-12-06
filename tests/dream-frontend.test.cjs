@@ -132,6 +132,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-outcome.is-win")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-win").textContent.replace(/\\s/g,"")'),'Выигрыш+5000PF');
   await browser.screenshot(path.resolve('temp/dream-outcome.png'));
+  state.bets=[{sector:5,amount:'1000'},{sector:5,amount:'250'},{sector:2,amount:'12500'}];
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-test-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.variant==="test"&&document.querySelector(".dc-cell").hasAttribute("data-width")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-head h1").textContent'),'Дримка тест');
@@ -142,6 +143,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   }
   await browser.screenshot(path.resolve('temp/dream-test-bonus-caption.png'));
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-pins circle").length'),54);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector:nth-child(2) .dc-pool-total").textContent'),'13к');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector:nth-child(3) .dc-pool-total").textContent'),'1.25к');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-rim-lights circle").length'),54);
   assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".dc-cell")].flatMap(c=>{const r=c.querySelector("rect"),t=c.querySelector("text");return r&&t.getBBox().width>Number(r.getAttribute("width"))-1?[{value:c.dataset.value,width:Number(r.getAttribute("width")),text:t.getBBox().width,font:getComputedStyle(t).font}]:[]})'),[],'test labels fit inside the resized pills');
   for(const index of [0,7,26,53]){
     state.toAngle=(360-index*360/54)%360;state.spinId=String(200+index);state.sectorIndex=index;
@@ -155,9 +159,15 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),241);
   assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getTiming().easing'),'linear');
   await browser.waitFor('Math.abs(parseFloat(document.querySelector(".dc-pointer").style.transform.slice(7)))>0.1',4000);
-  const slowTravel=await browser.evaluate('(()=>{const disc=document.querySelector(".dc-disc"),a=disc.getAnimations()[0],angle=()=>{const m=new DOMMatrix(getComputedStyle(disc).transform);return Math.atan2(m.b,m.a)*180/Math.PI};a.pause();a.currentTime=5000;const start=angle();a.currentTime=8000;return (angle()-start+360)%360})()');
-  assert.ok(slowTravel>=210&&slowTravel<=300,'actual browser animation covers more than half a turn in its last three seconds');
+  const slowTravel=await browser.evaluate('(()=>{const disc=document.querySelector(".dc-disc"),a=disc.getAnimations()[0],angle=()=>{const m=new DOMMatrix(getComputedStyle(disc).transform);return Math.atan2(m.b,m.a)*180/Math.PI};a.pause();a.currentTime=4000;const start=angle();a.currentTime=8000;return (angle()-start+360)%360})()');
+  assert.ok(slowTravel>=210&&slowTravel<=300,'actual browser animation covers more than half a turn in its last four seconds');
   await browser.screenshot(path.resolve('temp/dream-test-wheel.png'));
+  state.phase='SETTLEMENT';
+  await browser.waitFor('document.querySelector(".dc-disc.is-result .dc-cell.is-winner")');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-spark").length'),12);
+  assert.equal(await browser.evaluate('Number(document.querySelector(".dc-cell.is-winner").dataset.index)'),state.sectorIndex);
+  await browser.screenshot(path.resolve('temp/dream-test-result-effects.png'));
+  state.phase='SPINNING';state.spinId='test-next-spin';state.deadline=Date.now()+8000;
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.variant==="stable"&&document.querySelector(".dc-disc").getAnimations().length===1');
   assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),2);

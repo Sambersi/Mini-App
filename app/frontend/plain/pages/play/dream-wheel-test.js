@@ -17,13 +17,12 @@
     const from=mapped(s.fromAngle),target=mapped(s.toAngle),seed=visualSeed(s);
     return {from,to:from+(5+seed%3)*360+(target-from+360)%360,slowDegrees:210+(seed>>>8)%91};
   }
-  // Four seconds accelerating, four braking; the final three seconds cover
-  // 210..300 degrees at low speed. Position and velocity join continuously.
+  // Three seconds accelerating, five braking, including four slow seconds.
   function position(seconds,distance,slowDegrees){
-    const low=slowDegrees/1.5,peak=(distance-2*low)/2.5,t=Math.max(0,Math.min(8,seconds));
-    if(t<=4)return peak/2*(t-4/Math.PI*Math.sin(Math.PI*t/4));
-    if(t<=5){const u=t-4;return 2*peak+low*u+(peak-low)/2*(u+Math.sin(Math.PI*u)/Math.PI);}
-    const u=t-5;return 2.5*peak+.5*low+low/2*(u+3/Math.PI*Math.sin(Math.PI*u/3));
+    const low=slowDegrees/2,peak=(distance-2.5*low)/2,t=Math.max(0,Math.min(8,seconds));
+    if(t<=3)return peak/2*(t-3/Math.PI*Math.sin(Math.PI*t/3));
+    if(t<=4){const u=t-3;return 1.5*peak+low*u+(peak-low)/2*(u+Math.sin(Math.PI*u)/Math.PI);}
+    const u=t-4;return 2*peak+.5*low+low/2*(u+4/Math.PI*Math.sin(Math.PI*u/4));
   }
   function motion(s){const a=angles(s);return {duration:8000,easing:'linear',keyframes:Array.from({length:241},(_,i)=>({offset:i/240,transform:'rotate('+(a.from+position(i/30,a.to-a.from,a.slowDegrees))+'deg)'}))};}
   const point = (angle, radius) => {
@@ -54,6 +53,8 @@
     const bulbs=slots.map(cell=>{const p=point(cell.start,450);return `<circle cx="${p[0]}" cy="${p[1]}" r="7.5" fill="#d5c9ad" stroke="#53453b" stroke-width="2"/>`;}).join('');
     wheel.querySelector('.dc-disc svg').insertAdjacentHTML('beforeend',walls+`<g class="dc-pins">${bulbs}</g>`);
     wheel.querySelector('.dc-rim').innerHTML=`<defs><linearGradient id="dc-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5b7"/><stop offset=".22" stop-color="#ffc638"/><stop offset=".5" stop-color="#8d4908"/><stop offset=".7" stop-color="#ffde6e"/><stop offset="1" stop-color="#e79910"/></linearGradient></defs><circle cx="500" cy="500" r="474" fill="none" stroke="#412009" stroke-width="48"/><circle cx="500" cy="500" r="474" fill="none" stroke="url(#dc-gold)" stroke-width="43"/><circle cx="500" cy="500" r="495" fill="none" stroke="#ffe89a" stroke-width="3"/><circle cx="500" cy="500" r="452" fill="none" stroke="#ffe399" stroke-width="5"/>`;
+    wheel.querySelector('.dc-rim').insertAdjacentHTML('beforeend','<g class="dc-rim-lights">'+Array.from({length:54},(_,i)=>{const p=point(i*360/54,474);return `<circle cx="${p[0]}" cy="${p[1]}" r="4" style="animation-delay:${i%6*.2}s"/>`;}).join('')+'</g>');
+
   }
   function animateFlapper(wheel,animation,onTick=()=>{}){
     const pin=wheel.querySelector('.dc-pointer'),slots=layout(mountedSectors);let raf=0,angle=0,velocity=0,last=0,lastBoundary=null;
