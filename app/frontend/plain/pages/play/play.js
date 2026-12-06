@@ -69,7 +69,7 @@
  if(lastPhase==='SPINNING'&&s.phase!=='SPINNING')celebrate(s);
  connected=true;current=s;offset=s.serverNow-Date.now();$('#dc-balance').textContent=fmt(s.balance);
  const mult=BigInt(s.multiplier);$('.dc-mult').textContent=mult===1n?'Множитель не активирован':'Множитель ×'+fmt(mult);
- for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
+ for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);if(root.dataset.variant==='test')b.setAttribute('aria-pressed',String(total>0n));b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent=JSON.stringify(s.lastProof,null,2);
  $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).replace('m','')+'x';el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
@@ -92,7 +92,7 @@
  root.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.classList.contains('dc-sound')){sound?.setEnabled(!sound.isEnabled());sound?.unlock();syncSound();return;}
-  if(b.dataset.sector){sector=Number(b.dataset.sector);for(const el of root.querySelectorAll('[data-sector]'))el.setAttribute('aria-pressed',String(el===b));}
+  if(b.dataset.sector){sector=Number(b.dataset.sector);if(root.dataset.variant!=='test')for(const el of root.querySelectorAll('[data-sector]'))el.setAttribute('aria-pressed',String(el===b));}
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(Math.min(500000,Math.max(100,actions[b.dataset.change])));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;

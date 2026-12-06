@@ -139,6 +139,10 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.getAttribute("textLength"))<=201)'),true);
   for(const size of [[320,568],[430,900]]){
     await browser.setViewport({width:size[0],height:size[1],mobile:true});
+    assert.equal(await browser.evaluate('(()=>{const b=[...document.querySelectorAll(".dc-sector")].map(n=>n.getBoundingClientRect());return Math.abs(b[0].top-b[2].top)<1&&Math.abs(b[3].top-b[5].top)<1&&b[3].top>b[0].bottom})()'),true,'two rows of three');
+    assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-sector")].every(b=>{const r=b.getBoundingClientRect(),t=b.querySelector("strong").getBoundingClientRect();return Math.abs(r.x+r.width/2-t.x-t.width/2)<1})'),true,'multipliers centered');
+    assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector[aria-pressed=true]").length'),2,'all own current sectors stay selected');
+    assert.equal(await browser.evaluate('(()=>{const b=document.querySelector(".dc-sector.has-bet"),r=b.getBoundingClientRect(),s=b.querySelector(".dc-pool-total").getBoundingClientRect();return s.top<r.top&&s.bottom>r.top&&s.right<=r.right})()'),true,'amount overlaps top right edge');
     assert.equal(await browser.evaluate('(()=>{const h=document.querySelector(".dc-hub").getBoundingClientRect(),cx=h.x+h.width/2,cy=h.y+h.height/2;return [...document.querySelectorAll(".dc-bonus-label")].every(t=>{const b=t.getBBox(),m=t.getScreenCTM();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].every(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return Math.hypot(p.x-cx,p.y-cy)>h.width/2+1})})})()'),true,'whole multiplier caption clears the hub');
   }
   await browser.screenshot(path.resolve('temp/dream-test-bonus-caption.png'));
