@@ -36,7 +36,7 @@ test('Dream entry waits for data and decoded character on mobile and desktop, an
    await b.waitFor('document.querySelector(".dc-entry-loader").hidden');
    assert.equal(await b.evaluate('document.querySelector(".dc-hub").classList.contains("dc-hub--fallback")'),true);
    assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-hub img")).visibility'),'visible');
-   assert.equal(await b.evaluate('document.querySelector(".dc-hub img").src.endsWith("dream-fallback.png")'),true);
+   assert.equal(await b.evaluate('document.querySelector(".dc-hub img").src.includes("/dream-fallback.png?v=")'),true);
   }finally{await b.close();}
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
