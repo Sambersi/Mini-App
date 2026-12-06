@@ -85,3 +85,6 @@
 .dc-rules article{position:relative}.dc-rules h2{padding-right:30px}.dc-rules .dc-rules-close{position:absolute;top:10px;right:10px;width:28px;height:28px;padding:4px;background:transparent;border:0;color:#dcc7ec}.dc-rules-close svg{width:20px;height:20px}
 
 .dc-feed-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.dc-feed-tabs button{min-width:0;padding:8px 3px;font-size:clamp(11px,3vw,12px)}
+
+/* Repeated taps place bets; they must not trigger iOS double-tap zoom. */
+.mobile-screen[data-page="играть"],#dream{touch-action:manipulation}
