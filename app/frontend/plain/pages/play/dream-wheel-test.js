@@ -6,8 +6,8 @@
   let mountedSectors=null;
   function layout(sectors){
     const base=360/54,flex=sectors.filter(v=>v===2||v===5).length;
-    const fixed=sectors.reduce((n,v)=>n+(v===2||v===5?0:v===1?.8:typeof v==='number'&&v>=10?1.2:1),0);
-    const widths=order.map(index=>base*(sectors[index]===2||sectors[index]===5?(54-fixed)/flex:sectors[index]===1?.8:typeof sectors[index]==='number'&&sectors[index]>=10?1.2:1));
+    const fixed=sectors.reduce((n,v)=>n+(v===2||v===5?0:v===1?.8:typeof v==='number'&&v>=10?1.2:1.3),0);
+    const widths=order.map(index=>base*(sectors[index]===2||sectors[index]===5?(54-fixed)/flex:sectors[index]===1?.8:typeof sectors[index]==='number'&&sectors[index]>=10?1.2:1.3));
     let edge=-widths[0]/2;
     return order.map((index,slot)=>{const start=edge,width=widths[slot];edge+=width;return {index,value:sectors[index],start,end:edge,angle:start+width/2,width};});
   }
@@ -45,7 +45,7 @@
       const label = String(value).replace('m','')+'x', bonus = typeof value === 'string';
       const ink=value==='m2'?'#f0f3ff':'#ffe19a';
       const caption=bonus
-        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M478 67 Q500 63 522 67 L510 ${labelEnd+6} L490 ${labelEnd+6} Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="27" font-weight="800">${label}</text><text class="dc-bonus-label" transform="translate(500 116) rotate(90)" dominant-baseline="central" textLength="${bonusLength}" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-family="Arial,sans-serif" font-weight="800" font-size="18">MULTIPLIER</text></g>`
+        ? `<g transform="rotate(${angle} 500 500)"><path class="dc-bonus-band" d="M${500-22*scale} 67 Q500 63 ${500+22*scale} 67 L${500+10*scale} ${labelEnd+6} L${500-10*scale} ${labelEnd+6} Z" fill="#161323" stroke="${ink}" stroke-width="1.5"/><text x="500" y="102" text-anchor="middle" fill="${ink}" font-family="Arial,sans-serif" font-size="${27*scale}" font-weight="800">${label}</text><text class="dc-bonus-label" transform="translate(500 116) rotate(90)" dominant-baseline="central" textLength="${bonusLength}" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-family="Arial,sans-serif" font-weight="800" font-size="${18*scale}">MULTIPLIER</text></g>`
         : `<g transform="rotate(${angle} 500 500)"><rect x="${500-labelWidth/2}" y="78" width="${labelWidth}" height="65" rx="${labelWidth/2}" fill="#101015" stroke="#ffffff33" stroke-width="1.5"/><text x="500" y="116" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-weight="800" font-size="${value===1?27*scale:Number(value)>=10?23:27}">${label}</text></g>`;
       return `<g class="dc-cell" data-index="${index}" data-value="${value}" data-angle="${angle}" data-width="${width}"><title>Сектор ${index+1}: ${bonus?'множитель ':''}${label}</title><path d="M500 500 L${pair(a)} A450 450 0 0 1 ${pair(b)} Z" fill="${bonus?`url(#dc-sector-${value})`:palette[value]}" stroke="${bonus?(value==='m2'?'#fffaff':'#fff1a3'):'#d7a140'}" stroke-width="${bonus?3.5:1.5}"/>${caption}</g>`;
     }).join('');

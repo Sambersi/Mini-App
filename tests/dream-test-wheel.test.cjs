@@ -10,7 +10,7 @@ test('test wheel changes physical widths exactly while preserving all server sec
   assert.equal(c.value,sectors[c.index]);
   if(c.value===1)assert.ok(Math.abs(c.width-base*.8)<1e-9);
   if(typeof c.value==='number'&&c.value>=10)assert.ok(Math.abs(c.width-base*1.2)<1e-9);
-  if(typeof c.value==='string')assert.ok(Math.abs(c.width-base)<1e-9);
+  if(typeof c.value==='string')assert.ok(Math.abs(c.width-base*1.3)<1e-9);
   if(i)assert.ok(Math.abs(c.start-cells[i-1].end)<1e-9);
   const state={roundId:'fixture',spinId:String(i),fromAngle:0,toAngle:(360-c.index*base)%360};
   const angle=wheel.angles(state,sectors).to;
