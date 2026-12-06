@@ -30,6 +30,8 @@ test('Dream entry waits for data and decoded character on mobile and desktop, an
   try{
    await b.navigate(url);await b.waitFor('document.querySelector("#dream")');await b.evaluate('document.querySelector("#dream-open").click()');
    await b.waitFor('!document.querySelector(".dc-entry-error").hidden');
+   await b.evaluate('document.querySelector(".dc-entry-back").click()');assert.equal(await b.evaluate('document.querySelector("#dream").hidden'),true);
+   await b.evaluate('document.querySelector("#dream-open").click()');await b.waitFor('!document.querySelector(".dc-entry-error").hidden');
    failState=false;await b.evaluate('document.querySelector(".dc-entry-retry").click()');
    await b.waitFor('document.querySelector(".dc-entry-loader").hidden');
    assert.equal(await b.evaluate('document.querySelector(".dc-hub").classList.contains("dc-hub--fallback")'),true);
