@@ -9,6 +9,7 @@
  const resizeWheel=()=>{const stage=root.querySelector('.dc-stage');root.querySelector('.dc-wheel').style.width=Math.max(0,Math.min(stage.clientWidth*1.20,(stage.clientHeight-24)/0.67))+'px';root.querySelector('.dc-wheel').style.setProperty('--dc-timer-size',Math.max(10,Math.min(19,root.querySelector('.dc-wheel').clientWidth*.042))+'px');};
  new ResizeObserver(resizeWheel).observe(root.querySelector('.dc-stage'));
  const $=s=>root.querySelector(s),fmt=x=>BigInt(x).toLocaleString('ru-RU');
+ let wheelView=window.DreamWheel;
  let connected=false,current=null,sector=1,pending=null,busy=false,timer=null,offset=0,animation=null,lastSpin=null,lastPhase=null,pollSession=0,stopFlapper=()=>{},feedFilter='current',feedRound=null,feedCursor=null,feedRequest=0,lastFeed=0;
  const owner=()=>String((typeof telegramLaunchUser==='function'?telegramLaunchUser()?.id:null)||'');
  let prefill=true,notifiedRound='';const trackedRounds=new Set();try{for(const id of JSON.parse(sessionStorage.getItem('dream-rounds:'+owner())||'[]'))trackedRounds.add(String(id));notifiedRound=sessionStorage.getItem('dream-result:'+owner())||'';}catch{}
@@ -52,7 +53,7 @@
  function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число — сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=(current.testOdds?'Тестовые шансы · ':'')+l[1];for(const b of root.querySelectorAll('[data-sector]'))b.disabled=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;}
  function render(s){
  if(root.hidden||current&&s.serverNow<current.serverNow)return;
- window.DreamWheel.mount($('.dc-wheel'),s.sectors);
+ wheelView.mount($('.dc-wheel'),s.sectors);
  if(prefill){$('#dc-amount').value=fmt(DreamUI.suggestedStake(s.balance));prefill=false;}
  if(s.bets.length)trackRound(s.roundId);
  const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-stage').append(toast);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
@@ -64,10 +65,10 @@
  const own=$('#dc-own-bets');own.replaceChildren();for(const x of [1,2,5,10,20,40]){const n=s.bets.filter(b=>Number(b.sector)===x).reduce((a,b)=>a+BigInt(b.amount),0n);if(n){const chip=document.createElement('span');chip.textContent=x+'x · '+fmt(n)+' PF';own.append(chip);}}
  $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).replace('m','')+'x';el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
  if(s.spinId!==lastSpin||s.phase!==lastPhase){
-  stopFlapper();animation?.cancel();const disc=$('.dc-disc'),visual=window.DreamWheel.angles(s);
+  stopFlapper();animation?.cancel();const disc=$('.dc-disc'),visual=wheelView.angles(s);
   if(s.phase==='SPINNING'){
    const progress=Math.max(0,Math.min(1,1-(s.deadline-s.serverNow)/8000));
-   animation=disc.animate([{transform:'rotate('+visual.from+'deg)'},{transform:'rotate('+visual.to+'deg)'}],{duration:8000,easing:'cubic-bezier(.22,.05,.18,1)',fill:'forwards'});animation.currentTime=progress*8000;stopFlapper=window.DreamWheel.animateFlapper($('.dc-wheel'),animation,()=>sound?.tick(.45));if(progress<.1)sound?.start();
+   const motion=wheelView.motion?.(s);animation=disc.animate(motion?.keyframes||[{transform:'rotate('+visual.from+'deg)'},{transform:'rotate('+visual.to+'deg)'}],{duration:8000,easing:motion?.easing||'cubic-bezier(.22,.05,.18,1)',fill:'forwards'});animation.currentTime=progress*8000;stopFlapper=wheelView.animateFlapper($('.dc-wheel'),animation,()=>sound?.tick(.45));if(progress<.1)sound?.start();
   }else{disc.style.transform='rotate('+visual.to+'deg)';}
   lastSpin=s.spinId;lastPhase=s.phase;
  }
@@ -100,6 +101,6 @@
 
  try{pending=JSON.parse(sessionStorage.getItem('dream-pending'));if(pending&&pending.owner!==owner()){pending=null;storePending();message('Проверьте прошлые ставки в разделе «Мои».');}}catch{}
  if(pending)recoverBet();
- document.getElementById('dream-open').addEventListener('click',()=>{root.hidden=false;root.scrollTop=0;prefill=true;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
+ for(const id of ['dream-open','dream-test-open'])document.getElementById(id).addEventListener('click',()=>{const test=id==='dream-test-open';wheelView=test?window.DreamWheelTest:window.DreamWheel;root.dataset.variant=test?'test':'stable';$('.dc-head h1').textContent=test?'Дримка тест':'Dream Catcher';root.hidden=false;root.scrollTop=0;prefill=true;syncSound();pollSession++;resizeWheel();lastPhase=null;poll();});
  setInterval(()=>{if(!root.hidden)clock();},200);
 })();

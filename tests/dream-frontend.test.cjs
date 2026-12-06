@@ -8,7 +8,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'):items});});
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(calls.length===4)return res.status(404).json({error:'PLAYER_MISSING'});if(fail){fail=false;return res.status(503).send('Temporary gateway failure');}dropRefresh=true;res.json({success:true,balance:'999000'});});
  app.get('/v2/pages/play/',(req,res)=>{
-  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-wheel|dream-character|play)\.js/.test(tag)?tag:'');
+  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-wheel|dream-wheel-test|dream-character|play)\.js/.test(tag)?tag:'');
   res.send(html);
  });
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
@@ -17,7 +17,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");
   await browser.waitFor('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),6);
-  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),5);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),4);
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon button,.game-card--soon a").length'),0);
   for(const [width,height] of [[320,568],[430,900]]){
     await browser.setViewport({width,height,mobile:true});
@@ -132,5 +132,30 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-outcome.is-win")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-win").textContent.replace(/\\s/g,"")'),'Выигрыш+5000PF');
   await browser.screenshot(path.resolve('temp/dream-outcome.png'));
+  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-test-open").click()');
+  await browser.waitFor('document.querySelector("#dream").dataset.variant==="test"&&document.querySelector(".dc-cell").hasAttribute("data-width")');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-head h1").textContent'),'Дримка тест');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-pins circle").length'),54);
+  assert.deepEqual(await browser.evaluate('[...document.querySelectorAll(".dc-cell")].flatMap(c=>{const r=c.querySelector("rect"),t=c.querySelector("text");return r&&t.getBBox().width>Number(r.getAttribute("width"))-1?[{value:c.dataset.value,width:Number(r.getAttribute("width")),text:t.getBBox().width,font:getComputedStyle(t).font}]:[]})'),[],'test labels fit inside the resized pills');
+  for(const index of [0,7,26,53]){
+    state.toAngle=(360-index*360/54)%360;state.spinId=String(200+index);state.sectorIndex=index;
+    const target=await browser.evaluate(`DreamWheelTest.angles({roundId:"second-round",spinId:"${state.spinId}",fromAngle:0,toAngle:${state.toAngle}}).to`);
+    await browser.waitFor(`Math.abs(parseFloat(document.querySelector('.dc-disc').style.transform.slice(7))-${target})<0.02`);
+    const delta=await browser.evaluate(`(()=>{const cell=document.querySelector('[data-index="${index}"] text').getBoundingClientRect(),wheel=document.querySelector('.dc-wheel').getBoundingClientRect();return Math.abs(cell.x+cell.width/2-wheel.x-wheel.width/2)})()`);
+    assert.ok(delta<2,'test wheel lands on server sector '+index);
+  }
+  state.phase='SPINNING';state.spinId='test-spin';state.deadline=Date.now()+8000;
+  await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),241);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getTiming().easing'),'linear');
+  await browser.waitFor('Math.abs(parseFloat(document.querySelector(".dc-pointer").style.transform.slice(7)))>0.1',4000);
+  const slowTravel=await browser.evaluate('(()=>{const disc=document.querySelector(".dc-disc"),a=disc.getAnimations()[0],angle=()=>{const m=new DOMMatrix(getComputedStyle(disc).transform);return Math.atan2(m.b,m.a)*180/Math.PI};a.pause();a.currentTime=5000;const start=angle();a.currentTime=8000;return (angle()-start+360)%360})()');
+  assert.ok(slowTravel>=210&&slowTravel<=300,'actual browser animation covers more than half a turn in its last three seconds');
+  await browser.screenshot(path.resolve('temp/dream-test-wheel.png'));
+  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
+  await browser.waitFor('document.querySelector("#dream").dataset.variant==="stable"&&document.querySelector(".dc-disc").getAnimations().length===1');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),2);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-cell").hasAttribute("data-width")'),false);
+  assert.equal(calls.length,4,'switching variants never submits a bet');
  }catch(e){console.log(await browser.evaluate('document.body.innerText'));console.log(JSON.stringify(browser.events.filter(x=>x.method==="Runtime.exceptionThrown")));throw e;}finally{await browser.close();await new Promise(r=>server.close(r));}
 });
