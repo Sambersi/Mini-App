@@ -60,6 +60,8 @@ test('technical skin forms share the existing workspace and submit exact catalog
   app.get('/api/admin/tech/overview', (_, res) => res.json({players: '1', balances: [], apiMemoryBytes: 1}));
   app.get('/api/admin/tech/skins/catalog', (_, res) => res.json({skins: [skin], rarities: [{rarity: 'EPIC', compensation_pf: '10000', pf_min: '1', pf_max: '10000', df_min: '1', df_max: '1000', revision: '1'}]}));
   app.post('/api/admin/tech/skins/catalog', (req, res) => {saved.push(req.body); res.json({id: '1'});});
+  app.get('/api/admin/tech/skins/catalog/1/removal',(_,res)=>res.json({id:'1',name:'Fixture skin',revision:'1',copies:'2',owners:'2'}));
+  app.post('/api/admin/tech/skins/catalog/1/delete',(req,res)=>{saved.push(req.body);res.json({success:true});});
   app.get('/api/admin/tech/skins/market/overview', (_, res) => res.json({control: {paused: 1}, reserves: [], totals: [], jobs: []}));
   app.get('/skin-assets/fixture.png', (_, res) => res.sendFile(path.resolve('images/promo_fat.png')));
   app.use('/v2', createPlainFrontendRouter(path.resolve('app/frontend/plain')));
@@ -86,5 +88,11 @@ test('technical skin forms share the existing workspace and submit exact catalog
   await browser.waitFor('document.getElementById("tech-content").textContent.includes("Сохранить пороги")');
   assert.equal(await browser.evaluate('document.getElementById("tech-content").scrollWidth<=document.getElementById("tech-content").clientWidth+1'), true);
   await browser.screenshot(path.resolve('temp/skin-admin-mobile.png'));
+  await browser.evaluate('window.confirmations=[];window.confirm=text=>{window.confirmations.push(text);return true;};[...document.querySelectorAll("#tech-content button")].find(b=>b.textContent==="Редактировать").click()');
+  await browser.waitFor('!!document.querySelector(".skin-danger")');
+  await browser.evaluate('document.querySelector(".skin-danger").click()');
+  await browser.waitFor('document.getElementById("tech-status").textContent==="Шаблон удалён"');
+  assert.equal(await browser.evaluate('window.confirmations.length'),2);
+  assert.equal(saved.at(-1).confirmAll,true);assert.equal(saved.at(-1).copies,'2');
   const errors = browser.events.filter(event => event.method === 'Runtime.exceptionThrown'); assert.deepEqual(errors, []);
 });

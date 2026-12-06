@@ -27,6 +27,8 @@ function createSkinAdminRouter(db) {
   const router = express.Router();
   router.use(skinAdmin);
   router.get('/catalog', skinRoute(async (req, res) => res.json(await db.getSkinCatalog({admin: true, actor: req.auth.userId}))));
+  router.get('/catalog/:id/removal',skinRoute(async(req,res)=>res.json(await db.previewSkinDeletion(req.auth.userId,req.params.id))));
+  router.post('/catalog/:id/delete',skinRoute(async(req,res)=>res.json(await db.deleteSkinTemplate(req.auth.userId,{...req.body,skinId:req.params.id}))));
   router.post('/catalog', skinRoute(async (req, res) => {
     const file = String(req.body?.file_name || '');
     if (!/^[\p{L}\p{N}_.-]+\.(png|jpe?g|webp)$/iu.test(file)) return res.status(400).json({error: 'SKIN_INVALID'});

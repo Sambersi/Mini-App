@@ -18,6 +18,14 @@ window.SkinMarketAdmin = (() => {
     target.replaceChildren();
     const toolbar = node('nav', '', 'logs-row skin-market-toolbar'), body = node('section', '', 'skin-market-body');
     target.append(toolbar, body);
+    const examples={
+      offers:[{id:'Пример',owner_id:'Демо-продавец',side:'sell',skin_id:'Пример шаблона',asset:'PF',price:'15000',state:'open',created_ms:Date.now()}],
+      trades:[{id:'Пример',buyer_id:'Демо-покупатель',seller_id:'Демо-продавец',asset:'DF',price:'100',fee:'3',created_ms:Date.now()}],
+      restrictions:[{id:'Пример',player_id:'Демо-игрок',buy_blocked:1,sell_blocked:0,expires_ms:Date.now()+86400000,reason:'Пример временного ограничения',actor_id:'Демо-администратор',updated_ms:Date.now()}],
+      appeals:[{id:'Пример',trade_id:'Пример сделки',message:'Пример обращения: прошу проверить результат покупки.',state:'open',created_ms:Date.now()}],
+      jobs:[{id:'Пример',state:'completed',created_ms:Date.now()-60000,finished_ms:Date.now()}],
+      notifications:[{id:'Пример',kind:'trade',state:'sent',player_id:'Демо-игрок',attempts:1}],
+    };
     const act = (label, work) => {
       const button = node('button', label, 'btn-mini ghost'); button.type = 'button';
       button.onclick = async () => {button.disabled = true; try {await work();} catch {status('Не удалось выполнить операцию. Обновите данные и проверьте параметры.');} finally {button.disabled = false;}};
@@ -41,16 +49,20 @@ window.SkinMarketAdmin = (() => {
         if (!confirm('Изменить состояние рынка?')) return;
         await post('pause', {operationKey: crypto.randomUUID(), paused: !Number(data.control.paused)}); await overview();
       }));
-      dump(body, 'Резервы заявок', data.reserves); dump(body, 'Оборот и комиссии', data.totals); dump(body, 'Фоновые снятия предложений', data.jobs);
+      dump(body, 'Оборот и комиссии'+(!data.totals.length?' · тестовый пример':''), data.totals.length?data.totals:[{asset:'PF',trades:12,turnover:'150000',fees:'7500'}]);
+      dump(body, 'Фоновые снятия предложений'+(!data.jobs.length?' · тестовый пример':''), data.jobs.length?data.jobs:examples.jobs);
     }
     async function table(view, before) {
-      const data = await request('skins/market/' + view + (before ? '?before=' + before : ''));
+      let data = await request('skins/market/' + view + (before ? '?before=' + before : ''));
       body.replaceChildren();
+      const demonstration=!before&&!data.length&&examples[view];
+      if(demonstration){data=examples[view];body.append(node('p','Тестовый пример оформления. Реальных операций и ограничений здесь нет.','logs-cell-sub'));}
       for (const row of data) {
         const card = node('article', '', 'tech-card glass-card');
         card.append(node('h3', (view === 'restrictions' ? 'Ограничения игрока ' : 'Запись №') + (row.name || row.id || row.player_id)), node('p', value(row)));
         card.style.whiteSpace = 'pre-wrap';
-        if (view === 'trades') card.append(act('Открыть сделку', () => tradeDetail(row.id)));
+        if(demonstration)card.append(act('Посмотреть пример',()=>{const panel=TechDetail.open('Тестовый пример');dump(panel,'Пример записи',row);}));
+        else if (view === 'trades') card.append(act('Открыть сделку', () => tradeDetail(row.id)));
         else if (view === 'appeals') card.append(act('Разобрать обращение', () => appealDetail(row)));
         else card.append(act('Подробности', () => {const panel = TechDetail.open('Подробности записи'); dump(panel, 'Сведения', row);}));
         body.append(card);
@@ -114,6 +126,7 @@ window.SkinMarketAdmin = (() => {
     async function audit(before) {
       const query = new URLSearchParams(); if (before) query.set('before', before);
       const data = await request('skins/audit?' + query); body.replaceChildren();
+      if(!data.length&&!before){body.append(node('p','Тестовый пример журнала. Реального события не было.','logs-cell-sub'));data.push({id:'Пример',action:'offer_create',entity_type:'offer',entity_id:'Пример объявления',ts:Date.now(),details:JSON.stringify({asset:'PF',price:'15000'})});}
       const filters = node('div', '', 'logs-row'), entity = node('select', '', 'input'), id = input(filters, 'Номер объекта');
       for (const [code, title] of [['','Все объекты'],['trade','Сделки'],['instance','Экземпляры'],['offer','Предложения'],['skin','Шаблоны'],['player','Игроки'],['appeal','Обращения'],['rarity','Редкости']]) {const option = node('option', title); option.value = code; entity.append(option);} filters.prepend(entity);
       filters.append(act('Найти', async () => {

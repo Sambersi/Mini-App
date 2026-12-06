@@ -33,6 +33,17 @@ const bid=await sql.execute("INSERT INTO skin_market_offers(owner_id,side,skin_i
 await sql.execute("UPDATE wallets SET balance=balance-200 WHERE player_id='98004' AND asset='PF' AND bucket='main'");const balance=await one("SELECT balance FROM wallets WHERE player_id='98004' AND asset='PF' AND bucket='main'");
 await assert.rejects(api.prepareSkinMarketQuote('98003',{action:'accept',offerId:String(bid[0].insertId),instanceId:third.instanceId}),{code:'BUY_ORDERS_DISABLED'});
 await api.runSkinMarketCleanup();assert.equal((await one('SELECT state FROM skin_market_offers WHERE id=?',[bid[0].insertId])).state,'cancelled');assert.equal(BigInt((await one("SELECT balance FROM wallets WHERE player_id='98004' AND asset='PF' AND bucket='main'")).balance),BigInt(balance.balance)+200n);
+const last=await mint();const active=await submit('98003',{action:'create',side:'sell',skinId:type.id,instanceId:last.instanceId,asset:'PF',price:'100'});
+const preview=await api.previewSkinDeletion('98001',type.id);assert.equal(Number(preview.copies),4);
+await assert.rejects(api.previewSkinDeletion('98003',type.id),{code:'FORBIDDEN'});
+const deletion=admin({skinId:type.id,revision:preview.revision,copies:preview.copies,confirmed:true,confirmAll:false});
+await assert.rejects(api.deleteSkinTemplate('98001',deletion),{code:'CONFIRMATION_INVALID'});
+await assert.rejects(api.deleteSkinTemplate('98001',admin({...deletion,copies:0,confirmAll:true})),{code:'REVISION_CHANGED'});
+deletion.confirmAll=true;const removed=await api.deleteSkinTemplate('98001',deletion);assert.equal(removed.copies,4);assert.deepEqual(await api.deleteSkinTemplate('98001',deletion),removed);
+assert.equal(await one('SELECT id FROM skins WHERE id=?',[type.id]),undefined);
+assert.equal(String((await one("SELECT COUNT(*) AS total FROM user_skins WHERE skin_id=? AND state<>'destroyed'",[type.id])).total),'0');
+assert.equal((await one('SELECT state FROM skin_market_offers WHERE id=?',[active.offerId])).state,'cancelled');
+console.log('SKIN_TEMPLATE_DELETION passed: permissions, second confirmation, stale count, all owners, listings, idempotency');
 console.log('SKIN_MARKET_SALES_ONLY passed: no bids, reservation, activation block, stale quotes, PF/DF fees, replay, seller history, cancellation and legacy refund');
 }finally{if(previous===undefined)delete process.env.ADMIN_IDS;else process.env.ADMIN_IDS=previous;}}
 module.exports={checkSkinMarket};

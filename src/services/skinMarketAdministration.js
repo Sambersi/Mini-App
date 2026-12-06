@@ -13,6 +13,31 @@ function createSkinMarketAdministration(runtime, {runTransaction, mutex, execute
     return execute(actor, 'market-admin:' + input.operationKey, input, work);
   };
   const api = {
+    async previewSkinDeletion(actor,id) {
+      authorizeSkinAdmin(actor);
+      const skin=await runtime.one('SELECT id,name,revision FROM skins WHERE id=?',[integer(id,{zero:false})]);
+      if(!skin)fail('SKIN_UNAVAILABLE');
+      const counts=await runtime.one("SELECT COUNT(*) AS copies,COUNT(DISTINCT user_id) AS owners FROM user_skins WHERE skin_id=? AND state<>'destroyed'",[skin.id]);
+      return {...skin,...counts};
+    },
+    async deleteSkinTemplate(actor,input) {
+      return adminAction(actor,input,async()=>{
+        const skin=await runtime.one('SELECT * FROM skins WHERE id=? FOR UPDATE',[integer(input.skinId,{zero:false})]);
+        if(!skin)fail('SKIN_UNAVAILABLE');
+        const copies=await runtime.many("SELECT * FROM user_skins WHERE skin_id=? AND state<>'destroyed' ORDER BY id FOR UPDATE",[skin.id]);
+        if(String(input.revision)!==String(skin.revision)||String(input.copies)!==String(copies.length))fail('REVISION_CHANGED');
+        if(input.confirmed!==true||(copies.length&&input.confirmAll!==true))fail('CONFIRMATION_INVALID');
+        const offers=await runtime.many("SELECT * FROM skin_market_offers WHERE skin_id=? AND state='open' ORDER BY id FOR UPDATE",[skin.id]);
+        for(const offer of offers)await cancel(offer,actor,'template_deleted','delete-type:'+input.operationKey);
+        await runtime.execute("UPDATE user_skins SET state='destroyed',destroyed_ms=?,reserved_by=NULL WHERE skin_id=? AND state<>'destroyed'",[now(),skin.id]);
+        await runtime.execute('UPDATE player_preferences p JOIN user_skins u ON u.id=p.selected_instance_id SET p.selected_instance_id=NULL WHERE u.skin_id=?',[skin.id]);
+        await runtime.execute('UPDATE player_preferences SET selected_skin_id=NULL,selected_instance_id=NULL WHERE selected_skin_id=?',[skin.id]);
+        for(const copy of copies)await skinAudit(connection(),{actor,action:'destroy',entity:'instance',id:copy.id,key:'delete-type:'+input.operationKey,details:{reason:'template_deleted',skinId:String(skin.id),playerId:copy.user_id,serial:copy.serial_number}});
+        await skinAudit(connection(),{actor,action:'type_delete',entity:'skin',id:skin.id,details:{template:skin,instances:copies.map(copy=>({id:String(copy.id),owner:copy.user_id,serial:copy.serial_number})),offers:offers.map(offer=>String(offer.id))}});
+        await runtime.execute('DELETE FROM skins WHERE id=?',[skin.id]);
+        return {success:true,copies:copies.length};
+      });
+    },
     runSkinAdminOperation: adminAction,
     async getSkinMarketTradeDetail(actor, id) {
       authorizeSkinAdmin(actor);

@@ -124,6 +124,9 @@
 .skin-type-form label { display: grid; gap: 6px; min-width: 0; }
 .skin-type-form input, .skin-type-form select, .skin-type-form textarea { width: 100%; min-width: 0; }
 .skin-type-form input[type="checkbox"] { width: auto; justify-self: start; }
+.skin-danger.btn-mini { margin-top:16px;background:#822f40;border:1px solid #f17c8d;color:#fff0f2;box-shadow:0 0 12px #e3445b22; }
+.skin-danger.btn-mini:hover { background:#a1394e; }
+.skin-market-body > button { margin-bottom:16px; }
 .mobile-screen[data-page="admin"] > .scroll-content > header { display: grid; grid-template-columns: 1fr auto; gap: 20px 12px; }
 .mobile-screen[data-page="admin"] > .scroll-content > header h1 { grid-column: 1 / -1; font-size: 26px; font-weight: 900; }
 #tech-nav-toggle { justify-self: end; }

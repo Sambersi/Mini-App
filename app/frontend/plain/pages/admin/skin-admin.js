@@ -95,6 +95,19 @@ window.SkinAdmin = (() => {
       const font = field('fontSize', 'Размер шрифта', layout.fontSize); font.type = 'number'; font.oninput = () => {layout.fontSize = Number(font.value); draw();};
       form.append(canvas);
       const save = node('button', 'Сохранить', 'btn-mini'); save.type = 'submit'; form.append(save); body.append(form);
+      if(skin.id){
+        const remove=action('Удалить шаблон скина',async()=>{
+          remove.disabled=true;
+          try{
+            const preview=await request('skins/catalog/'+skin.id+'/removal');
+            if(!confirm('Удалить шаблон «'+preview.name+'»? Он исчезнет из каталога, магазина и рынка.'))return;
+            if(Number(preview.copies)&&!confirm('Этот шаблон есть у '+preview.owners+' игроков ('+preview.copies+' экземпляров). Удалить его у ВСЕХ владельцев? Объявления будут сняты. Это действие необратимо.'))return;
+            await request('skins/catalog/'+skin.id+'/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationKey:crypto.randomUUID(),revision:preview.revision,copies:preview.copies,confirmed:true,confirmAll:Number(preview.copies)>0})});
+            TechDetail.close();await mount(target,{request,status,market});status('Шаблон удалён');
+          }catch{status('Не удалось удалить шаблон. Обновите данные и повторите подтверждение.');}finally{remove.disabled=false;}
+        });
+        remove.classList.add('skin-danger');form.append(remove);
+      }
       upload.onchange = async () => {
         const file = upload.files[0]; if (!file) return;
         if (file.size > 10 * 1024 * 1024) {status('Максимальный размер — 10 МБ'); return;}

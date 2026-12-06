@@ -211,6 +211,7 @@ function createSkinMarket(runtime, {runTransaction, now = Date.now}) {
       const offer = await runtime.one('SELECT * FROM skin_market_offers WHERE id=?', [integer(id, {zero: false})]);
       if (!offer) fail('OFFER_CLOSED');
       const skin = await runtime.one('SELECT * FROM skins WHERE id=?', [offer.skin_id]);
+      if(!skin)fail('OFFER_CLOSED');
       const owner = await runtime.one('SELECT numeric_id,display_name FROM players WHERE telegram_id=?', [offer.owner_id]);
       const sales = await runtime.one('SELECT COUNT(*) AS total FROM skin_market_trades WHERE seller_id=?', [offer.owner_id]);
       const instance = offer.instance_id ? await runtime.one('SELECT serial_number FROM user_skins WHERE id=?', [offer.instance_id]) : null;
