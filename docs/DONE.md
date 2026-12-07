@@ -113,3 +113,5 @@
 82. Добавил в тестовую Dream усиление свечения плашки по серии бонусов и лёгкие искры с третьего множителя.
 
 83. Granted the requested second administrator access to Mini App economy settings.
+
+84. Добавил короткую дрожь сцены и поддерживаемый Telegram haptic с третьего бонуса серии в тестовой Dream.

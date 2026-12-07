@@ -139,11 +139,15 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-test-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.variant==="test"&&document.querySelector(".dc-cell").hasAttribute("data-width")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-head h1").textContent'),'Дримка тест');
+  await browser.waitFor('document.querySelector(".dc-entry-loader").hidden');
+  await browser.evaluate('window.bonusTaps=0;window.Telegram={WebApp:{HapticFeedback:{impactOccurred:()=>bonusTaps++}}}');
   for(const [mult,tier]of [['1',0],['7',1],['49',2],['98',3],['686',3],['1',0]]){
     state.multiplier=mult;
     await browser.waitFor(`document.querySelector('.dc-mult').dataset.bonusTier==='${tier}'`);
+    if(mult!=='1')await browser.waitFor(`document.querySelector('.dc-mult').textContent.includes('×${mult}')`);
     assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-mult"),"::before").content!=="none"'),tier===3);
   }
+  assert.equal(await browser.evaluate('bonusTaps'),2,'third and fourth bonus trigger once each');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-message")).display'),'none');
   state.lastResult={roundId:state.roundId,stake:'2000',payout:'0',finished:Date.now()};
   // A new tracked result is displayed over the stationary center, never in the controls.

@@ -1,5 +1,13 @@
 # Текущее состояние myBot
 
+## «Дримка тест» — дрожь с третьего бонуса, 7 декабря 2026
+
+- При новом завершённом бонусе начиная с третьего в серии игровая сцена кратко дрожит (0,3 с, смещение максимум 2px); в Telegram вызывается лёгкий HapticFeedback при поддержке клиента. Срабатывание по увеличению уже публичного серверного multiplier в том же раунде, tier>=3. Шансы/результат/дедлайн не менялись.
+- Первый снимок, повторный вход с загрузчиком, одинаковые повторные GET, новый раунд и скрытая вкладка не вызывают догоняющего отклика. При reduced-motion дрожь и haptic отключены. Выход очищает эффект и его таймер; обычная Dream без эффекта. Предыдущее усиление плашки и искры сохраняются.
+- Проверка: node --test tests/dream-frontend.test.cjs — 1/1; последовательность 1→7→49→98→686→1, только 98 и 686 дали по одному haptic-вызову в mock SDK, остальные UI-сценарии проходят. Физический haptic в Telegram на устройстве вручную не проверен. Кэш play.js/CSS — shake31.
+- Следующий шаг выпуска — commit/push/restart, HEAD/mysql и ресурсы, затем пользовательский прогон серии. Локальные bot.js и migration/MANUAL_TESTS.md исключаются из коммита.
+
+
 ## Economy settings access, 2026-12-06
 
 - Granted the requested second configured admin access to bonus wheel settings, Dream odds and wallet limits. Shared server permission covers overview and read/write routes and services. Other users remain restricted; ADMIN_IDS membership is required.

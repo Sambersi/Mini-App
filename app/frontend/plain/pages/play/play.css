@@ -154,3 +154,7 @@
 @keyframes dc-bonus-streak{50%{box-shadow:0 0 23px #ffcf60b0,inset 0 0 8px #ffe4a55c}}
 @keyframes dc-bonus-ember{0%,100%{opacity:0;transform:translate(0,0) scale(.5)}20%{opacity:.7}85%{opacity:0;transform:translate(6px,-27px) scale(.2)}}
 @media(prefers-reduced-motion:reduce){#dream[data-variant=test] .dc-mult[data-bonus-tier]{transition:none;animation:none}#dream[data-variant=test] .dc-mult[data-bonus-tier]::before,#dream[data-variant=test] .dc-mult[data-bonus-tier]::after{display:none;animation:none}}
+
+#dream[data-variant=test].dc-bonus-shake>.dc-inner{animation:dc-bonus-shake .3s ease-out}
+@keyframes dc-bonus-shake{0%,100%{transform:translate(0,0)}15%{transform:translate(-2px,1px)}35%{transform:translate(2px,-1px)}55%{transform:translate(-1px,-1px)}75%{transform:translate(1px,0)}}
+@media(prefers-reduced-motion:reduce){#dream[data-variant=test].dc-bonus-shake>.dc-inner{animation:none}}
