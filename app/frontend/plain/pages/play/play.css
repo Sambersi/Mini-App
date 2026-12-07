@@ -171,3 +171,5 @@
 #dream .dc-sector,#dream .dc-sector.has-bet,#dream .dc-sector[aria-pressed=true]{background:color-mix(in srgb,var(--dc) 9%,#211b29);border:1px solid color-mix(in srgb,var(--dc) 30%,#63576e);box-shadow:none;outline:none;backdrop-filter:none}
 #dream .dc-sector strong{color:color-mix(in srgb,var(--dc) 55%,#ded7e4);text-shadow:none;filter:none}
 #dream .dc-sector.has-bet{background:color-mix(in srgb,var(--dc) 18%,#211b29);border-color:color-mix(in srgb,var(--dc) 65%,#81758b)}
+#dream,#dream *{-webkit-tap-highlight-color:transparent}
+#dream button:focus-visible,#dream .dc-sector:focus-visible{outline:2px solid #e1c4ef;outline-offset:2px}
