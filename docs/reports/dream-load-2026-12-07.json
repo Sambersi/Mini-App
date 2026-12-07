@@ -1,0 +1,341 @@
+{
+  "generatedAt": "2026-12-07T19:33:13.884Z",
+  "commit": "28ea4cd60a0535491ee1369ef0c9c4bb2d107ec8",
+  "environment": {
+    "platform": "win32",
+    "node": "v22.14.0",
+    "logicalCpus": 4,
+    "ramGB": 16,
+    "loopback": true,
+    "poolSize": 2,
+    "queueLimit": 20,
+    "clientAndServerShareProcess": true,
+    "productionCpuLimitEmulated": false,
+    "mariaDB": "10.5.29-MariaDB"
+  },
+  "secondsPerProfile": 30,
+  "profiles": [
+    {
+      "name": "players-10",
+      "elapsedSeconds": 31.15,
+      "requests": {
+        "state": {
+          "latencyMs": {
+            "count": 361,
+            "p50": 5.82,
+            "p95": 16.35,
+            "p99": 25.29,
+            "max": 49.03
+          },
+          "statuses": {
+            "200": 361
+          },
+          "errors": {}
+        },
+        "feed": {
+          "latencyMs": {
+            "count": 103,
+            "p50": 5.28,
+            "p95": 15.14,
+            "p99": 61.97,
+            "max": 63.05
+          },
+          "statuses": {
+            "200": 103
+          },
+          "errors": {}
+        },
+        "bet": {
+          "latencyMs": {
+            "count": 40,
+            "p50": 10.2,
+            "p95": 32,
+            "p99": 33.45,
+            "max": 33.45
+          },
+          "statuses": {
+            "200": 40
+          },
+          "errors": {}
+        },
+        "live-feed": {
+          "latencyMs": {
+            "count": 165,
+            "p50": 5.28,
+            "p95": 9.14,
+            "p99": 19.84,
+            "max": 45.81
+          },
+          "statuses": {
+            "200": 165
+          },
+          "errors": {}
+        }
+      },
+      "poolWaitMs": {
+        "count": 516,
+        "p50": 0.05,
+        "p95": 6.58,
+        "p99": 16.89,
+        "max": 20.74
+      },
+      "dbErrors": {},
+      "tickErrors": {},
+      "tickMs": {
+        "count": 115,
+        "p50": 1.74,
+        "p95": 4.81,
+        "p99": 8.68,
+        "max": 43.78
+      },
+      "maxPoolQueue": 6,
+      "maxNodeRssMB": 87,
+      "eventLoopMs": {
+        "p95": 32.03,
+        "max": 35.78
+      },
+      "combinedNodeCpuCores": 0.09
+    },
+    {
+      "name": "players-50",
+      "elapsedSeconds": 31.18,
+      "requests": {
+        "state": {
+          "latencyMs": {
+            "count": 1804,
+            "p50": 11.7,
+            "p95": 81.1,
+            "p99": 176,
+            "max": 203.02
+          },
+          "statuses": {
+            "200": 1681,
+            "503": 123
+          },
+          "errors": {
+            "UNAVAILABLE": 123
+          }
+        },
+        "feed": {
+          "latencyMs": {
+            "count": 505,
+            "p50": 19.78,
+            "p95": 187.53,
+            "p99": 206.22,
+            "max": 310.54
+          },
+          "statuses": {
+            "200": 501,
+            "503": 4
+          },
+          "errors": {
+            "UNAVAILABLE": 4
+          }
+        },
+        "bet": {
+          "latencyMs": {
+            "count": 213,
+            "p50": 14.41,
+            "p95": 75.17,
+            "p99": 128.9,
+            "max": 131.86
+          },
+          "statuses": {
+            "200": 200,
+            "503": 13
+          },
+          "errors": {
+            "UNAVAILABLE": 13
+          }
+        },
+        "live-feed": {
+          "latencyMs": {
+            "count": 819,
+            "p50": 11.2,
+            "p95": 133.92,
+            "p99": 198.19,
+            "max": 272.08
+          },
+          "statuses": {
+            "200": 793,
+            "503": 26
+          },
+          "errors": {
+            "UNAVAILABLE": 26
+          }
+        }
+      },
+      "poolWaitMs": {
+        "count": 1994,
+        "p50": 0.92,
+        "p95": 69.61,
+        "p99": 119.78,
+        "max": 186.04
+      },
+      "dbErrors": {
+        "DB_POOL_QUEUE_FULL": 171
+      },
+      "tickErrors": {
+        "DB_POOL_QUEUE_FULL": 5
+      },
+      "tickMs": {
+        "count": 118,
+        "p50": 2.08,
+        "p95": 43.6,
+        "p99": 80.24,
+        "max": 190.36
+      },
+      "maxPoolQueue": 20,
+      "maxNodeRssMB": 97,
+      "eventLoopMs": {
+        "p95": 32.05,
+        "max": 35.75
+      },
+      "combinedNodeCpuCores": 0.35
+    },
+    {
+      "name": "players-100",
+      "elapsedSeconds": 31.29,
+      "requests": {
+        "state": {
+          "latencyMs": {
+            "count": 3305,
+            "p50": 16.45,
+            "p95": 70.11,
+            "p99": 101.05,
+            "max": 363.53
+          },
+          "statuses": {
+            "200": 2758,
+            "503": 547
+          },
+          "errors": {
+            "UNAVAILABLE": 547
+          }
+        },
+        "feed": {
+          "latencyMs": {
+            "count": 963,
+            "p50": 73.16,
+            "p95": 165.39,
+            "p99": 192.56,
+            "max": 522.11
+          },
+          "statuses": {
+            "200": 946,
+            "503": 17
+          },
+          "errors": {
+            "UNAVAILABLE": 17
+          }
+        },
+        "bet": {
+          "latencyMs": {
+            "count": 456,
+            "p50": 49.11,
+            "p95": 79.23,
+            "p99": 101.74,
+            "max": 106.04
+          },
+          "statuses": {
+            "200": 397,
+            "503": 59
+          },
+          "errors": {
+            "UNAVAILABLE": 59
+          }
+        },
+        "live-feed": {
+          "latencyMs": {
+            "count": 1574,
+            "p50": 62.52,
+            "p95": 176,
+            "p99": 214.34,
+            "max": 298.18
+          },
+          "statuses": {
+            "200": 1303,
+            "503": 271
+          },
+          "errors": {
+            "UNAVAILABLE": 271
+          }
+        }
+      },
+      "poolWaitMs": {
+        "count": 3261,
+        "p50": 20.06,
+        "p95": 63.75,
+        "p99": 92.45,
+        "max": 351.63
+      },
+      "dbErrors": {
+        "DB_POOL_QUEUE_FULL": 906
+      },
+      "tickErrors": {
+        "DB_POOL_QUEUE_FULL": 12
+      },
+      "tickMs": {
+        "count": 118,
+        "p50": 13.36,
+        "p95": 55.21,
+        "p99": 63.05,
+        "max": 350.41
+      },
+      "maxPoolQueue": 20,
+      "maxNodeRssMB": 153,
+      "eventLoopMs": {
+        "p95": 31.69,
+        "max": 35.78
+      },
+      "combinedNodeCpuCores": 0.55
+    }
+  ],
+  "burst": {
+    "players": 100,
+    "elapsedMs": 681.23,
+    "requests": {
+      "first-wave": {
+        "latencyMs": {
+          "count": 100,
+          "p50": 109.53,
+          "p95": 182.8,
+          "p99": 195.19,
+          "max": 197.73
+        },
+        "statuses": {
+          "200": 22,
+          "503": 78
+        },
+        "errors": {
+          "UNAVAILABLE": 78
+        }
+      },
+      "same-id-retry": {
+        "latencyMs": {
+          "count": 100,
+          "p50": 4.42,
+          "p95": 6.67,
+          "p99": 9.17,
+          "max": 40.47
+        },
+        "statuses": {
+          "200": 100
+        },
+        "errors": {}
+      }
+    },
+    "dbErrors": {
+      "DB_POOL_QUEUE_FULL": 78
+    },
+    "uniqueBets": 100
+  },
+  "integrity": {
+    "allBetsSettled": true,
+    "payoutsCorrect": true,
+    "walletLedgerMatches": true,
+    "uniqueOperations": true,
+    "totalBets": 737
+  },
+  "harnessSha256": "68d31e79ee8e31a51907547d825d561ecb18880b3d47ef6c9adfaa7c9c1bb155"
+}
