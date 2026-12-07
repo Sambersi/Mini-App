@@ -4,7 +4,7 @@ const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('suggested stake uses five percent and the balance decade step',()=>{
  const window={};vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-ui.js','utf8'),{window});
  for(const [balance,stake]of [['0','100'],['2000','100'],['10000','500'],['100000','5000'],['999999','45000'],['1000000','50000'],['1283643','50000'],['9999999','450000'],['10000000','500000'],['200000000','500000']])assert.equal(window.DreamUI.suggestedStake(balance),stake,balance);
- for(const [n,formatted]of [['999','999'],['1000','1к'],['1250','1.25к'],['9000','9к'],['9450','9к'],['9500','10к'],['1000000','1000к']])assert.equal(window.DreamUI.compactStake(n),formatted);
+ for(const [n,formatted]of [['999','999'],['1000','1к'],['1250','1.25к'],['9000','9к'],['9450','9к'],['9500','10к'],['999499','999к'],['999500','1кк'],['1000000','1кк'],['1250000','1.25кк'],['1000000000','1ккк'],['9223372036854775807','9кккккк']])assert.equal(window.DreamUI.compactStake(n),formatted);
  for(const [mult,tier]of [['1',0],['2',1],['7',1],['4',2],['14',2],['49',2],['8',3],['98',3],['343',3],['2401',3]])assert.equal(window.DreamUI.bonusTier(mult),tier);
  for(const [balance,step]of [['10000',500n],['100000',5000n],['999999',5000n],['1000000',50000n],['1283643',50000n],['10000000',500000n]])assert.equal(window.DreamUI.stakeStep(balance),step);
 });

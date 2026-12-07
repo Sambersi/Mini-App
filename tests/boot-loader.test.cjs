@@ -21,6 +21,9 @@ test('loader holds the complete screen until delayed data and retried image deco
   const {state,url}=await fixture(t),browser=await openBrowser();t.after(()=>browser.close());
   await browser.navigate(url+'/fixture');
   await browser.waitFor('!!document.getElementById("fbot-loader")');
+  assert.equal(await browser.evaluate('document.querySelector("#fbot-loader video").poster.endsWith("/media/loader-poster.jpg")'),true);
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#fbot-loader")).backgroundColor'),'rgb(23, 23, 23)');
+  assert.match(await browser.evaluate('getComputedStyle(document.querySelector("#fbot-loader video")).maskImage'),/radial-gradient/);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".mobile-screen")).visibility'),'hidden');
   await browser.evaluate('fetch("/api/fixture",{method:"POST"}).then(()=>true)');assert.equal(state.posts,1);
   await browser.waitFor('document.getElementById("fbot-loader").hidden',15000);

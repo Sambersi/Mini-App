@@ -14,6 +14,9 @@ test('Dream entry waits for data and decoded character on mobile and desktop, an
     await b.navigate(url);await b.waitFor('document.querySelector("#dream")');
     await b.evaluate('document.querySelector("#dream-open").click()');
     assert.equal(await b.evaluate('document.querySelector(".dc-entry-loader").hidden'),false);
+    assert.equal(await b.evaluate('document.querySelector(".dc-entry-loader video").poster.endsWith("/media/loader-poster.jpg")'),true);
+    assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-entry-loader")).backgroundColor'),'rgb(23, 23, 23)');
+    assert.match(await b.evaluate('getComputedStyle(document.querySelector(".dc-entry-loader video")).maskImage'),/radial-gradient/);
     assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-hub")).backgroundColor'),'rgb(0, 0, 0)');
     assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-hub img")).visibility'),'hidden');
     assert.equal(await b.evaluate('document.querySelector(".dc-hub img").src.includes("dream-logo.png")'),false);
