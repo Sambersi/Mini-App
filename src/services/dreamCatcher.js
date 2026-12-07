@@ -131,7 +131,7 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   const where=[],args=[];
   if(filter==='current')where.push("b.round_id=(SELECT round_id FROM dream_state WHERE id=1) AND r.status='active'");
   if(filter==='mine'){where.push('b.player_id=?');args.push(String(playerId));}
-  if(filter==='wins')where.push('b.settled=1 AND b.sector=r.result_sector');
+  if(filter==='wins'){where.push('b.player_id=? AND b.settled=1 AND b.sector=r.result_sector');args.push(String(playerId));}
   if(before!==null){where.push('b.id<?');args.push(before);}
   const rows=await runtime.many('SELECT b.id,b.player_id,b.round_id,b.sector,b.amount,b.settled,b.payout,b.burned,r.result_sector,r.started_ms,p.display_name,p.numeric_id FROM dream_bets b JOIN dream_rounds r ON r.id=b.round_id LEFT JOIN players p ON p.telegram_id=b.player_id'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY b.id DESC LIMIT 31',args);
   const roundIds=[...new Set(rows.slice(0,30).map(b=>b.round_id))],bonuses=new Map();

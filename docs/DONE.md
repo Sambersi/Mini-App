@@ -115,3 +115,5 @@
 83. Granted the requested second administrator access to Mini App economy settings.
 
 84. Добавил короткую дрожь сцены и поддерживаемый Telegram haptic с третьего бонуса серии в тестовой Dream.
+
+85. Оставил в Dream три вкладки и сделал «Мои выигрыши» персональным серверным фильтром без отдельной вкладки «Мои».
