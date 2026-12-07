@@ -239,7 +239,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-matte-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.theme==="matte"&&document.querySelector(".dc-entry-loader").hidden');
   assert.deepEqual(await browser.evaluate('[".dc-stage",".dc-wheel",".dc-sectors",".dc-controls"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})'),beforeTheme);
-  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(116, 31, 118)');
+  assert.match(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),/dc-matte-color-5/);
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-sector-edge")).stroke'),'rgb(5, 5, 6)');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dc-matte-color-5 stop:nth-child(2)")).stopColor'),'rgb(116, 31, 118)');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).backgroundColor'),'rgb(9, 8, 14)');
   assert.equal(calls.length,beforeCalls,'visual theme switch never submits a bet');
   await browser.screenshot(path.resolve('temp/dream-matte-mobile.png'));

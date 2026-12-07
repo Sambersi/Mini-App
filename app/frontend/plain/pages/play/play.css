@@ -192,3 +192,5 @@
 .dc-result-center>.dc-result-mult-label{font-size:16px}
 @media(prefers-reduced-motion:reduce){.dc-sector-result,.dc-result-shade{transition:none}}
 .dc-matte-grain,.dc-matte-surface{display:none}
+
+.dc-matte-pill-shadow,.dc-matte-metal-grain{display:none}
