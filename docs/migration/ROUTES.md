@@ -435,3 +435,5 @@
 7 декабря: Dream Catcher открывается одной карточкой #dream-open. Современное колесо обслуживает dream-wheel-main.js. GET /api/v2/dream/state возвращает repeatCost для предыдущего завершённого раунда. POST /api/v2/dream/bets принимает прежнюю одиночную ставку либо mode=repeat/double с roundId, expectedBets и attempt. Сервер берёт набор из ставок авторизованного игрока. При изменении набора или отсутствии ставок для повтора отвечает 409.
 
 7 декабря: GET /api/v2/dream/state добавляет lastProof.finished — существующий finished_ms завершённого раунда. Композиция dream-sector-result.js использует lastProof.spins для финального сектора и время завершения для четырёхсекундного показа. Соседи берутся из физического DreamWheel.layout. Новых маршрутов и миграций нет.
+
+7 декабря: «Играть» → #dream-matte-open открывает Dream Matte через общий play.js, data-theme=matte и dream-matte.css. #dream-open выбирает исходное оформление. Обе карточки используют существующий /api/v2/dream/*, общий раунд, кошелёк и ставки.

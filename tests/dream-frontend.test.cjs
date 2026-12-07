@@ -16,7 +16,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  try{
   await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");
   await browser.waitFor('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');
-  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),5);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),6);
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),4);
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon button,.game-card--soon a").length'),0);
   for(const [width,height] of [[320,568],[430,900]]){
@@ -234,6 +234,18 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector("#dc-repeat").click()');
   await browser.waitFor('!sessionStorage.getItem("dream-pending")');
   assert.equal(calls[5].mode,'double');assert.equal(calls[5].expectedBets,1);
+  const beforeTheme=await browser.evaluate('[".dc-stage",".dc-wheel",".dc-sectors",".dc-controls"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})');
+  const beforeCalls=calls.length;
+  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-matte-open").click()');
+  await browser.waitFor('document.querySelector("#dream").dataset.theme==="matte"&&document.querySelector(".dc-entry-loader").hidden');
+  assert.deepEqual(await browser.evaluate('[".dc-stage",".dc-wheel",".dc-sectors",".dc-controls"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})'),beforeTheme);
+  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(116, 31, 118)');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).backgroundColor'),'rgb(9, 8, 14)');
+  assert.equal(calls.length,beforeCalls,'visual theme switch never submits a bet');
+  await browser.screenshot(path.resolve('temp/dream-matte-mobile.png'));
+  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
+  await browser.waitFor('document.querySelector("#dream").dataset.theme==="classic"&&document.querySelector(".dc-entry-loader").hidden');
+  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(154, 32, 207)');
   state.balance='99';await browser.waitFor('document.querySelector("#dc-repeat").disabled&&document.querySelector(".dc-sector").disabled');
  }catch(e){console.log(await browser.evaluate('document.body.innerText'));console.log(JSON.stringify(browser.events.filter(x=>x.method==="Runtime.exceptionThrown")));throw e;}finally{await browser.close();await new Promise(r=>server.close(r));}
 });

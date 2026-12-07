@@ -54,7 +54,7 @@
         const label=String(slot.value).replace('m','')+'x';
         group.dataset.index=String(slot.index);
         group.dataset.value=String(slot.value);
-        group.style.setProperty('--result-color',wheelView.color(slot.value));
+        group.style.setProperty('--result-color',wheelView.color(slot.value,stage.closest('#dream')?.dataset.theme));
         group.querySelector('text').textContent=label;
         group.querySelector('.dc-result-mult-label').textContent=bonus?'MULT':'';
       }

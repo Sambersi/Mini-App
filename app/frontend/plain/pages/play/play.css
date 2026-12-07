@@ -191,3 +191,4 @@
 .dc-sector-result .dc-result-mult-label{font-size:12px;letter-spacing:.4px;fill:#e8d5a7;stroke:none}
 .dc-result-center>.dc-result-mult-label{font-size:16px}
 @media(prefers-reduced-motion:reduce){.dc-sector-result,.dc-result-shade{transition:none}}
+.dc-matte-grain,.dc-matte-surface{display:none}
