@@ -28,6 +28,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-sector').disabled");
   await browser.waitFor('document.querySelector(".dc-character").classList.contains("is-ready")');
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector").length'),6);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll("#dream button,#dream button *")].every(node=>getComputedStyle(node).userSelect==="none"&&getComputedStyle(node).webkitTapHighlightColor==="rgba(0, 0, 0, 0)")'),true,'buttons and captions suppress native touch and text selection highlights');
+  assert.notEqual(await browser.evaluate('getComputedStyle(document.querySelector("#dc-amount")).userSelect'),'none','stake field stays selectable');
   assert.equal(await browser.evaluate('document.querySelector("#dc-amount").value.replace(/\\s/g,"")'),'50000');
   await browser.evaluate('document.querySelector("[data-change=plus]").click()');
   assert.equal(await browser.evaluate('document.querySelector("#dc-amount").value.replace(/\\s/g,"")'),'100000');
@@ -94,6 +96,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.deepEqual(await browser.evaluate('DreamCharacter.sample({phase:"SPINNING"},0,0)'),{clip:'stow',time:0});
   state.phase='SPINNING';state.spinId='2';state.fromAngle=0;state.toAngle=1920;state.deadline=Date.now()+8000;
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-wheel").classList.contains("is-spinning")'),true);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-rim-lights circle")].every(node=>getComputedStyle(node).animationName==="none")'),true,'decorative bulbs pause while the disc spins');
   await browser.waitFor('document.querySelector(".dc-character").dataset.clip==="idle"');
   await browser.waitFor('Math.abs(parseFloat(document.querySelector(".dc-pointer").style.transform.slice(7)))>0.1',3000);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector-wall").length'),54);
@@ -191,11 +195,11 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   }
   state.phase='SPINNING';state.spinId='test-spin';state.deadline=Date.now()+8000;
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),241);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getKeyframes().length'),481);
   assert.equal(await browser.evaluate('document.querySelector(".dc-disc").getAnimations()[0].effect.getTiming().easing'),'linear');
   await browser.waitFor('Math.abs(parseFloat(document.querySelector(".dc-pointer").style.transform.slice(7)))>0.1',4000);
   const slowTravel=await browser.evaluate('(()=>{const disc=document.querySelector(".dc-disc"),a=disc.getAnimations()[0],angle=()=>{const m=new DOMMatrix(getComputedStyle(disc).transform);return Math.atan2(m.b,m.a)*180/Math.PI};a.pause();a.currentTime=4000;const start=angle();a.currentTime=8000;return (angle()-start+360)%360})()');
-  assert.ok(slowTravel>=210&&slowTravel<=300,'actual browser animation covers more than half a turn in its last four seconds');
+  assert.ok(slowTravel>=90&&slowTravel<=130,'actual browser animation has a long slow final four seconds');
   await browser.screenshot(path.resolve('temp/dream-test-wheel.png'));
   state.phase='SETTLEMENT';
   await browser.waitFor('document.querySelector(".dc-disc.is-result .dc-cell.is-winner")');

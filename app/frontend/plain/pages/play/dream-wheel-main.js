@@ -17,16 +17,31 @@
   function angles(s,sectors=mountedSectors){
     const cells=layout(sectors),mapped=angle=>{const index=((Math.round(-Number(angle)/(360/54))%54)+54)%54;return (360-cells.find(c=>c.index===index).angle)%360;};
     const from=mapped(s.fromAngle),target=mapped(s.toAngle),seed=visualSeed(s);
-    return {from,to:from+(5+seed%3)*360+(target-from+360)%360,slowDegrees:210+(seed>>>8)%91};
+    return {from,to:from+(3+seed%2)*360+(target-from+360)%360,slowDegrees:150+(seed>>>8)%61};
   }
-  // Two seconds accelerating, six braking, including four slow seconds.
+  // 1.2 seconds accelerating, 1.8 seconds easing into a five-second slow finish.
   function position(seconds,distance,slowDegrees){
-    const low=slowDegrees/2,peak=(distance-3*low)/2,t=Math.max(0,Math.min(8,seconds));
-    if(t<=2)return peak/2*(t-2/Math.PI*Math.sin(Math.PI*t/2));
-    if(t<=4){const u=t-2;return peak+low*u+(peak-low)/2*(u+2/Math.PI*Math.sin(Math.PI*u/2));}
-    const u=t-4;return 2*peak+low+low/2*(u+4/Math.PI*Math.sin(Math.PI*u/4));
+    const low=slowDegrees/2.5;
+    const peak=(distance-3.4*low)/1.5;
+    const t=Math.max(0,Math.min(8,seconds));
+    if(t<=1.2){
+      return peak/2*(t-1.2/Math.PI*Math.sin(Math.PI*t/1.2));
+    }
+    if(t<=3){
+      const u=t-1.2;
+      return .6*peak+low*u+(peak-low)/2*(u+1.8/Math.PI*Math.sin(Math.PI*u/1.8));
+    }
+    const u=t-3;
+    return 1.5*peak+.9*low+low/2*(u+5/Math.PI*Math.sin(Math.PI*u/5));
   }
-  function motion(s){const a=angles(s);return {duration:8000,easing:'linear',keyframes:Array.from({length:241},(_,i)=>({offset:i/240,transform:'rotate('+(a.from+position(i/30,a.to-a.from,a.slowDegrees))+'deg)'}))};}
+  function motion(s){
+    const a=angles(s);
+    const keyframes=Array.from({length:481},(_,i)=>({
+      offset:i/480,
+      transform:'rotate('+(a.from+position(i/60,a.to-a.from,a.slowDegrees))+'deg)',
+    }));
+    return {duration:8000,easing:'linear',keyframes};
+  }
   const point = (angle, radius) => {
     const a = angle * Math.PI / 180;
     return [500 + radius * Math.sin(a), 500 - radius * Math.cos(a)];

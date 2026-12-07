@@ -16,16 +16,18 @@ test('Dream wheel keeps all numeric sectors equal and preserves bonus widths and
   assert.ok(Math.abs(((c.angle+angle)%360+360)%360)<1e-7||Math.abs(((c.angle+angle)%360+360)%360-360)<1e-7,'correct server result under pointer');
  }
 });
-test('test motion has extended braking time and a reproducible slow tail over half a turn',()=>{
+test('motion has continuous speed and a five-second slow finish',()=>{
  const wheel=renderer(),tails=new Set();
  for(let i=0;i<100;i++){
   const a=wheel.angles({roundId:'fixture',spinId:String(i),fromAngle:60,toAngle:280},sectors),distance=a.to-a.from;
   const pos=t=>wheel.position(t,distance,a.slowDegrees),velocity=t=>(pos(t+.0001)-pos(t-.0001))/.0002;
   assert.ok(Math.abs(pos(0))<1e-9);assert.ok(Math.abs(pos(8)-distance)<1e-8);
   assert.ok(velocity(0)<.1&&velocity(8)<.1);
-  for(let t=.2;t<1.8;t+=.2)assert.ok(velocity(t)<velocity(t+.1));
-  for(let t=2.2;t<7.8;t+=.2)assert.ok(velocity(t)>velocity(t+.1));
-  assert.ok(Math.abs(pos(8)-pos(4)-a.slowDegrees)<1e-7);assert.ok(a.slowDegrees>180);
+  for(let t=.2;t<1;t+=.2)assert.ok(velocity(t)<velocity(t+.1));
+  for(let t=1.4;t<7.8;t+=.2)assert.ok(velocity(t)>velocity(t+.1));
+  assert.ok(Math.abs(pos(8)-pos(3)-a.slowDegrees)<1e-7);assert.ok(a.slowDegrees>=150&&a.slowDegrees<=210);
+  for(const join of [1.2,3])assert.ok(Math.abs(velocity(join-.001)-velocity(join+.001))<.01);
+  assert.ok(pos(8)-pos(7)<3,'last second travels less than half a sector');
   tails.add(a.slowDegrees);assert.deepEqual(a,wheel.angles({roundId:'fixture',spinId:String(i),fromAngle:60,toAngle:280},sectors));
  }
  assert.ok(tails.size>20,'slow tail varies across spins');

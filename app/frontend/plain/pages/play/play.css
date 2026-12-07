@@ -172,4 +172,9 @@
 #dream .dc-sector strong{color:color-mix(in srgb,var(--dc) 55%,#ded7e4);text-shadow:none;filter:none}
 #dream .dc-sector.has-bet{background:color-mix(in srgb,var(--dc) 18%,#211b29);border-color:color-mix(in srgb,var(--dc) 65%,#81758b)}
 #dream,#dream *{-webkit-tap-highlight-color:transparent}
+#dream button,#dream button *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dream button::selection,#dream button *::selection{background:transparent;color:inherit}
 #dream button:focus-visible,#dream .dc-sector:focus-visible{outline:2px solid #e1c4ef;outline-offset:2px}
+#dream .dc-wheel.is-spinning{filter:none}
+#dream .dc-wheel.is-spinning .dc-rim-lights circle,#dream .dc-wheel.is-spinning .dc-hub{animation:none}
+#dream .dc-wheel.is-spinning .dc-rim-lights circle{filter:none}

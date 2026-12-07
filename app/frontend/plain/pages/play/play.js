@@ -93,7 +93,7 @@
    }
   }
  }
- let celebrated='',effectTimer=0,shakeTimer=0;
+ let celebrated='',effectTimer=0,shakeTimer=0,historySignature='';
  function shakeBonus(){if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');void root.offsetWidth;root.classList.add('dc-bonus-shake');shakeTimer=setTimeout(()=>root.classList.remove('dc-bonus-shake'),350);try{window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');}catch{}};
  function celebrate(s){
   if(root.hidden||!s.spinId||s.spinId==='0'||celebrated===s.spinId)return;
@@ -125,7 +125,10 @@
  for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-pressed',String(total>0n));b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent='Seed: '+s.lastProof.seed+'\nSHA-256: '+s.lastProof.hash;
- $('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).startsWith('m')?String(h.value).slice(1)+'x MULT':h.value+'x'+(BigInt(h.multiplier||1)>1n?' · ×'+h.multiplier:'');el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
+ const nextHistory=JSON.stringify(s.history);
+ if(nextHistory!==historySignature){historySignature=nextHistory;$('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',colors[h.value]);el.textContent=String(h.value).startsWith('m')?String(h.value).slice(1)+'x MULT':h.value+'x'+(BigInt(h.multiplier||1)>1n?' · ×'+h.multiplier:'');el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
+ }
+ $('.dc-wheel').classList.toggle('is-spinning',s.phase==='SPINNING');
  if(s.spinId!==lastSpin||s.phase!==lastPhase){
   stopFlapper();animation?.cancel();const disc=$('.dc-disc'),visual=wheelView.angles(s);
   if(s.phase==='SPINNING'){
