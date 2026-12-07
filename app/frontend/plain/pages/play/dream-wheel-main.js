@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const palette = {1:'#ad9a61', 2:'#5a759b', 5:'#896995', 10:'#587f70', 20:'#a47d61', 40:'#a46071', m2:'#a6aab1', m7:'#bda05e'};
+  const palette = {1:'#ffcf17', 2:'#0865ec', 5:'#9a20cf', 10:'#00ba58', 20:'#ff7b13', 40:'#ed244b', m2:'#cbd0d7', m7:'#ffd34c'};
   // Physical slots reference stable server sector IDs; existing round results stay valid.
   const order=[7,1,0,2,8,9,13,10,12,3,11,15,14,4,16,19,18,22,21,20,23,25,17,24,26,27,28,6,29,35,32,5,33,34,36,37,30,39,38,41,40,42,43,48,46,45,31,47,49,50,44,51,52,53];
   const sectorRadius=432,frameRadius=441,frameWidth=18;
@@ -67,13 +67,23 @@
 
   }
   function animateFlapper(wheel,animation,onTick=()=>{}){
-    const pin=wheel.querySelector('.dc-pointer'),slots=layout(mountedSectors);let raf=0,angle=0,velocity=0,last=0,lastBoundary=null;
+    const pin=wheel.querySelector('.dc-pointer'),slots=layout(mountedSectors);
+    const keyframes=animation.effect.getKeyframes();
+    const rotations=keyframes.map(frame=>Number(/rotate\(([-\d.]+)deg\)/.exec(frame.transform)?.[1]||0));
+    const duration=Number(animation.effect.getTiming().duration);
+    let raf=0,angle=0,velocity=0,last=0,lastBoundary=null;
     function tick(time){
       if(animation.playState==='idle'||animation.playState==='finished'){pin.style.transform='';return;}
       const dt=Math.min(2,(time-last)/16.667||1);last=time;
-      const matrix=getComputedStyle(wheel.querySelector('.dc-disc')).transform;
-      const m=/matrix\(([^)]+)\)/.exec(matrix);let target=0;
-      if(m){const v=m[1].split(',').map(Number),rotation=Math.atan2(v[1],v[0])*180/Math.PI,local=((-rotation-slots[0].start)%360+360)%360+slots[0].start,boundary=slots.findIndex(c=>local>=c.start&&local<c.end),d=Math.min(...slots.map(c=>Math.abs(((local-c.start+540)%360)-180)));if(lastBoundary!==null&&boundary!==lastBoundary)onTick();lastBoundary=boundary;if(d<1.1)target=-18*(1-d/1.1);}
+      const progress=Math.max(0,Math.min(rotations.length-1,Number(animation.currentTime)/duration*(rotations.length-1)));
+      const index=Math.min(rotations.length-2,Math.floor(progress));
+      const rotation=rotations[index]+(rotations[index+1]-rotations[index])*(progress-index);
+      const local=((-rotation-slots[0].start)%360+360)%360+slots[0].start;
+      const boundary=slots.findIndex(cell=>local>=cell.start&&local<cell.end);
+      const distance=Math.min(...slots.map(cell=>Math.abs(((local-cell.start+540)%360)-180)));
+      if(lastBoundary!==null&&boundary!==lastBoundary)onTick();
+      lastBoundary=boundary;
+      const target=distance<1.1?-18*(1-distance/1.1):0;
       velocity+=(target-angle)*.22*dt;velocity*=Math.pow(.65,dt);angle+=velocity*dt;pin.style.transform='rotate('+angle+'deg)';raf=requestAnimationFrame(tick);
     }
     raf=requestAnimationFrame(tick);return ()=>{cancelAnimationFrame(raf);pin.style.transform='';};

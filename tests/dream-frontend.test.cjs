@@ -56,6 +56,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-sector").disabled&&document.querySelector("#dc-title").textContent.includes("Множитель")');
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true);
   assert.equal(await browser.evaluate('document.querySelector("#dc-subtitle").textContent.includes("Тестовые шансы")'),true);
+  await browser.waitFor('document.querySelector(".dc-bet-chip strong").textContent.includes("70x")');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-player-total").textContent.includes("Сумма ставок")'),true);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-cell").length'),54);
   assert.deepEqual(await browser.evaluate('Array.from(document.querySelectorAll(".dc-cell")).sort((a,b)=>a.dataset.index-b.dataset.index).map(c=>c.dataset.value)'),state.sectors.map(String));
   assert.equal(await browser.evaluate('(()=>{const c=[...document.querySelectorAll(".dc-cell")];return c.every((v,i)=>v.dataset.value!==c[(i+1)%54].dataset.value)})()'),true);
@@ -118,7 +120,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('document.querySelector("[data-feed=mine]")'),null);
   await browser.evaluate('document.querySelector("[data-feed=all]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===3');
-  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-round-bonuses")].some(n=>n.textContent.includes("2x → 7x → 2x · итог ×28"))'),true);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-round-bonuses")].some(n=>n.textContent.includes("Множители ×28"))'),true);
   assert.equal(await browser.evaluate('document.querySelector("#dc-history").textContent.includes("2x MULT")'),true);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).scrollbarWidth'),'none');
   await browser.evaluate('document.querySelector(".dc-bets-panel").scrollIntoView()');
@@ -200,6 +202,12 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-spark").length'),12);
   assert.equal(await browser.evaluate('Number(document.querySelector(".dc-cell.is-winner").dataset.index)'),state.sectorIndex);
   await browser.screenshot(path.resolve('temp/dream-test-result-effects.png'));
+  state.phase='SPINNING';state.spinId='bonus-effect';state.sectorIndex=state.sectors.indexOf('m7');state.deadline=Date.now()+8000;
+  await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
+  state.phase='MULTIPLIER';state.multiplier='7';state.deadline=Date.now()+3500;
+  await browser.waitFor('document.querySelector(".dc-bonus-burst")');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-spark").length'),24);
+  await browser.screenshot(path.resolve('temp/dream-bonus-live34.png'));
   state.roundId='repeat-round';state.phase='WAITING';state.bets=[];state.repeatCost='125';state.balance='150';
   await browser.waitFor('!document.querySelector("#dc-repeat").disabled&&document.querySelector("#dc-repeat").textContent==="Повторить"');
   assert.equal(await browser.evaluate('(()=>{const n=document.querySelector("#dc-amount");n.value="12345";n.dispatchEvent(new Event("input"));return n.value;})()'),'150');
