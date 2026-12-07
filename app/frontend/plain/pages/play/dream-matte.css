@@ -176,3 +176,4 @@
 #dream[data-theme=matte] .dc-sector,#dream[data-theme=matte] .dc-actions button,#dream[data-theme=matte] .dc-amount button{background-blend-mode:soft-light,normal}
 #dream[data-theme=matte] .dc-stage:has(.dc-bonus-burst) .dc-mult{box-shadow:none}
 #dream[data-theme=matte] .dc-actions button{line-height:12px}
+#dream[data-theme=matte] .dc-live-bet{background:transparent;border-color:transparent;box-shadow:none;color:#d8cab3}#dream[data-theme=matte] .dc-entry-error{color:#d8cab3}
