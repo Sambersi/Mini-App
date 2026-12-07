@@ -66,10 +66,17 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   await runtime.execute("UPDATE dream_rounds SET status='finished',finished_ms=?,result_sector=?,multiplier=? WHERE id=?",[now(),SECTORS[s.sector_index],s.multiplier,s.round_id]);
   await runtime.execute("UPDATE dream_state SET phase='WAITING',round_id=?,deadline_ms=0,multiplier='1' WHERE id=1",[randomUUID()]);
  });}
- async function placeDreamBet(playerId,{roundId,sector,amount,attempt}){
+ async function previousRoundBets(playerId){
+  return runtime.many("SELECT sector,amount FROM dream_bets WHERE player_id=? AND settled=1 AND round_id=(SELECT id FROM dream_rounds WHERE status='finished' ORDER BY finished_ms DESC,id DESC LIMIT 1) ORDER BY id",[playerId]);
+ }
+ async function placeDreamBet(playerId,{roundId,sector,amount,attempt,mode,expectedBets}){
   playerId=String(playerId);
-  if(![1,2,5,10,20,40].includes(sector)||typeof amount!=='string'||!/^\d{3,6}$/.test(amount)||BigInt(amount)<100n||BigInt(amount)>500000n||typeof attempt!=='string'||! /^[a-f0-9-]{36}$/.test(attempt)||!(roundId===null||typeof roundId==='string'&&roundId.length===36))fail('DREAM_INVALID');
-  const key='dream_bet:'+playerId+':'+attempt,hash=createHash('sha256').update(JSON.stringify({roundId,sector,amount})).digest('hex');
+  const batch=mode!==undefined;
+  const selection=batch
+   ? ['repeat','double'].includes(mode)&&Number.isSafeInteger(expectedBets)&&(mode==='repeat'?expectedBets===0:expectedBets>0)
+   : [1,2,5,10,20,40].includes(sector)&&typeof amount==='string'&&/^\d{3,6}$/.test(amount)&&BigInt(amount)>=100n&&BigInt(amount)<=500000n;
+  if(!selection||typeof attempt!=='string'||! /^[a-f0-9-]{36}$/.test(attempt)||!(roundId===null||typeof roundId==='string'&&roundId.length===36))fail('DREAM_INVALID');
+  const key='dream_bet:'+playerId+':'+attempt,hash=createHash('sha256').update(JSON.stringify(batch?{roundId,mode,expectedBets}:{roundId,sector,amount})).digest('hex');
   return runTransaction(async connection=>{
    await runtime.execute('INSERT INTO wallet_operations(operation_key,request_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE operation_key=VALUES(operation_key)',[key,hash]);
    const receipt=await runtime.one('SELECT request_hash,result_json FROM wallet_operations WHERE operation_key=? FOR UPDATE',[key]);
@@ -80,7 +87,16 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
    if(!p||!p.registered||p.archived_at_ms!=null)fail('PLAYER_MISSING');
    const ban=await runtime.one('SELECT banned_until FROM player_bans WHERE player_id=? FOR UPDATE',[playerId]);
    if(ban&&(!Number(ban.banned_until)||Math.floor(now()/1000)<=Number(ban.banned_until)))fail('PLAYER_BANNED');
-   const wallet={playerId,asset:'PF',bucket:'main'},before=await lockWallet(connection,wallet),stake=BigInt(amount);if(before<stake)fail('INSUFFICIENT_FUNDS');
+   let bets=[{sector,amount}];
+   if(batch){
+    const active=await runtime.many('SELECT sector,amount FROM dream_bets WHERE round_id=? AND player_id=? AND settled=0 ORDER BY id FOR UPDATE',[s.round_id,playerId]);
+    if(active.length!==expectedBets)fail('DREAM_BETS_CHANGED');
+    bets=mode==='double'?active:await previousRoundBets(playerId);
+    if(!bets.length)fail('DREAM_NO_PREVIOUS_BETS');
+   }
+   const wallet={playerId,asset:'PF',bucket:'main'},before=await lockWallet(connection,wallet);
+   const stake=bets.reduce((total,bet)=>total+BigInt(bet.amount),0n);
+   if(before<stake)fail('INSUFFICIENT_FUNDS');
    const id=s.round_id || randomUUID();
    if(s.phase==='WAITING'){
     await ensureCommitment(id);
@@ -88,10 +104,17 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
     await runtime.execute("INSERT INTO dream_rounds(id,started_ms,status,odds_json,odds_version) VALUES (?,?,'active',?,?)",[id,now(),odds.enabled?JSON.stringify(odds.weights):null,odds.version]);
     await runtime.execute("UPDATE dream_state SET round_id=?,phase='BETTING',deadline_ms=?,multiplier='1' WHERE id=1",[id,now()+15000]);
    }
-   await saveWallet(connection,wallet,before-stake,-stake,key,'dream_bet');
-   await runtime.execute('INSERT INTO dream_bets(round_id,player_id,sector,amount,operation_key) VALUES (?,?,?,?,?)',[id,playerId,sector,amount,key]);
-   await runtime.execute("INSERT INTO finance_log(ts,type,actor_user_id,amount,currency,ref,action,payload,success,operation_key,entity_type,entity_id) VALUES (?,?,?,?,?,?,?,?,1,?,?,?)",[now(),'dream_bet',playerId,amount,'PF',id,'dream_bet',JSON.stringify({sector}),key,'dream_round',id]);
-   const result={serverNow:now(),roundId:id,amount,sector,balance:String(before-stake)};
+   let balance=before;
+   for(const [index,bet] of bets.entries()){
+    const delta=BigInt(bet.amount),betKey=index?key+':'+index:key;
+    balance-=delta;
+    await saveWallet(connection,wallet,balance,-delta,betKey,'dream_bet');
+    await runtime.execute('INSERT INTO dream_bets(round_id,player_id,sector,amount,operation_key) VALUES (?,?,?,?,?)',[id,playerId,bet.sector,bet.amount,betKey]);
+    await runtime.execute("INSERT INTO finance_log(ts,type,actor_user_id,amount,currency,ref,action,payload,success,operation_key,entity_type,entity_id) VALUES (?,?,?,?,?,?,?,?,1,?,?,?)",[now(),'dream_bet',playerId,bet.amount,'PF',id,'dream_bet',JSON.stringify({sector:bet.sector}),betKey,'dream_round',id]);
+   }
+   const result={serverNow:now(),roundId:id,amount:String(stake),balance:String(balance)};
+   if(batch)result.bets=bets.map(bet=>({sector:bet.sector,amount:String(bet.amount)}));
+   else result.sector=sector;
    await runtime.execute('UPDATE wallet_operations SET result_json=? WHERE operation_key=?',[JSON.stringify(result),key]);return result;
   });
  }
@@ -112,7 +135,9 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   const lastResult=lastBets.length?{roundId:lastBets[0].round_id,stake:String(lastBets.reduce((n,b)=>n+BigInt(b.amount),0n)),payout:String(lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n)),finished:Number(resultRound?.finished_ms||0)}:null;
   const config=await getDreamOdds(true),round=await runtime.one('SELECT odds_json FROM dream_rounds WHERE id=? FOR UPDATE',[s.round_id]);
   const testOdds=s.phase==='WAITING'?config.enabled:!!round?.odds_json;
-  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index],multiplier:String(h.multiplier||1)})),sectors:SECTORS};
+  const repeatSource=bets.length||!['WAITING','BETTING'].includes(s.phase)?[]:await previousRoundBets(String(playerId));
+  const repeatCost=String(repeatSource.reduce((total,bet)=>total+BigInt(bet.amount),0n));
+  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,repeatCost,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index],multiplier:String(h.multiplier||1)})),sectors:SECTORS};
  });}
  async function getWalletLimits(){const s=await runtime.one('SELECT * FROM wallet_limit_settings WHERE id=1');return {version:String(s.version),limits:JSON.parse(s.limits_json)};}
  async function saveWalletLimits(actor,{version,limits}){

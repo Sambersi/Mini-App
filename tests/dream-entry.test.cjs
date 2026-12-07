@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),express=req
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('Dream entry waits for data and decoded character on mobile and desktop, and recovers from failures',{skip:!findChrome(),timeout:90000},async()=>{
  const app=express();let failState=false;
- app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync('app/frontend/plain/pages/play/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,t=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel|dream-wheel-test|dream-character|play)\.js/.test(t)?t:'')));
+ app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync('app/frontend/plain/pages/play/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,t=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel-main|dream-character|play)\.js/.test(t)?t:'')));
  app.get('/v2/media/dream/:name',(q,r)=>setTimeout(()=>r.sendFile(path.resolve('app/frontend/plain/media/dream/'+q.params.name)),1200));
  app.get('/api/v2/dream/state',(q,r)=>setTimeout(()=>failState?r.status(503).json({error:'UNAVAILABLE'}):r.json({serverNow:Date.now(),roundId:'fixture',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'100000',bets:[],lastBets:[],sectors:require('../src/services/dreamCatcher').SECTORS,history:[]}),600));
  app.get('/api/v2/dream/bets',(q,r)=>r.json({items:[],next:null}));app.use('/v2',express.static(path.resolve('app/frontend/plain')));
@@ -12,7 +12,7 @@ test('Dream entry waits for data and decoded character on mobile and desktop, an
    const b=await openBrowser({viewport:{width,height,mobile}});
    try{
     await b.navigate(url);await b.waitFor('document.querySelector("#dream")');
-    await b.evaluate('document.querySelector("#dream-test-open").click()');
+    await b.evaluate('document.querySelector("#dream-open").click()');
     assert.equal(await b.evaluate('document.querySelector(".dc-entry-loader").hidden'),false);
     assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-hub")).backgroundColor'),'rgb(0, 0, 0)');
     assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-hub img")).visibility'),'hidden');
