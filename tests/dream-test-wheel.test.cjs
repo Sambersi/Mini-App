@@ -23,10 +23,36 @@ test('test motion has extended braking time and a reproducible slow tail over ha
   const pos=t=>wheel.position(t,distance,a.slowDegrees),velocity=t=>(pos(t+.0001)-pos(t-.0001))/.0002;
   assert.ok(Math.abs(pos(0))<1e-9);assert.ok(Math.abs(pos(8)-distance)<1e-8);
   assert.ok(velocity(0)<.1&&velocity(8)<.1);
-  for(let t=.2;t<2.8;t+=.2)assert.ok(velocity(t)<velocity(t+.1));
-  for(let t=3.2;t<7.8;t+=.2)assert.ok(velocity(t)>velocity(t+.1));
+  for(let t=.2;t<1.8;t+=.2)assert.ok(velocity(t)<velocity(t+.1));
+  for(let t=2.2;t<7.8;t+=.2)assert.ok(velocity(t)>velocity(t+.1));
   assert.ok(Math.abs(pos(8)-pos(4)-a.slowDegrees)<1e-7);assert.ok(a.slowDegrees>180);
   tails.add(a.slowDegrees);assert.deepEqual(a,wheel.angles({roundId:'fixture',spinId:String(i),fromAngle:60,toAngle:280},sectors));
  }
  assert.ok(tails.size>20,'slow tail varies across spins');
+});
+test('flapper stays bounded across frame rates and delayed frames and releases its animation loop',()=>{
+ for(const fps of [30,60,120]){
+  let nextFrame=null,cancelled=false,ticks=0;
+  const window={},pin={style:{},animate(){}};
+  vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-wheel-main.js','utf8'),{
+   window,matchMedia:()=>({matches:false}),
+   requestAnimationFrame:callback=>{nextFrame=callback;return 1;},
+   cancelAnimationFrame:()=>{cancelled=true;},
+  });
+  const wheel={dataset:{sectors:JSON.stringify(sectors)},querySelector:()=>pin};
+  window.DreamWheel.mount(wheel,sectors);
+  const keyframes=window.DreamWheel.motion({roundId:'physics',spinId:'1',fromAngle:0,toAngle:280}).keyframes;
+  const animation={playState:'running',currentTime:0,effect:{getKeyframes:()=>keyframes,getTiming:()=>({duration:8000})}};
+  const stop=window.DreamWheel.animateFlapper(wheel,animation,()=>ticks++);
+  let deflected=false;
+  for(let time=0;time<7990;time+=1000/fps){
+   animation.currentTime=time;nextFrame(time);
+   const angle=Number(/rotate\(([-\d.]+)deg\)/.exec(pin.style.transform)[1]);
+   assert.ok(Number.isFinite(angle)&&angle>=-32&&angle<=8);
+   if(angle<-5)deflected=true;
+   if(time>3000&&time<3000+1000/fps)time+=250;
+  }
+  assert.ok(deflected&&ticks>0);
+  stop();assert.equal(cancelled,true);assert.equal(pin.style.transform,'');
+ }
 });

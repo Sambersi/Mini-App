@@ -19,12 +19,12 @@
     const from=mapped(s.fromAngle),target=mapped(s.toAngle),seed=visualSeed(s);
     return {from,to:from+(5+seed%3)*360+(target-from+360)%360,slowDegrees:210+(seed>>>8)%91};
   }
-  // Three seconds accelerating, five braking, including four slow seconds.
+  // Two seconds accelerating, six braking, including four slow seconds.
   function position(seconds,distance,slowDegrees){
-    const low=slowDegrees/2,peak=(distance-2.5*low)/2,t=Math.max(0,Math.min(8,seconds));
-    if(t<=3)return peak/2*(t-3/Math.PI*Math.sin(Math.PI*t/3));
-    if(t<=4){const u=t-3;return 1.5*peak+low*u+(peak-low)/2*(u+Math.sin(Math.PI*u)/Math.PI);}
-    const u=t-4;return 2*peak+.5*low+low/2*(u+4/Math.PI*Math.sin(Math.PI*u/4));
+    const low=slowDegrees/2,peak=(distance-3*low)/2,t=Math.max(0,Math.min(8,seconds));
+    if(t<=2)return peak/2*(t-2/Math.PI*Math.sin(Math.PI*t/2));
+    if(t<=4){const u=t-2;return peak+low*u+(peak-low)/2*(u+2/Math.PI*Math.sin(Math.PI*u/2));}
+    const u=t-4;return 2*peak+low+low/2*(u+4/Math.PI*Math.sin(Math.PI*u/4));
   }
   function motion(s){const a=angles(s);return {duration:8000,easing:'linear',keyframes:Array.from({length:241},(_,i)=>({offset:i/240,transform:'rotate('+(a.from+position(i/30,a.to-a.from,a.slowDegrees))+'deg)'}))};}
   const point = (angle, radius) => {
@@ -68,25 +68,41 @@
   }
   function animateFlapper(wheel,animation,onTick=()=>{}){
     const pin=wheel.querySelector('.dc-pointer'),slots=layout(mountedSectors);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{pin.style.transform='';};
     const keyframes=animation.effect.getKeyframes();
     const rotations=keyframes.map(frame=>Number(/rotate\(([-\d.]+)deg\)/.exec(frame.transform)?.[1]||0));
     const duration=Number(animation.effect.getTiming().duration);
-    let raf=0,angle=0,velocity=0,last=0,lastBoundary=null;
+    let raf=0,angle=0,velocity=0,last=0,lastBoundary=null,lastRotation=null;
     function tick(time){
       if(animation.playState==='idle'||animation.playState==='finished'){pin.style.transform='';return;}
-      const dt=Math.min(2,(time-last)/16.667||1);last=time;
+      const dt=last?Math.max(.001,Math.min(.05,(time-last)/1000)):1/60;last=time;
       const progress=Math.max(0,Math.min(rotations.length-1,Number(animation.currentTime)/duration*(rotations.length-1)));
       const index=Math.min(rotations.length-2,Math.floor(progress));
       const rotation=rotations[index]+(rotations[index+1]-rotations[index])*(progress-index);
       const local=((-rotation-slots[0].start)%360+360)%360+slots[0].start;
       const boundary=slots.findIndex(cell=>local>=cell.start&&local<cell.end);
-      const distance=Math.min(...slots.map(cell=>Math.abs(((local-cell.start+540)%360)-180)));
+      let distance=180;
+      for(const cell of slots)distance=Math.min(distance,Math.abs(((local-cell.start+540)%360)-180));
+      const speed=lastRotation===null?0:Math.max(0,(rotation-lastRotation)/dt);lastRotation=rotation;
       if(lastBoundary!==null&&boundary!==lastBoundary)onTick();
+      if(lastBoundary!==null&&boundary!==lastBoundary)velocity-=Math.min(180,speed*.18);
       lastBoundary=boundary;
-      const target=distance<1.1?-18*(1-distance/1.1):0;
-      velocity+=(target-angle)*.22*dt;velocity*=Math.pow(.65,dt);angle+=velocity*dt;pin.style.transform='rotate('+angle+'deg)';raf=requestAnimationFrame(tick);
+      const contact=distance<1.3?-24*(1-distance/1.3):0;
+      const steps=Math.ceil(dt*240),step=dt/steps;
+      for(let i=0;i<steps;i++){
+        velocity+=(-260*angle-16*velocity)*step;
+        angle+=velocity*step;
+        if(contact<0&&angle>contact){angle=contact;velocity=Math.min(velocity,-Math.min(150,speed*.12));}
+        if(angle<-32){angle=-32;velocity=Math.abs(velocity)*.25;}
+        if(angle>8){angle=8;velocity=-Math.abs(velocity)*.3;}
+      }
+      pin.style.transform='rotate('+angle.toFixed(3)+'deg)';raf=requestAnimationFrame(tick);
     }
-    raf=requestAnimationFrame(tick);return ()=>{cancelAnimationFrame(raf);pin.style.transform='';};
+    raf=requestAnimationFrame(tick);return ()=>{
+      cancelAnimationFrame(raf);
+      if(Math.abs(angle)>.2)pin.animate([{transform:'rotate('+angle+'deg)'},{transform:'rotate('+(-angle*.15)+'deg)',offset:.6},{transform:'rotate(0deg)'}],{duration:280,easing:'ease-out'});
+      pin.style.transform='';
+    };
   }
   window.DreamWheel = {mount,angles,animateFlapper,layout,motion,position};
 })();
