@@ -10,6 +10,7 @@
  new ResizeObserver(resizeWheel).observe(root.querySelector('.dc-stage'));
  const $=s=>root.querySelector(s),fmt=x=>BigInt(x).toLocaleString('ru-RU');
  const wheelView=window.DreamWheel;
+ const sectorResult=window.DreamSectorResult.create($('.dc-stage'),wheelView);
  let connected=false,current=null,pending=null,busy=false,timer=null,offset=0,animation=null,lastSpin=null,lastPhase=null,pollSession=0,stopFlapper=()=>{},feedFilter='current',feedRound=null,feedCursor=null,feedRequest=0,lastFeed=0;
  const owner=()=>String((typeof telegramLaunchUser==='function'?telegramLaunchUser()?.id:null)||'');
  let prefill=true,notifiedRound='';const trackedRounds=new Set();try{for(const id of JSON.parse(sessionStorage.getItem('dream-rounds:'+owner())||'[]'))trackedRounds.add(String(id));notifiedRound=sessionStorage.getItem('dream-result:'+owner())||'';}catch{}
@@ -94,10 +95,20 @@
   }
  }
  let celebrated='',effectTimer=0,shakeTimer=0,historySignature='';
+ function showRoundSector(s,roundId){
+  const proof=s.lastProof;
+  if(!proof||proof.roundId!==roundId||!['WAITING','BETTING'].includes(s.phase))return;
+  const sectorIndex=proof.spins[proof.spins.length-1];
+  const finished=proof.finished||(s.lastResult?.roundId===roundId?s.lastResult.finished:null);
+  if(!finished)return;
+  const duration=4000-Math.max(0,s.serverNow-finished);
+  sectorResult.show({sectors:s.sectors,sectorIndex,key:'round:'+roundId,duration});
+ }
  function shakeBonus(){if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');void root.offsetWidth;root.classList.add('dc-bonus-shake');shakeTimer=setTimeout(()=>root.classList.remove('dc-bonus-shake'),350);try{window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');}catch{}};
  function celebrate(s){
   if(root.hidden||!s.spinId||s.spinId==='0'||celebrated===s.spinId)return;
   celebrated=s.spinId;clearTimeout(effectTimer);const bonus=typeof s.sectors[s.sectorIndex]==='string';$('.dc-wheel').classList.toggle('dc-bonus-burst',bonus);$('.dc-disc').classList.add('is-result');root.querySelectorAll('.dc-cell').forEach(c=>c.classList.toggle('is-winner',Number(c.dataset.index)===Number(s.sectorIndex)));
+  if(bonus)sectorResult.show({sectors:s.sectors,sectorIndex:s.sectorIndex,key:'spin:'+s.spinId});
   root.querySelectorAll('.dc-spark').forEach(n=>n.remove());
   for(let i=0;i<(bonus?24:12);i++){const n=document.createElement('i');n.className='dc-spark';if(bonus){const angle=i/24*Math.PI*2;n.style.left=(50+Math.sin(angle)*43)+'%';n.style.top=(50+Math.cos(angle)*43)+'%';}n.style.setProperty('--sx',(Math.random()*70-35)+'px');n.style.setProperty('--sy',(-18-Math.random()*(bonus?85:45))+'px');n.style.animationDelay=(Math.random()*.2)+'s';$('.dc-wheel').append(n);}
   effectTimer=setTimeout(()=>{$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.is-winner,.dc-spark').forEach(n=>{if(n.classList.contains('dc-spark'))n.remove();else n.classList.remove('is-winner');});$('.dc-wheel').classList.remove('dc-bonus-burst');},2000);
@@ -114,9 +125,14 @@
  function render(s){
  if(root.hidden||current&&s.serverNow<current.serverNow)return;
  wheelView.mount($('.dc-wheel'),s.sectors);
+ if(s.phase==='SPINNING'&&s.spinId!==current?.spinId)sectorResult.clear();
+ if(s.phase==='MULTIPLIER'&&typeof s.sectors[s.sectorIndex]==='string'){
+  sectorResult.show({sectors:s.sectors,sectorIndex:s.sectorIndex,key:'spin:'+s.spinId,duration:s.deadline-s.serverNow+500});
+ }
  if(prefill){$('#dc-amount').value=fmt(DreamUI.suggestedStake(s.balance));prefill=false;}
  if(s.bets.length)trackRound(s.roundId);
- const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-wheel').append(toast);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
+ const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш −'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-wheel').append(toast);showRoundSector(s,res.roundId);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
+ if(s.lastProof?.finished&&(entryWaiting||s.lastProof.roundId!==current?.lastProof?.roundId))showRoundSector(s,s.lastProof.roundId);
  if(lastPhase==='SPINNING'&&s.phase!=='SPINNING')celebrate(s);
  if(current?.roundId!==s.roundId||feedback.startsWith('Нет соединения.'))feedback='';
  if(!root.classList.contains('dc-is-loading')&&current?.roundId===s.roundId&&DreamUI.bonusTier(s.multiplier)>=3&&BigInt(s.multiplier)>BigInt(current.multiplier))shakeBonus();
@@ -152,7 +168,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(clampStake(actions[b.dataset.change]));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
   if(b.dataset.sector||b.id==='dc-repeat'){
    if(b.disabled||busy||pending||!connected||!current)return;
    busy=true;

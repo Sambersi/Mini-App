@@ -178,3 +178,16 @@
 #dream .dc-wheel.is-spinning{filter:none}
 #dream .dc-wheel.is-spinning .dc-rim-lights circle,#dream .dc-wheel.is-spinning .dc-hub{animation:none}
 #dream .dc-wheel.is-spinning .dc-rim-lights circle{filter:none}
+.dc-sector-result{position:absolute;left:50%;bottom:0;width:clamp(120px,34%,160px);height:auto;aspect-ratio:300/116;transform:translateX(-50%);z-index:6;overflow:visible;pointer-events:none}
+.dc-sector-result[hidden],.dc-result-shade[hidden]{display:none}
+.dc-sector-result,.dc-result-shade{opacity:0;transition:opacity .22s ease}
+.dc-sector-result.is-visible,.dc-result-shade.is-visible{opacity:1}
+.dc-result-shade{position:absolute;inset:0;border-radius:50%;background:#08051080;pointer-events:none;z-index:4}
+.dc-sector-result path{stroke:#b79754;stroke-width:2;stroke-linejoin:round}
+.dc-result-side path{fill:color-mix(in srgb,var(--result-color) 30%,#15131b)}
+.dc-result-center path{fill:color-mix(in srgb,var(--result-color) 72%,#160d22);stroke:#f3d47f;filter:drop-shadow(0 0 3px #dfad4955)}
+.dc-sector-result text{fill:#f8f2e7;text-anchor:middle;font:700 30px Arial,sans-serif;paint-order:stroke;stroke:#0004;stroke-width:.6}
+.dc-result-center>text{font-size:52px}
+.dc-sector-result .dc-result-mult-label{font-size:12px;letter-spacing:.4px;fill:#e8d5a7;stroke:none}
+.dc-result-center>.dc-result-mult-label{font-size:16px}
+@media(prefers-reduced-motion:reduce){.dc-sector-result,.dc-result-shade{transition:none}}

@@ -119,5 +119,5 @@
       pin.style.transform='';
     };
   }
-  window.DreamWheel = {mount,angles,animateFlapper,layout,motion,position};
+  window.DreamWheel = {mount,angles,animateFlapper,layout,motion,position,color:value=>palette[value]};
 })();

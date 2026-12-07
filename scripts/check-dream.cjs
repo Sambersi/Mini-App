@@ -103,6 +103,7 @@ async function checkDream(runtime,sql){
  assert.equal((await state()).balance,'1030');
  assert.equal((await svc.getDreamState('99002')).repeatCost,'0');
  await assert.rejects(svc.placeDreamBet('99002',{...repeat,roundId:(await state()).roundId,attempt:randomUUID()}),{code:'DREAM_NO_PREVIOUS_BETS'});count++;
+ assert.equal(proof.finished,proofBefore.serverNow+23000);count++;
  console.log('DREAM_MARIADB',count,'checks passed');
 }
 module.exports={checkDream};

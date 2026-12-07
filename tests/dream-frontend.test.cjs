@@ -8,7 +8,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
  app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',bonuses:[2,7,2],multiplier:'28',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'&&b.mine):items});});
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(calls.length===4)return res.status(404).json({error:'PLAYER_MISSING'});if(fail){fail=false;return res.status(503).send('Temporary gateway failure');}if(req.body.mode)return res.json({bets:[{sector:2,amount:'125'}],balance:'25'});dropRefresh=true;res.json({success:true,balance:'999000'});});
  app.get('/v2/pages/play/',(req,res)=>{
-  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel-main|dream-character|play)\.js/.test(tag)?tag:'');
+  const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel-main|dream-sector-result|dream-character|play)\.js/.test(tag)?tag:'');
   res.send(html);
  });
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
@@ -140,11 +140,17 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector("[data-feed=current]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1');
   currentFeed=false;const completedRound=state.roundId;state.roundId='empty-round';state.bets=[];
+  state.sectorIndex=state.sectors.indexOf(5);state.toAngle=(360-state.sectorIndex*360/54)%360;state.spinId='settled-preview';
+  state.lastProof={roundId:completedRound,spins:[state.sectorIndex],seed:'12'.repeat(32),hash:'ab'.repeat(32)};
   state.lastResult={roundId:completedRound,stake:'1000',payout:'0',finished:Date.now()};
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===0&&!document.querySelector("#dc-feed-empty").hidden');
   await browser.waitFor('document.querySelector(".dc-outcome.is-loss")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-loss").textContent.replace(/\\s/g,"")'),'Проигрыш−1000PF');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result").hasAttribute("hidden")'),false);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result [data-position=center]").dataset.value'),'5');
+  await browser.screenshot(path.resolve('temp/dream-sector-result-loss.png'));
   state.roundId='second-round';state.bets=[{sector:5,amount:'1000'}];state.lastResult={roundId:state.roundId,stake:'1000',payout:'6000',finished:Date.now()};
+  state.lastProof={...state.lastProof,roundId:state.roundId};
   await browser.waitFor('document.querySelector(".dc-outcome.is-win")');
   assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-win").textContent.replace(/\\s/g,"")'),'Выигрыш+5000PF');
   await browser.screenshot(path.resolve('temp/dream-outcome.png'));
@@ -165,6 +171,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   state.lastResult={roundId:state.roundId,stake:'2000',payout:'0',finished:Date.now()};
   // A new tracked result is displayed over the stationary center, never in the controls.
   state.roundId='center-result';state.bets=[{sector:2,amount:'1000'},{sector:5,amount:'1250'}];state.lastResult.roundId=state.roundId;
+  state.lastProof={...state.lastProof,roundId:state.roundId};
   await browser.waitFor('document.querySelector(".dc-wheel > .dc-outcome")');
   await browser.waitFor('(()=>{const t=document.querySelector(".dc-wheel > .dc-outcome").getBoundingClientRect(),h=document.querySelector(".dc-hub").getBoundingClientRect();return Math.abs(t.y+t.height/2-h.y-h.height/2)<1})()');
   assert.equal(await browser.evaluate('parseFloat(getComputedStyle(document.querySelector(".dc-wheel > .dc-outcome")).fontSize)>=19'),true);
@@ -210,9 +217,13 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
   state.phase='MULTIPLIER';state.multiplier='7';state.deadline=Date.now()+3500;
   await browser.waitFor('document.querySelector(".dc-bonus-burst")');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result [data-position=center]").dataset.value'),'m7');
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-spark").length'),24);
   await browser.screenshot(path.resolve('temp/dream-bonus-live34.png'));
   state.roundId='repeat-round';state.phase='WAITING';state.bets=[];state.repeatCost='125';state.balance='150';
+  state.lastProof={...state.lastProof,roundId:'spectator-round',finished:Date.now(),spins:[state.sectors.indexOf(40)]};
+  await browser.waitFor('document.querySelector(".dc-sector-result").dataset.key==="round:spectator-round"');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result [data-position=center]").dataset.value'),'40','spectators see the settled sector from the public proof');
   await browser.waitFor('!document.querySelector("#dc-repeat").disabled&&document.querySelector("#dc-repeat").textContent==="Повторить"');
   assert.equal(await browser.evaluate('(()=>{const n=document.querySelector("#dc-amount");n.value="12345";n.dispatchEvent(new Event("input"));return n.value;})()'),'150');
   await browser.evaluate('document.querySelector("#dc-repeat").click()');

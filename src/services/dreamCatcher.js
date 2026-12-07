@@ -123,9 +123,9 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
   if(!s.round_id){await runtime.execute('UPDATE dream_state SET round_id=? WHERE id=1',[randomUUID()]);s=await state();}
   const waitingCommitment=s.phase==='WAITING'?await ensureCommitment(s.round_id):null;
   const secretPublic=waitingCommitment||await runtime.one('SELECT round_id AS roundId,commitment AS hash FROM dream_randomness WHERE round_id=? FOR UPDATE',[s.round_id]);
-  const proof=await runtime.one("SELECT r.id,d.seed,d.commitment,r.odds_json FROM dream_rounds r JOIN dream_randomness d ON d.round_id=r.id WHERE r.status='finished' ORDER BY r.finished_ms DESC,r.id LIMIT 1");
+  const proof=await runtime.one("SELECT r.id,r.finished_ms,d.seed,d.commitment,r.odds_json FROM dream_rounds r JOIN dream_randomness d ON d.round_id=r.id WHERE r.status='finished' ORDER BY r.finished_ms DESC,r.id LIMIT 1");
   const proofSpins=proof?await runtime.many('SELECT sector_index FROM dream_spins WHERE round_id=? ORDER BY id',[proof.id]):[];
-  const lastProof=proof?{roundId:proof.id,hash:proof.commitment,seed:proof.seed,weights:proof.odds_json?JSON.parse(proof.odds_json):null,spins:proofSpins.map(x=>Number(x.sector_index))}:null;
+  const lastProof=proof?{roundId:proof.id,finished:Number(proof.finished_ms),hash:proof.commitment,seed:proof.seed,weights:proof.odds_json?JSON.parse(proof.odds_json):null,spins:proofSpins.map(x=>Number(x.sector_index))}:null;
   const wallet=await runtime.one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main' FOR UPDATE",[String(playerId)]);
   if(!wallet)fail('PLAYER_MISSING');
   const bets=await runtime.many('SELECT sector,amount,settled,payout,burned FROM dream_bets WHERE round_id=? AND player_id=? ORDER BY id FOR UPDATE',[s.round_id,String(playerId)]);
