@@ -111,16 +111,15 @@
       for(const cell of slots)distance=Math.min(distance,Math.abs(((local-cell.start+540)%360)-180));
       const speed=lastRotation===null?0:Math.max(0,(rotation-lastRotation)/dt);lastRotation=rotation;
       if(lastBoundary!==null&&boundary!==lastBoundary)onTick();
-      if(lastBoundary!==null&&boundary!==lastBoundary)velocity-=Math.min(180,speed*.18);
+      if(lastBoundary!==null&&boundary!==lastBoundary)velocity=Math.max(-120,velocity-Math.min(100,speed*.10));
       lastBoundary=boundary;
-      const contact=distance<1.3?-24*(1-distance/1.3):0;
+      const contact=distance<1.3?-18*(1-distance/1.3):0;
       const steps=Math.ceil(dt*240),step=dt/steps;
       for(let i=0;i<steps;i++){
-        velocity+=(-260*angle-16*velocity)*step;
+        velocity+=(-420*(angle-contact)-32*velocity)*step;
         angle+=velocity*step;
-        if(contact<0&&angle>contact){angle=contact;velocity=Math.min(velocity,-Math.min(150,speed*.12));}
-        if(angle<-32){angle=-32;velocity=Math.abs(velocity)*.25;}
-        if(angle>8){angle=8;velocity=-Math.abs(velocity)*.3;}
+        if(angle<-24){angle=-24;velocity=Math.max(0,velocity);}
+        if(angle>4){angle=4;velocity=Math.min(0,velocity);}
       }
       pin.style.transform='rotate('+angle.toFixed(3)+'deg)';raf=requestAnimationFrame(tick);
     }

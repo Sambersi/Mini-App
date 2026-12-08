@@ -141,3 +141,5 @@
 96. Переработал кнопки и панели Dream Matte без вложенных рамок и вернул специальному ×7 золотое оформление.
 
 97. Унифицировал загрузчики Mini App и Dream, усилил искры, исправил сокращения ставок до кк и убрал летящие суммы.
+
+98. Compact sector/stake tokens in all Dream feeds; stable elastic flapper contact.
