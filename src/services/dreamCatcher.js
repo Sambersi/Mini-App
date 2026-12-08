@@ -118,27 +118,46 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
    await runtime.execute('UPDATE wallet_operations SET result_json=? WHERE operation_key=?',[JSON.stringify(result),key]);return result;
   });
  }
- async function getDreamState(playerId){return runTransaction(async()=>{
-  let s=await state();
-  if(!s.round_id){await runtime.execute('UPDATE dream_state SET round_id=? WHERE id=1',[randomUUID()]);s=await state();}
-  const waitingCommitment=s.phase==='WAITING'?await ensureCommitment(s.round_id):null;
-  const secretPublic=waitingCommitment||await runtime.one('SELECT round_id AS roundId,commitment AS hash FROM dream_randomness WHERE round_id=? FOR UPDATE',[s.round_id]);
+ let publicRead=null;
+ async function publicState(s){
+  const key=[s.round_id,s.phase,s.spin_id,s.multiplier].join(':');
+  if(publicRead?.key===key&&now()-publicRead.time<250)return publicRead.value;
+  const value=(async()=>{
   const proof=await runtime.one("SELECT r.id,r.finished_ms,d.seed,d.commitment,r.odds_json FROM dream_rounds r JOIN dream_randomness d ON d.round_id=r.id WHERE r.status='finished' ORDER BY r.finished_ms DESC,r.id LIMIT 1");
   const proofSpins=proof?await runtime.many('SELECT sector_index FROM dream_spins WHERE round_id=? ORDER BY id',[proof.id]):[];
   const lastProof=proof?{roundId:proof.id,finished:Number(proof.finished_ms),hash:proof.commitment,seed:proof.seed,weights:proof.odds_json?JSON.parse(proof.odds_json):null,spins:proofSpins.map(x=>Number(x.sector_index))}:null;
-  const wallet=await runtime.one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main' FOR UPDATE",[String(playerId)]);
-  if(!wallet)fail('PLAYER_MISSING');
-  const bets=await runtime.many('SELECT sector,amount,settled,payout,burned FROM dream_bets WHERE round_id=? AND player_id=? ORDER BY id FOR UPDATE',[s.round_id,String(playerId)]);
   const history=await runtime.many('SELECT id,sector_index,multiplier FROM dream_spins WHERE finished_ms<=? ORDER BY id DESC LIMIT 30',[now()]);
+   return {lastProof,history};
+  })();
+  const entry={key,time:now(),value};publicRead=entry;
+  try{return await value;}catch(error){if(publicRead===entry)publicRead=null;throw error;}
+ }
+ async function getDreamState(playerId){
+ const snapshotTime=now();
+ const result=await runTransaction(async()=>{
+  const s=await runtime.one('SELECT * FROM dream_state WHERE id=1');
+  if(!s.round_id)return null;
+  const secretPublic=await runtime.one('SELECT round_id AS roundId,commitment AS hash FROM dream_randomness WHERE round_id=?',[s.round_id]);
+  if(s.phase==='WAITING'&&!secretPublic)return null;
+  if(secretPublic&&s.phase==='WAITING')secretPublic.algorithm='HMAC-SHA256-v1';
+  const {lastProof,history}=await publicState(s);
+  const wallet=await runtime.one("SELECT balance FROM wallets WHERE player_id=? AND asset='PF' AND bucket='main'",[String(playerId)]);
+  if(!wallet)fail('PLAYER_MISSING');
+  const bets=await runtime.many('SELECT sector,amount,settled,payout,burned FROM dream_bets WHERE round_id=? AND player_id=? ORDER BY id',[s.round_id,String(playerId)]);
   const lastBets=await runtime.many('SELECT payout,burned,amount,round_id FROM dream_bets WHERE player_id=? AND round_id=(SELECT round_id FROM dream_bets WHERE player_id=? AND settled=1 ORDER BY id DESC LIMIT 1) AND settled=1',[String(playerId),String(playerId)]);
   const resultRound=lastBets.length?await runtime.one('SELECT finished_ms FROM dream_rounds WHERE id=?',[lastBets[0].round_id]):null;
   const lastResult=lastBets.length?{roundId:lastBets[0].round_id,stake:String(lastBets.reduce((n,b)=>n+BigInt(b.amount),0n)),payout:String(lastBets.reduce((n,b)=>n+BigInt(b.payout||0),0n)),finished:Number(resultRound?.finished_ms||0)}:null;
-  const config=await getDreamOdds(true),round=await runtime.one('SELECT odds_json FROM dream_rounds WHERE id=? FOR UPDATE',[s.round_id]);
+  const config=await getDreamOdds(),round=await runtime.one('SELECT odds_json FROM dream_rounds WHERE id=?',[s.round_id]);
   const testOdds=s.phase==='WAITING'?config.enabled:!!round?.odds_json;
   const repeatSource=bets.length||!['WAITING','BETTING'].includes(s.phase)?[]:await previousRoundBets(String(playerId));
   const repeatCost=String(repeatSource.reduce((total,bet)=>total+BigInt(bet.amount),0n));
-  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,repeatCost,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index],multiplier:String(h.multiplier||1)})),sectors:SECTORS};
- });}
+  return {lastResult,fairness:secretPublic,lastProof,testOdds,lastBets,repeatCost,snapshotAt:snapshotTime,serverNow:now(),roundId:s.round_id,phase:s.phase,deadline:Number(s.deadline_ms),multiplier:s.multiplier,spinId:String(s.spin_id),sectorIndex:s.sector_index,fromAngle:s.from_angle,toAngle:s.to_angle,balance:String(wallet.balance),bets,history:history.map(h=>({id:String(h.id),index:h.sector_index,value:SECTORS[h.sector_index],multiplier:String(h.multiplier||1)})),sectors:SECTORS};
+ });
+ if(result)return result;
+ // Only initialization writes lock the singleton; normal polling is a snapshot read.
+ await runTransaction(async()=>{let s=await state();if(!s.round_id){await runtime.execute('UPDATE dream_state SET round_id=? WHERE id=1',[randomUUID()]);s=await state();}await ensureCommitment(s.round_id);});
+ return getDreamState(playerId);
+ }
  async function getWalletLimits(){const s=await runtime.one('SELECT * FROM wallet_limit_settings WHERE id=1');return {version:String(s.version),limits:JSON.parse(s.limits_json)};}
  async function saveWalletLimits(actor,{version,limits}){
   if(!canManageEconomy(actor, mainAdmin))fail('FORBIDDEN');

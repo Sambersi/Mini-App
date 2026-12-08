@@ -31,7 +31,14 @@
 
  const storePending=()=>{try{if(pending)sessionStorage.setItem('dream-pending',JSON.stringify(pending));else sessionStorage.removeItem('dream-pending');}catch{}};
  const operationId=()=>{if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;return [...b].map((v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');};
- async function request(path,options={}){
+ const readRequests=new Map();
+ function request(path,options={}){
+  if(options.method&&options.method!=='GET')return performRequest(path,options);
+  if(readRequests.has(path))return readRequests.get(path);
+  const pendingRead=performRequest(path,options).finally(()=>{if(readRequests.get(path)===pendingRead)readRequests.delete(path);});
+  readRequests.set(path,pendingRead);return pendingRead;
+ }
+ async function performRequest(path,options={}){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),8000);
   try{const r=await fetch('/api/v2/dream/'+path,{...options,signal:abort.signal});let data;try{data=JSON.parse(await r.text());}catch{throw Object.assign(new Error('Invalid response'),{code:r.status===401?'AUTH_REQUIRED':r.status===403?'FORBIDDEN':'UNAVAILABLE'});}
    if(!r.ok){const definitive=[400,401,403,404,409].includes(r.status);throw Object.assign(new Error('HTTP error'),{code:definitive?(data.error&&data.error!=='UNAVAILABLE'?data.error:r.status===401?'AUTH_REQUIRED':'REJECTED'):'UNAVAILABLE'});}return data;
@@ -47,7 +54,7 @@
   if(current&&result.balance!==undefined){
    if(!result.serverNow||result.serverNow>=current.serverNow){
     current.balance=result.balance;$('#dc-balance').textContent=fmt(result.balance);capStakeInput();
-    if(result.serverNow)current.serverNow=result.serverNow;
+    if(result.serverNow){current.serverNow=result.serverNow;current.snapshotAt=result.serverNow;}
    }
   }
   message(accepted?.mode==='repeat'?'Ставки повторены':accepted?.mode==='double'?'Ставки удвоены':'Ставка принята');
@@ -117,7 +124,7 @@
   repeat.disabled=closed||cost===0n||cost>BigInt(current.balance);
  }
  function render(s){
- if(root.hidden||current&&s.serverNow<current.serverNow)return;
+ if(root.hidden||current&&(s.snapshotAt??s.serverNow)<(current.snapshotAt??current.serverNow))return;
  wheelView.mount($('.dc-wheel'),s.sectors);
  if(s.phase==='SPINNING'&&s.spinId!==current?.spinId)sectorResult.clear();
  if(s.phase==='MULTIPLIER'&&typeof s.sectors[s.sectorIndex]==='string'){

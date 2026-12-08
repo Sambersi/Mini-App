@@ -254,6 +254,10 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.theme==="classic"&&document.querySelector(".dc-entry-loader").hidden');
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(154, 32, 207)');
+  state.snapshotAt=1;state.balance='777777';
+  await new Promise(resolve=>setTimeout(resolve,1800));
+  assert.notEqual(await browser.evaluate('document.querySelector("#dc-balance").textContent.replace(/\\s/g,"")'),'777777','older snapshot cannot overwrite confirmed balance');
+  delete state.snapshotAt;
   state.balance='99';await browser.waitFor('document.querySelector("#dc-repeat").disabled&&document.querySelector(".dc-sector").disabled');
  }catch(e){console.log(await browser.evaluate('document.body.innerText'));console.log(JSON.stringify(browser.events.filter(x=>x.method==="Runtime.exceptionThrown")));throw e;}finally{await browser.close();await new Promise(r=>server.close(r));}
 });
