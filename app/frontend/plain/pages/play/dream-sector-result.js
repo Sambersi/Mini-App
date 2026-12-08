@@ -13,19 +13,24 @@
 
     const svg=document.createElementNS(ns,'svg');
     svg.classList.add('dc-sector-result');
-    svg.setAttribute('viewBox','0 0 300 116');
+    svg.setAttribute('viewBox','0 0 300 132');
     svg.setAttribute('role','img');
     svg.setAttribute('hidden','');
-    svg.innerHTML=`<g class="dc-result-side" data-position="left">
-      <path d="M20 108 L2 48 Q37 24 93 30 L108 108 Z"/>
-      <text x="57" y="84"></text><text class="dc-result-mult-label" x="57" y="99"></text>
+    svg.innerHTML=`<defs>
+      <linearGradient id="dc-face-left" x2="0" y2="1"><stop style="stop-color:color-mix(in srgb,var(--result-left-color) 55%,#111327)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--result-left-color) 35%,#080b17)"/></linearGradient>
+      <linearGradient id="dc-face-right" x2="0" y2="1"><stop style="stop-color:color-mix(in srgb,var(--result-right-color) 55%,#111327)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--result-right-color) 35%,#080b17)"/></linearGradient>
+      <linearGradient id="dc-face-center" x2="0" y2="1"><stop style="stop-color:color-mix(in srgb,var(--result-center-color) 80%,#fff)"/><stop offset=".25" style="stop-color:var(--result-center-color)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--result-center-color) 80%,#31043d)"/></linearGradient>
+      <filter id="dc-result-soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+    </defs><g class="dc-result-glow" aria-hidden="true"><ellipse cx="150" cy="122" rx="142" ry="4" fill="#ffbb35" opacity=".8" filter="url(#dc-result-soft)"/><ellipse cx="150" cy="119" rx="44" ry="7" style="fill:var(--result-center-color)" opacity=".85" filter="url(#dc-result-soft)"/></g><g class="dc-result-side" data-position="left">
+      <path d="M31 122 L2 48 Q40 26 88 30 L106 122 Z"/>
+      <text x="57" y="94"></text><text class="dc-result-mult-label" x="57" y="112"></text>
     </g><g class="dc-result-side" data-position="right">
-      <path d="M280 108 L298 48 Q263 24 207 30 L192 108 Z"/>
-      <text x="243" y="84"></text><text class="dc-result-mult-label" x="243" y="99"></text>
+      <path d="M269 122 L298 48 Q260 26 212 30 L194 122 Z"/>
+      <text x="243" y="94"></text><text class="dc-result-mult-label" x="243" y="112"></text>
     </g><g class="dc-result-center" data-position="center">
-      <path d="M96 108 L80 23 Q150 0 220 23 L204 108 Z"/>
-      <text x="150" y="79"></text><text class="dc-result-mult-label" x="150" y="97"></text>
-    </g>`;
+      <path d="M91 11 Q150 -4 209 11 Q216 12 214 20 L197 122 L103 122 L86 20 Q84 12 91 11 Z"/>
+      <text x="150" y="90"></text><text class="dc-result-mult-label" x="150" y="112"></text>
+    </g><path class="dc-result-baseline" d="M31 122H269"/>`;
     stage.append(svg);
     const banner=document.createElement('div');banner.className='dc-bonus-banner';banner.hidden=true;banner.setAttribute('role','status');
     banner.innerHTML='<b class="dc-bonus-value"></b><div class="dc-bonus-caption"><svg viewBox="0 0 310 80" aria-hidden="true"><text x="0" y="66" textLength="310" lengthAdjust="spacingAndGlyphs">MULTIPLIER</text></svg><span>МНОЖИТЕЛЬ АКТИВИРОВАН</span></div>';
@@ -60,6 +65,7 @@
         group.dataset.index=String(slot.index);
         group.dataset.value=String(slot.value);
         group.style.setProperty('--result-color',wheelView.color(slot.value,stage.closest('#dream')?.dataset.theme));
+        svg.style.setProperty('--result-'+position+'-color',position==='center'&&slot.value===5?'#a500c6':wheelView.color(slot.value,stage.closest('#dream')?.dataset.theme));
         group.querySelector('text').textContent=label;
         group.querySelector('.dc-result-mult-label').textContent=bonus?'MULT':'';
       }

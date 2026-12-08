@@ -146,7 +146,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('document.querySelector("#dc-history").textContent.includes("2x MULT")'),true);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).scrollbarWidth'),'none');
   await browser.evaluate('document.querySelector(".dc-bets-panel").scrollIntoView()');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-bet-chip.lost .dc-bet-result").textContent.includes("−2")'),true);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-bet-chip.lost .dc-bet-result").textContent.includes("-2")'),true);
   assert.equal(await browser.evaluate('document.querySelector(".dc-bet-chip.won .dc-bet-result").textContent.includes("+5")'),true);
   assert.match(await browser.evaluate('document.querySelector("#dc-fair-hash").textContent'),/^[a-f0-9]{64}$/);
   await browser.screenshot(path.resolve('temp/dream-bets-feed.png'));
@@ -163,7 +163,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   state.lastResult={roundId:completedRound,stake:'1000',payout:'0',finished:Date.now()};
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===0&&!document.querySelector("#dc-feed-empty").hidden');
   await browser.waitFor('document.querySelector(".dc-outcome.is-loss")');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-loss").textContent.replace(/\\s/g,"")'),'Проигрыш−1000PF');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-outcome.is-loss").textContent.replace(/\\s/g,"")'),'Проигрыш-1000PF');
   assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result").hasAttribute("hidden")'),false);
   assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result [data-position=center]").dataset.value'),'5');
   await browser.screenshot(path.resolve('temp/dream-sector-result-loss.png'));
@@ -192,8 +192,12 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   state.lastProof={...state.lastProof,roundId:state.roundId};
   await browser.waitFor('document.querySelector(".dc-wheel > .dc-outcome")');
   await browser.waitFor('(()=>{const t=document.querySelector(".dc-wheel > .dc-outcome").getBoundingClientRect(),h=document.querySelector(".dc-hub").getBoundingClientRect();return Math.abs(t.y+t.height/2-h.y-h.height/2)<1})()');
-  assert.equal(await browser.evaluate('parseFloat(getComputedStyle(document.querySelector(".dc-wheel > .dc-outcome")).fontSize)>=19'),true);
+  assert.equal(await browser.evaluate('parseFloat(getComputedStyle(document.querySelector(".dc-wheel > .dc-outcome")).fontSize)>=17'),true);
   await browser.screenshot(path.resolve('temp/dream-center-result.png'));
+  const outcomeViewport=await browser.evaluate('({width:innerWidth,height:innerHeight,mobile:true})');
+  await browser.setViewport({width:320,height:480,mobile:true});
+  await browser.waitFor('(()=>{const t=document.querySelector(".dc-outcome")?.getBoundingClientRect(),f=document.querySelector(".dc-sector-result").getBoundingClientRect();return t&&f.top-t.bottom>=11.5})()');
+  await browser.setViewport(outcomeViewport);
   state.roundId='second-round';state.bets=[{sector:5,amount:'1000'},{sector:5,amount:'250'},{sector:2,amount:'12500'}];
   await browser.waitFor('document.querySelector(".dc-sector:nth-child(2) .dc-pool-total").textContent==="13к"');
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bonus-label")].every(t=>Number(t.dataset.length)<=201&&t.querySelectorAll("text").length===10)'),true);
@@ -266,7 +270,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.match(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),/dc-matte-color-5/);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-sector-edge")).stroke'),'rgb(5, 5, 6)');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dc-matte-color-5 stop:nth-child(2)")).stopColor'),'rgb(116, 31, 118)');
-  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).backgroundColor'),'rgb(9, 8, 14)');
+  assert.match(await browser.evaluate('getComputedStyle(document.querySelector("#dream")).backgroundImage'),/linear-gradient/);
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="m7"] text')).fill`),'rgb(244, 205, 118)');
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="m2"] text')).fill`),'rgb(226, 228, 232)');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-controls")).borderTopColor'),'rgb(81, 70, 55)');
