@@ -66,7 +66,7 @@
    if(!more)$('#dc-feed-list').replaceChildren();feedCursor=data.next;
    for(const bet of data.items){
     if(filter==='current'&&bet.roundId!==roundId)continue;
-    const key=(bet.playerRef||bet.name)+':'+(bet.roundId||'current');let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
+    const key='bet:'+bet.id;let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
     if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);$('#dc-feed-list').append(row);}
     row.dataset.round=bet.roundId;row.dataset.multiplier=bet.multiplier||'1';
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;

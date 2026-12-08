@@ -2,10 +2,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),express=require('express'),path=require('node:path'),fs=require('node:fs');
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 test('Dream mobile selection, multiplier payouts, server lock, history and replay identity',{skip:!findChrome()},async()=>{
- const app=express();app.use(express.json());let calls=[],fail=true,dropRefresh=false,currentFeed=true;
+ const app=express();app.use(express.json());let calls=[],fail=true,dropRefresh=false,currentFeed=true,duplicateFeed=false;
  const state={fairness:{hash:require('../src/services/dreamFairness').commitment('12'.repeat(32))},serverNow:Date.now(),roundId:'test-round',phase:'WAITING',deadline:0,multiplier:'1',spinId:'0',sectorIndex:0,fromAngle:0,toAngle:0,balance:'1000000',bets:[],lastBets:[],sectors:require('../src/services/dreamCatcher').SECTORS,history:[{id:'1',value:'m2'},{id:'2',value:2}]};
  app.get('/api/v2/dream/state',(req,res)=>{if(dropRefresh){dropRefresh=false;return res.status(502).send('temporary upstream failure');}res.json({...state,serverNow:Date.now()});});
- app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',bonuses:[2,7,2],multiplier:'28',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'&&b.mine):items});});
+ app.get('/api/v2/dream/bets',(req,res)=>{const items=[{id:'3',roundId:state.roundId,name:'Player',amount:'1000',sector:5,status:'accepted',mine:true},{id:'2',roundId:'old-round',name:'Loser',amount:'2000',sector:2,status:'lost',net:'-2000',mine:false},{id:'1',roundId:'old-round',name:'Winner',bonuses:[2,7,2],multiplier:'28',amount:'1000',sector:5,status:'won',net:'5000',mine:true}];if(duplicateFeed)items.push({...items[0],id:'4'});res.json({next:null,items:req.query.filter==='current'?(currentFeed?[items[0]]:[]):req.query.filter==='mine'?items.filter(b=>b.mine):req.query.filter==='wins'?items.filter(b=>b.status==='won'&&b.mine):items});});
  app.post('/api/v2/dream/bets',(req,res)=>{calls.push(req.body);if(calls.length===4)return res.status(404).json({error:'PLAYER_MISSING'});if(fail){fail=false;return res.status(503).send('Temporary gateway failure');}if(req.body.mode)return res.json({bets:[{sector:2,amount:'125'}],balance:'25'});dropRefresh=true;res.json({success:true,balance:'999000'});});
  app.get('/v2/pages/play/',(req,res)=>{
   const html=fs.readFileSync(path.resolve('app/frontend/plain/pages/play/index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,tag=>/src="(?:[^" ]*\/)?(?:auth-fetch|wheel-sound|dream-ui|dream-entry|dream-live-bets|dream-wheel-main|dream-sector-result|dream-character|play)\.js/.test(tag)?tag:'');
@@ -252,6 +252,14 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor(`document.querySelector('[data-sector="2"] .dc-pool-total').textContent==="1кк"`);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-stake-float").length'),0);
   await browser.screenshot(path.resolve('temp/dream-matte-mobile.png'));
+  duplicateFeed=true;
+  await browser.evaluate('document.querySelector("[data-feed=all]").click()');
+  await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===4');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bet-row")].every(r=>r.querySelectorAll(".dc-bet-chip").length===1)'),true);
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-feed-tabs")).display'),'grid');
+  await browser.evaluate('document.querySelector(".dc-sectors").scrollIntoView()');
+  await browser.screenshot(path.resolve('temp/dream-matte-buttons47.png'));
+  duplicateFeed=false;
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.theme==="classic"&&document.querySelector(".dc-entry-loader").hidden');
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(154, 32, 207)');
