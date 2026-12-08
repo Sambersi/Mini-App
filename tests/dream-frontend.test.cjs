@@ -118,6 +118,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1');
   await browser.evaluate('document.querySelector("[data-feed=all]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===3');
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-feed-round").length'),2);
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-feed-round")].every(g=>[...g.children].every(r=>r.dataset.round===g.dataset.round))'),true);
   await browser.evaluate('document.querySelector("[data-feed=wins]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1');
   assert.equal(await browser.evaluate('document.querySelector("[data-feed=wins]").textContent'),'Мои выигрыши');
@@ -184,6 +186,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
     await browser.setViewport({width:size[0],height:size[1],mobile:true});
     assert.equal(await browser.evaluate('(()=>{const b=[...document.querySelectorAll(".dc-sector")].map(n=>n.getBoundingClientRect());return Math.abs(b[0].top-b[2].top)<1&&Math.abs(b[3].top-b[5].top)<1&&b[3].top>b[0].bottom})()'),true,'two rows of three');
     assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-sector")].every(b=>{const r=b.getBoundingClientRect(),t=b.querySelector("strong").getBoundingClientRect();return Math.abs(r.x+r.width/2-t.x-t.width/2)<1})'),true,'multipliers centered');
+    assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-amount button")].every(b=>{const r=b.getBoundingClientRect(),p=new DOMPoint(8,8).matrixTransform(b.querySelector("svg").getScreenCTM());return Math.abs(p.x-r.x-r.width/2)<.6&&Math.abs(p.y-r.y-r.height/2)<.6})'),true,'plus/minus paths centered in both button axes');
     assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector[aria-pressed=true]").length'),2,'all own current sectors stay selected');
     assert.equal(await browser.evaluate('(()=>{const b=document.querySelector(".dc-sector.has-bet"),r=b.getBoundingClientRect(),s=b.querySelector(".dc-pool-total").getBoundingClientRect();return s.top<r.top&&s.bottom>r.top&&s.right<=r.right})()'),true,'amount overlaps top right edge');
     assert.equal(await browser.evaluate('(()=>{const h=document.querySelector(".dc-hub").getBoundingClientRect(),cx=h.x+h.width/2,cy=h.y+h.height/2;return [...document.querySelectorAll(".dc-bonus-label")].every(t=>{const b=t.getBBox(),m=t.getScreenCTM();return [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].every(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return Math.hypot(p.x-cx,p.y-cy)>h.width/2+1})})})()'),true,'whole multiplier caption clears the hub');
@@ -258,6 +261,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   duplicateFeed=true;
   await browser.evaluate('document.querySelector("[data-feed=all]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===4');
+  assert.equal(await browser.evaluate('(()=>{const g=[...document.querySelectorAll(".dc-feed-round")];return g.length===2&&g[1].getBoundingClientRect().top-g[0].getBoundingClientRect().bottom>=15&&g.every(n=>getComputedStyle(n).borderTopWidth==="0px")})()'),true,'rounds separated by spacing without frames');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-stage"),"::after").pointerEvents'),'none');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-stage"),"::after").backdropFilter'),'blur(2px)');
   await new Promise(resolve=>setTimeout(resolve,1300));
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-bet-chip .dc-pool-total").length'),0,'history chips must never receive own-stake button counters');
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-pool-total")].every(n=>n.parentElement.matches("button.dc-sector"))'),true,'all stake counters belong only to the six betting buttons');

@@ -207,3 +207,10 @@
 #dream[data-theme=matte] .dc-bet-chip{background:#242326;border:0;border-radius:6px;box-shadow:inset 0 1px #ffffff08}
 .dc-feed-series{font-size:12px;color:#d9bd7e;margin:0 0 8px;overflow-wrap:anywhere}
 .dc-feed-series[hidden],.dc-bet-row>.dc-round-bonuses[hidden],.dc-bet-row>strong[hidden]{display:none}
+.dc-feed-round{display:grid;gap:5px;border:0;padding:0;background:none;min-width:0}
+.dc-feed-round+.dc-feed-round{margin-top:16px}
+#dream #dc-feed-list[data-feed]:has(>.dc-feed-round){display:block}
+#dream .dc-amount button{display:grid;place-items:center;padding:0;line-height:1}
+#dream .dc-amount button svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#dream .dc-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:24px;z-index:3;pointer-events:none;background:linear-gradient(transparent,var(--dc-edge-color,#130a20));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
+#dream .dc-legend{z-index:4}
