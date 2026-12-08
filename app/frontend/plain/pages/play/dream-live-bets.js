@@ -8,7 +8,7 @@
   function stop(){enabled=false;state=null;round=null;seeded=false;high=0n;clear();}
   function pump(){
    pumpTimer=0;if(!enabled||!queue.length)return;
-   if(layer.children.length<3){
+   if(layer.children.length<2){
     const bet=queue.shift(),node=document.createElement('div'),name=document.createElement('span'),value=document.createElement('span');
     node.className='dc-live-bet';node.dataset.betId=bet.id;name.className='dc-live-bet-name';name.textContent=bet.name;
     value.textContent=bet.sector+'x · '+BigInt(bet.amount).toLocaleString('ru-RU')+' PF';node.append(name,value);layer.append(node);
@@ -26,7 +26,7 @@
     const latest=items.reduce((n,b)=>BigInt(b.id)>n?BigInt(b.id):n,high);
     if(seeded){
      const added=items.filter(b=>BigInt(b.id)>high&&!b.mine&&b.status==='accepted').sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);
-     queue.push(...added);queue=queue.slice(-8);if(!pumpTimer)pump();
+     queue.push(...added);queue=queue.slice(0,64);if(!pumpTimer)pump();
     }
     high=latest;seeded=true;
    }catch{/* Connection recovery must not interrupt betting or replay old notifications. */}

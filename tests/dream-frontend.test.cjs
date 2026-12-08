@@ -254,7 +254,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="m7"] text')).fill`),'rgb(244, 205, 118)');
   assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="m2"] text')).fill`),'rgb(226, 228, 232)');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-controls")).borderTopColor'),'rgb(81, 70, 55)');
-  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-live-bets,.dc-live-bet,.dc-stake-float").length'),0);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-live-bet,.dc-stake-float").length'),0);
   assert.equal(calls.length,beforeCalls,'visual theme switch never submits a bet');
   state.bets=[{sector:2,amount:'500000'},{sector:2,amount:'500000'}];
   await browser.waitFor(`document.querySelector('[data-sector="2"] .dc-pool-total').textContent==="1кк"`);

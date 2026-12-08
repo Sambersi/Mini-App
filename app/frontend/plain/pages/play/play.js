@@ -42,6 +42,7 @@
   const pendingRead=performRequest(path,options).finally(()=>{if(readRequests.get(path)===pendingRead)readRequests.delete(path);});
   readRequests.set(path,pendingRead);return pendingRead;
  }
+ const liveBets=window.DreamLiveBets.create($('.dc-stage'),request);
  async function performRequest(path,options={}){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),8000);
   try{const r=await fetch('/api/v2/dream/'+path,{...options,signal:abort.signal});let data;try{data=JSON.parse(await r.text());}catch{throw Object.assign(new Error('Invalid response'),{code:r.status===401?'AUTH_REQUIRED':r.status===403?'FORBIDDEN':'UNAVAILABLE'});}
@@ -183,7 +184,7 @@
  }
  if(feedFilter==='current'&&feedRound!==s.roundId){feedRound=s.roundId;resetFeed();}
  if(Date.now()-lastFeed>2500)feed();
- character.sync(s);
+ character.sync(s);liveBets.sync(s,!document.hidden);
  if(entryWaiting){entryWaiting=false;const token=entryToken;entry.progress(80);character.loaded.then(()=>{if(token===entryToken)entry.progress(95);return character.firstFrame;}).then(()=>requestAnimationFrame(()=>{if(token===entryToken&&!root.hidden)entry.hide();}));}
  clock();
  }
@@ -196,7 +197,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(clampStake(actions[b.dataset.change]));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
   if(b.dataset.sector||b.id==='dc-repeat'){
    if(b.disabled||busy||pending||!connected||!current)return;
    busy=true;
