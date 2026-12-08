@@ -280,6 +280,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('(()=>{const card=document.querySelector(".dc-feed-round>.dc-bet-row"),group=card.parentElement;return Math.abs(card.getBoundingClientRect().width-group.getBoundingClientRect().width)<1})()'),true,'a single win fills the round width');
   assert.equal(await browser.evaluate('(()=>{const r=document.querySelector(".dc-bet-row").getBoundingClientRect(),parts=[...document.querySelectorAll(".dc-bet-chip>.dc-bet-sector,.dc-bet-chip>.dc-bet-amount,.dc-bet-chip>.dc-bet-result")].map(n=>n.getBoundingClientRect());return r.height<=52&&parts.every(p=>Math.abs(p.y+p.height/2-parts[0].y-parts[0].height/2)<1)&&parts[0].right<parts[1].left&&parts[1].right<parts[2].left})()'),true,'compact multiplier/stake/result share one horizontal line');
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-feed-columns")).display'),'grid');
+  assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-bet-sector")).whiteSpace'),'nowrap');
   await browser.evaluate('document.querySelector(".dc-bets-panel").scrollIntoView()');
   await browser.screenshot(path.resolve('temp/dream-wins-fill55.png'));
   groupedFeed=true;currentFeed=true;state.multiplier='14';
