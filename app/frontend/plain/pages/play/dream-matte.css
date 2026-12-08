@@ -53,8 +53,8 @@
 #dream[data-theme=matte] .dc-disc.is-result .dc-cell.is-winner{filter:brightness(1.15)}
 #dream[data-theme=matte] .dc-bonus-burst .dc-hub{box-shadow:0 0 12px #CD9E4640,inset 0 2px 5px #0008}
 #dream[data-theme=matte] .dc-stage:has(.dc-bonus-burst) .dc-mult{box-shadow:0 0 8px #CD9E4633}
-#dream[data-theme=matte] .dc-outcome.is-loss{background:#44252c;border-color:#9b5965}
-#dream[data-theme=matte] .dc-outcome.is-win{background:#243d30;border-color:#6b9478}
+#dream[data-theme=matte] .dc-outcome.is-loss{background:#44252ccc;border-color:#9b5965}
+#dream[data-theme=matte] .dc-outcome.is-win{background:#243d30cc;border-color:#6b9478}
 #dream[data-theme=matte] .dc-result-center path{fill:var(--result-color);stroke:#ffdf88;stroke-width:2.5;filter:brightness(1.4) saturate(1.3) drop-shadow(0 0 4px #f7bd4c88)}
 #dream[data-theme=matte] .dc-result-side path{fill:color-mix(in srgb,var(--result-color) 50%,#171321);stroke:#c3a153}
 #dream[data-theme=matte] .dc-entry-track{background:#242126}
