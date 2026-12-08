@@ -55,7 +55,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('!document.querySelector(".dc-sector").disabled');
   assert.equal(calls[2].sector,10);assert.notEqual(calls[2].attempt,calls[0].attempt);assert.match(calls[2].attempt,/^[a-f0-9-]{36}$/);
   assert.equal(await browser.evaluate('document.querySelector(".dc-message").textContent'), 'Ставка принята');
-  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-stake-float").length'),0);
+  assert.equal(await browser.evaluate(`document.querySelector('.dc-sector[data-sector="10"]>.dc-stake-float')?.textContent`),BigInt(50000).toLocaleString('ru-RU')+' PF');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-stake-float")].every(n=>n.parentElement.matches("button.dc-sector"))'),true,'receipt floats originate only from betting buttons');
   await browser.evaluate('document.querySelector("#dc-amount").value="12345";document.querySelector(".dc-sound").click()');
   assert.equal(await browser.evaluate('localStorage.getItem("fbot-wheel-sound")'),'off');
   assert.equal(await browser.evaluate('document.querySelector(".dc-sound").getAttribute("aria-label")'),'Включить звук');

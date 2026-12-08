@@ -51,9 +51,23 @@
    if(!r.ok){const definitive=[400,401,403,404,409].includes(r.status);throw Object.assign(new Error('HTTP error'),{code:definitive?(data.error&&data.error!=='UNAVAILABLE'?data.error:r.status===401?'AUTH_REQUIRED':'REJECTED'):'UNAVAILABLE'});}return data;
   }finally{clearTimeout(timeout);}
  }
+ const stakeFloats=new Map();
+ function removeStakeFloat(node){clearTimeout(stakeFloats.get(node));stakeFloats.delete(node);node.remove();}
+ function showStakeReceipt(result,accepted){
+  if(root.hidden||result.roundId&&current?.roundId!==result.roundId)return;
+  const bets=Array.isArray(result.bets)?result.bets:accepted.sector&&accepted.amount?[accepted]:[],totals=new Map();
+  for(const bet of bets)totals.set(Number(bet.sector),(totals.get(Number(bet.sector))||0n)+BigInt(bet.amount));
+  for(const [sector,total]of totals){
+   const button=root.querySelector('.dc-sector[data-sector="'+sector+'"]');if(!button)continue;
+   while(stakeFloats.size>=12)removeStakeFloat(stakeFloats.keys().next().value);
+   const node=document.createElement('span');node.className='dc-stake-float';node.textContent=fmt(total)+' PF';node.setAttribute('aria-hidden','true');button.append(node);
+   node.addEventListener('animationend',()=>removeStakeFloat(node),{once:true});stakeFloats.set(node,setTimeout(()=>removeStakeFloat(node),1800));
+  }
+ }
  function acceptReceipt(result){
   const accepted=pending;
   if(accepted){
+   showStakeReceipt(result,accepted);
    trackRound(result.roundId||accepted.roundId);sound?.bet();
   }
   pending=null;storePending();
@@ -201,7 +215,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(clampStake(actions[b.dataset.change]));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;historyDetails.close();sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;for(const node of [...stakeFloats.keys()])removeStakeFloat(node);historyDetails.close();sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
   if(b.dataset.sector||b.id==='dc-repeat'){
    if(b.disabled||busy||pending||!connected||!current)return;
    busy=true;

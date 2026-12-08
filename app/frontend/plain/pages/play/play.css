@@ -216,6 +216,9 @@
 #dream .dc-amount button svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #dream .dc-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:24px;z-index:3;pointer-events:none;background:linear-gradient(transparent,var(--dc-edge-color,#130a20));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);mask-image:linear-gradient(transparent,#000);-webkit-mask-image:linear-gradient(transparent,#000)}
 #dream .dc-legend{z-index:4}
+#dream .dc-sector>.dc-stake-float{position:absolute;left:50%;top:50%;z-index:4;pointer-events:none;white-space:nowrap;color:#fff8e9;font-size:12px;font-weight:700;line-height:1.2;text-shadow:0 1px 3px #000;transform:translate(-50%,-50%);animation:dc-stake-rise 1.4s ease-out both}
+@keyframes dc-stake-rise{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,calc(-50% - 60px))}}
+@media(prefers-reduced-motion:reduce){#dream .dc-sector>.dc-stake-float{animation-name:dc-stake-fade}@keyframes dc-stake-fade{0%,30%{opacity:1}100%{opacity:0}}}
 #dream #dc-history button{font:inherit;color:inherit;padding:2px 7px;border:1px solid var(--dc);border-radius:20px;background:color-mix(in srgb,var(--dc) 24%,#140b21);white-space:nowrap;line-height:normal}
 #dream[data-theme=matte] #dc-history button{background:color-mix(in srgb,var(--dc) 20%,#131315);border-color:color-mix(in srgb,var(--dc) 50%,#6e5f49)}
 .dc-player-name{display:flex;align-items:center;gap:6px;min-width:0}
