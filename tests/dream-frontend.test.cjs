@@ -255,6 +255,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   duplicateFeed=true;
   await browser.evaluate('document.querySelector("[data-feed=all]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===4');
+  await new Promise(resolve=>setTimeout(resolve,1300));
+  assert.equal(await browser.evaluate('document.querySelectorAll(".dc-bet-chip .dc-pool-total").length'),0,'history chips must never receive own-stake button counters');
+  assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-pool-total")].every(n=>n.parentElement.matches("button.dc-sector"))'),true,'all stake counters belong only to the six betting buttons');
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bet-row")].every(r=>r.querySelectorAll(".dc-bet-chip").length===1)'),true);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-feed-tabs")).display'),'grid');
   await browser.evaluate('document.querySelector(".dc-sectors").scrollIntoView()');

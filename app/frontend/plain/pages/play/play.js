@@ -115,7 +115,7 @@
  }
  function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число — сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=(current.testOdds?'Тестовые шансы · ':'')+(feedback||l[1]);
   const closed=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;
-  for(const b of root.querySelectorAll('[data-sector]'))b.disabled=closed||maxStake()<100;
+  for(const b of root.querySelectorAll('.dc-sector[data-sector]'))b.disabled=closed||maxStake()<100;
   const repeat=$('#dc-repeat'),doubling=current.bets.length>0;
   repeat.textContent=doubling?'Удвоить':'Повторить';
   repeat.dataset.mode=doubling?'double':'repeat';
@@ -138,7 +138,7 @@
  if(!root.classList.contains('dc-is-loading')&&current?.roundId===s.roundId&&DreamUI.bonusTier(s.multiplier)>=3&&BigInt(s.multiplier)>BigInt(current.multiplier))shakeBonus();
  connected=true;current=s;updateMultipliers();offset=s.serverNow-Date.now();$('#dc-balance').textContent=fmt(s.balance);capStakeInput();
  const mult=BigInt(s.multiplier);const tier=DreamUI.bonusTier(s.multiplier);$('.dc-mult').dataset.bonusTier=String(tier);$('.dc-mult').title=tier?'Серия бонусов: '+(tier===3?'3 и более':tier):'Бонусы ещё не выпадали';$('.dc-mult').textContent=mult===1n?'Множитель не активирован':'Множитель ×'+fmt(mult);
- for(const b of root.querySelectorAll('[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-pressed',String(total>0n));b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
+ for(const b of root.querySelectorAll('.dc-sector[data-sector]')){const x=Number(b.dataset.sector),total=s.bets.filter(v=>Number(v.sector)===x).reduce((n,v)=>n+BigInt(v.amount),0n);let badge=b.querySelector('.dc-pool-total');if(!badge){badge=document.createElement('span');badge.className='dc-pool-total';b.append(badge);}const pool=String(total);badge.hidden=total===0n;badge.textContent=DreamUI.compactStake(pool);badge.title=fmt(pool)+' PF — ваши ставки за раунд';b.classList.toggle('has-bet',total>0n);b.setAttribute('aria-pressed',String(total>0n));b.setAttribute('aria-label','Поставить '+amount()+' PF на '+x+'x');}
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent='Seed: '+s.lastProof.seed+'\nSHA-256: '+s.lastProof.hash;
  const nextHistory=JSON.stringify(s.history);
@@ -159,7 +159,7 @@
  if(entryWaiting){entryWaiting=false;const token=entryToken;entry.progress(80);character.loaded.then(()=>{if(token===entryToken)entry.progress(95);return character.firstFrame;}).then(()=>requestAnimationFrame(()=>{if(token===entryToken&&!root.hidden)entry.hide();}));}
  clock();
  }
- async function poll(session=pollSession){if(root.hidden||session!==pollSession)return;try{const s=await request('state');if(session===pollSession)render(s);}catch{if(session!==pollSession||root.hidden)return;connected=false;entry.fail();message('Нет соединения. Восстанавливаем…');for(const b of root.querySelectorAll('[data-sector],#dc-repeat'))b.disabled=true;}finally{if(session===pollSession&&!root.hidden){const remaining=current?current.deadline-Date.now()-offset:0;const delay=current&&['BETTING','MULTIPLIER'].includes(current.phase)&&remaining<1500?150:1000;timer=setTimeout(()=>poll(session),delay);}}}
+ async function poll(session=pollSession){if(root.hidden||session!==pollSession)return;try{const s=await request('state');if(session===pollSession)render(s);}catch{if(session!==pollSession||root.hidden)return;connected=false;entry.fail();message('Нет соединения. Восстанавливаем…');for(const b of root.querySelectorAll('.dc-sector[data-sector],#dc-repeat'))b.disabled=true;}finally{if(session===pollSession&&!root.hidden){const remaining=current?current.deadline-Date.now()-offset:0;const delay=current&&['BETTING','MULTIPLIER'].includes(current.phase)&&remaining<1500?150:1000;timer=setTimeout(()=>poll(session),delay);}}}
  $('#dc-amount').addEventListener('input',capStakeInput);
  $('#dc-amount').addEventListener('blur',()=>$('#dc-amount').value=fmt(amount()));
  root.addEventListener('click',async e=>{
@@ -187,7 +187,7 @@
  for(const id of ['dream-open','dream-matte-open'])document.getElementById(id).addEventListener('click',()=>{
   root.dataset.theme=id==='dream-matte-open'?'matte':'classic';
   $('.dc-head h1').textContent=id==='dream-matte-open'?'Dream Matte':'Dream Catcher';
-  for(const button of root.querySelectorAll('[data-sector]'))button.style.setProperty('--dc',sectorColor(button.dataset.sector));
+  for(const button of root.querySelectorAll('.dc-sector[data-sector]'))button.style.setProperty('--dc',sectorColor(button.dataset.sector));
   historySignature='';
   root.querySelectorAll('.dc-outcome').forEach(n=>n.remove());feedback='';$('#dc-subtitle').setAttribute('role','status');
   root.hidden=false;entryToken++;entryWaiting=true;entry.start();const token=entryToken;
