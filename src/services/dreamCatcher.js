@@ -195,6 +195,18 @@ function createDreamCatcher(runtime,{runTransaction,now=Date.now,draw,mainAdmin=
    return getDreamOdds();
   });
  }
- return {getDreamBets,getDreamOdds,saveDreamOdds,advanceDream:advance,placeDreamBet,getDreamState,getWalletLimits,saveWalletLimits};
+ async function requireViewer(actor){const p=await runtime.one('SELECT registered,archived_at_ms FROM players WHERE telegram_id=?',[String(actor)]);if(!p?.registered||p.archived_at_ms!=null)fail('PLAYER_MISSING');}
+ function validHistoryId(id){if(typeof id!=='string'||!/^\d{1,19}$/.test(id))fail('DREAM_INVALID');}
+ async function getDreamBetAvatarPlayer(actor,id){validHistoryId(id);await requireViewer(actor);const b=await runtime.one('SELECT p.telegram_id FROM dream_bets b JOIN players p ON p.telegram_id=b.player_id WHERE b.id=? AND p.archived_at_ms IS NULL AND p.registered=1',[id]);return b?String(b.telegram_id):null;}
+ async function getDreamSpinProof(actor,id){
+  validHistoryId(id);await requireViewer(actor);
+  const row=await runtime.one("SELECT s.round_id,r.status,r.odds_json,r.finished_ms,d.commitment,d.seed FROM dream_spins s JOIN dream_rounds r ON r.id=s.round_id LEFT JOIN dream_randomness d ON d.round_id=r.id WHERE s.id=? AND s.finished_ms<=?",[id,now()]);
+  if(!row)fail('DREAM_NOT_FOUND');
+  const complete=row.status==='finished';
+  const result={roundId:row.round_id,hash:row.commitment||null,complete,finished:complete?Number(row.finished_ms):null};
+  if(complete){result.seed=row.seed||null;result.weights=row.odds_json?JSON.parse(row.odds_json):null;result.spins=(await runtime.many('SELECT sector_index FROM dream_spins WHERE round_id=? ORDER BY id',[row.round_id])).map(s=>Number(s.sector_index));}
+  return result;
+ }
+ return {getDreamBetAvatarPlayer,getDreamSpinProof,getDreamBets,getDreamOdds,saveDreamOdds,advanceDream:advance,placeDreamBet,getDreamState,getWalletLimits,saveWalletLimits};
 }
 module.exports={pickDreamSector,ODDS_VALUES,createDreamCatcher,SECTORS,SPIN_MS,BONUS_MS};

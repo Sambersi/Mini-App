@@ -43,6 +43,7 @@
   readRequests.set(path,pendingRead);return pendingRead;
  }
  const liveBets=window.DreamLiveBets.create($('.dc-stage'),request);
+ const historyDetails=window.DreamHistoryDetails.create(root,request,()=>current?.sectors||[]);
  async function performRequest(path,options={}){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),8000);
   try{const r=await fetch('/api/v2/dream/'+path,{...options,signal:abort.signal});let data;try{data=JSON.parse(await r.text());}catch{throw Object.assign(new Error('Invalid response'),{code:r.status===401?'AUTH_REQUIRED':r.status===403?'FORBIDDEN':'UNAVAILABLE'});}
@@ -92,7 +93,7 @@
      container=group;
     }
     const key=filter==='current'?JSON.stringify([bet.playerRef||bet.name,bet.roundId]):'bet:'+bet.id;let row=[...container.children].find(r=>r.dataset.group===key);
-    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;title.hidden=filter==='wins';const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);container.append(row);}
+    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;title.hidden=filter==='wins';if(filter==='all')historyDetails.avatar(title,bet);const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);container.append(row);}
     row.dataset.round=bet.roundId;row.dataset.multiplier=bet.multiplier||'1';
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;
     const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.style.setProperty('--bet-color',sectorColor(bet.sector));chip.dataset.betId=bet.id;chip.dataset.sector=bet.sector;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
@@ -173,7 +174,7 @@
  $('#dc-fair-hash').textContent=s.fairness?.hash||'Хэш недоступен для старого раунда';
  $('#dc-proof').hidden=!s.lastProof;if(s.lastProof)$('#dc-proof-text').textContent='Seed: '+s.lastProof.seed+'\nSHA-256: '+s.lastProof.hash;
  const nextHistory=JSON.stringify(s.history);
- if(nextHistory!==historySignature){historySignature=nextHistory;$('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('span');el.style.setProperty('--dc',sectorColor(h.value));el.textContent=String(h.value).startsWith('m')?String(h.value).slice(1)+'x MULT':h.value+'x'+(BigInt(h.multiplier||1)>1n?' · ×'+h.multiplier:'');el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
+ if(nextHistory!==historySignature){historySignature=nextHistory;$('#dc-history').replaceChildren(...s.history.map(h=>{const el=document.createElement('button');el.type='button';el.dataset.spinId=h.id;el.onclick=()=>historyDetails.show(h.id);el.style.setProperty('--dc',sectorColor(h.value));el.textContent=String(h.value).startsWith('m')?String(h.value).slice(1)+'x MULT':h.value+'x'+(BigInt(h.multiplier||1)>1n?' · ×'+h.multiplier:'');el.title=String(h.value).startsWith('m')?'Множитель':'Числовой сектор';return el;}));
  }
  $('.dc-wheel').classList.toggle('is-spinning',s.phase==='SPINNING');
  if(s.spinId!==lastSpin||s.phase!==lastPhase){
@@ -199,7 +200,7 @@
   if(b.dataset.change){const n=amount(),step=Number(DreamUI.stakeStep(current?.balance||0)),actions={minus:n-step,plus:n+step,double:n*2,half:Math.floor(n/2),min:100,max:Math.min(500000,Number(current?.balance||0))};$('#dc-amount').value=fmt(clampStake(actions[b.dataset.change]));}
   if(b.classList.contains('dc-help'))$('.dc-rules').hidden=false;
   if(b.closest('.dc-rules'))$('.dc-rules').hidden=true;
-  if(b.classList.contains('dc-back')){root.hidden=true;sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
+  if(b.classList.contains('dc-back')){root.hidden=true;historyDetails.close();sectorResult.clear();clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');entryToken++;entryWaiting=false;entry.hide();pollSession++;clearTimeout(timer);animation?.cancel();stopFlapper();character.stop();liveBets.stop();clearTimeout(effectTimer);$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.dc-spark').forEach(n=>n.remove());return;}
   if(b.dataset.sector||b.id==='dc-repeat'){
    if(b.disabled||busy||pending||!connected||!current)return;
    busy=true;

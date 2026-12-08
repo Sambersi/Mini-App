@@ -437,3 +437,5 @@
 7 декабря: GET /api/v2/dream/state добавляет lastProof.finished — существующий finished_ms завершённого раунда. Композиция dream-sector-result.js использует lastProof.spins для финального сектора и время завершения для четырёхсекундного показа. Соседи берутся из физического DreamWheel.layout. Новых маршрутов и миграций нет.
 
 7 декабря: «Играть» → #dream-matte-open открывает Dream Matte через общий play.js, data-theme=matte и dream-matte.css. #dream-open выбирает исходное оформление. Обе карточки используют существующий /api/v2/dream/*, общий раунд, кошелёк и ставки.
+
+8 декабря details57: зарегистрированный неархивный зритель → GET /api/v2/dream/bets/:id/avatar (JPEG/204, владелец определяется по ставке, token/Telegram id не раскрываются); GET /api/v2/dream/spins/:id/proof (истёкшее вращение; seed/weights/spins только после завершения всего раунда). Оба endpoint только читают, работают за общей Telegram-подписью. Верхние результаты открывают dialog с независимым пересчётом хэша и HMAC; тестовые веса обозначаются явно.

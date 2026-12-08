@@ -1,11 +1,9 @@
 'use strict';
-function createMarketAvatar({db,token,fetcher=fetch}) {
+function createTelegramAvatar({token,fetcher=fetch}) {
   const cache=new Map();
-  return async function avatar(actor,offerId){
-    const offer=await db.getSkinMarketOffer(actor,offerId);
-    const player=await db.getUserByNumericId(offer.owner.id);
-    if(!player||!token)return null;
-    const key=String(player.id),existing=cache.get(key);
+  return async function avatar(playerId){
+    if(!playerId||!token)return null;
+    const key=String(playerId),existing=cache.get(key);
     if(existing&&existing.expires>Date.now())return existing.promise;
     const entry={expires:Date.now()+30000,promise:null};
     entry.promise=(async()=>{
@@ -26,4 +24,8 @@ function createMarketAvatar({db,token,fetcher=fetch}) {
     cache.set(key,entry);return entry.promise;
   };
 }
-module.exports={createMarketAvatar};
+function createMarketAvatar({db,token,fetcher=fetch}){
+ const load=createTelegramAvatar({token,fetcher});
+ return async(actor,offerId)=>{const offer=await db.getSkinMarketOffer(actor,offerId);const player=await db.getUserByNumericId(offer.owner.id);return load(player?.id);};
+}
+module.exports={createMarketAvatar,createTelegramAvatar};
