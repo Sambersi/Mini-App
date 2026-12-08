@@ -66,7 +66,8 @@
  }
  const feedItems=new Map();
  const series=document.createElement('p');series.className='dc-feed-series';series.hidden=true;$('#dc-feed-list').before(series);
- function resetFeed(){feedItems.clear();series.hidden=true;feedRequest++;feedCursor=null;lastFeed=0;$('#dc-feed-list').replaceChildren();$('#dc-feed-empty').hidden=false;$('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-more').hidden=true;}
+ const feedColumns=document.createElement('div');feedColumns.className='dc-feed-columns';feedColumns.hidden=true;feedColumns.setAttribute('aria-hidden','true');feedColumns.innerHTML='<span></span><span>Ставка</span><span>Выигрыш</span>';$('#dc-feed-list').before(feedColumns);
+ function resetFeed(){feedItems.clear();series.hidden=true;feedColumns.hidden=true;feedRequest++;feedCursor=null;lastFeed=0;$('#dc-feed-list').replaceChildren();$('#dc-feed-empty').hidden=false;$('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-more').hidden=true;}
  async function feed(more=false){
   const seq=++feedRequest,filter=feedFilter,roundId=current?.roundId;lastFeed=Date.now();
   try{const data=await request('bets?filter='+filter+(more&&feedCursor?'&before='+feedCursor:''));if(seq!==feedRequest||filter==='current'&&current?.roundId!==roundId)return;
@@ -80,6 +81,7 @@
     else grouped.set(key,{...bet});
    }
    $('#dc-feed-list').replaceChildren();$('#dc-feed-list').dataset.feed=filter;
+   feedColumns.hidden=filter==='current';feedColumns.lastElementChild.textContent=filter==='wins'?'Выигрыш':'Результат';
    series.dataset.bonuses=JSON.stringify([...feedItems.values()].find(b=>b.roundId===roundId&&b.bonuses?.length)?.bonuses||[]);
    for(const bet of grouped.values()){
     if(filter==='current'&&bet.roundId!==roundId)continue;
