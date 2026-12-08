@@ -115,4 +115,6 @@ const applyDreamCommitmentsMigration = connection => applyActiveMigration(connec
 
 const applyCrashMigration = connection => applyActiveMigration(connection, 42);
 
-module.exports = { applyCrashMigration, applyDreamCommitmentsMigration, applyDreamOddsMigration, applyDreamMigration, applySkinCatalogMigration, applySkinMarketMigration, applySkinAdministrationMigration, applyBroadcastDeliveryMigration, applyBroadcastDraftMigration, applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };
+const applyCrashRebetMigration = connection => applyActiveMigration(connection, 43);
+
+module.exports = { applyCrashRebetMigration, applyCrashMigration, applyDreamCommitmentsMigration, applyDreamOddsMigration, applyDreamMigration, applySkinCatalogMigration, applySkinMarketMigration, applySkinAdministrationMigration, applyBroadcastDeliveryMigration, applyBroadcastDraftMigration, applyTechAccountMigration, applyFoundation, applyAccountArchiveMigration, applyPlayerBankMigration, applyWebBonusMigration };

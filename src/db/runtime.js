@@ -24,6 +24,7 @@ function createDatabaseRuntime(pool){
           await require('./migrate').applyDreamOddsMigration(connection);
           await require('./migrate').applyDreamCommitmentsMigration(connection);
           await require('./migrate').applyCrashMigration(connection);
+          await require('./migrate').applyCrashRebetMigration(connection);
         }
         finally{connection.release();}
       }

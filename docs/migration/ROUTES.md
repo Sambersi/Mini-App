@@ -442,3 +442,5 @@
 # Crash — 8 декабря 2026
 
 «Играть» → третья карточка Crash. Telegram-подпись → `/api/crash`: GET state, GET bets (current/mine/wins/all, before), GET rounds/:id/proof; POST bets/cancel/cashout с roundId, hand и attempt. Финансовые операции изолированы от Dream. Подробный контракт — ../CRASH.md; ручные сценарии — CRASH_MANUAL_TESTS.md.
+
+8 декабря deck2: state добавляет WAITING (start=0), первая успешная ставка запускает общий отсчёт. После cancel разрешён новый POST bets с новым attempt той же рукой. GET bets дополнен playerRef/started/roundCents (только завершённый результат); GET bets/:id/avatar защищён Telegram-подписью, возвращает JPEG/204, без Telegram id/token в ответе. На экране три вкладки: current/wins/all; mine оставлен для совместимости API.
