@@ -55,7 +55,7 @@
 #dream[data-theme=matte] .dc-stage:has(.dc-bonus-burst) .dc-mult{box-shadow:0 0 8px #CD9E4633}
 #dream[data-theme=matte] .dc-outcome.is-loss{background:#44252c;border-color:#9b5965}
 #dream[data-theme=matte] .dc-outcome.is-win{background:#243d30;border-color:#6b9478}
-#dream[data-theme=matte] .dc-result-center path{fill:color-mix(in srgb,var(--result-color) 74%,#131315);stroke:#CD9E46;filter:drop-shadow(0 1px 2px #0006)}
+#dream[data-theme=matte] .dc-result-center path{fill:color-mix(in srgb,var(--result-color) 92%,#fff);stroke:#efd08c;filter:drop-shadow(0 1px 3px #cd9e4655)}
 #dream[data-theme=matte] .dc-result-side path{fill:color-mix(in srgb,var(--result-color) 28%,#131315);stroke:#927744}
 #dream[data-theme=matte] .dc-entry-track{background:#242126}
 #dream[data-theme=matte] .dc-entry-progress{background:#CD9E46;box-shadow:none}

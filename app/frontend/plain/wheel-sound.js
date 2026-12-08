@@ -73,5 +73,19 @@ const wheelSound = (() => {
 
   function bet(){tone(0,1046,880,.075,.09,'triangle');tone(.055,1568,1319,.1,.07);}
   function loss(){tone(0,294,220,.2,.08,'triangle');tone(.13,220,147,.24,.065);}
-  return { bet, loss, isEnabled: () => enabled, setEnabled, unlock, tick, start, reward };
+  function bonus(value){
+    tone(0,110,48,.45,.43,'triangle');
+    const root=value===7?392:587;
+    [1,1.5,2].forEach((ratio,i)=>tone(.06+i*.08,root*ratio,root*ratio*.99,.65,.16,'triangle'));
+  }
+  let airBuffer;
+  function whoosh(){
+    if(!enabled||audio?.state!=='running'||document.hidden)return;
+    if(!airBuffer){airBuffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*.4),audio.sampleRate);const data=airBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;}
+    const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain(),at=audio.currentTime;
+    source.buffer=airBuffer;filter.type='highpass';filter.frequency.setValueAtTime(350,at);filter.frequency.exponentialRampToValueAtTime(5000,at+.35);
+    gain.gain.setValueAtTime(.001,at);gain.gain.exponentialRampToValueAtTime(.5,at+.08);gain.gain.exponentialRampToValueAtTime(.001,at+.4);
+    source.connect(filter).connect(gain).connect(output);source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};source.start(at);source.stop(at+.4);
+  }
+  return { bet, loss, bonus, whoosh, isEnabled: () => enabled, setEnabled, unlock, tick, start, reward };
 })();

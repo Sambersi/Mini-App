@@ -221,8 +221,12 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-disc").getAnimations().length===1');
   state.phase='MULTIPLIER';state.multiplier='7';state.deadline=Date.now()+3500;
   await browser.waitFor('document.querySelector(".dc-bonus-burst")');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result [data-position=center]").dataset.value'),'m7');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-bonus-banner").dataset.value'),'m7');
+  assert.equal(await browser.evaluate('document.querySelector(".dc-bonus-banner").hidden'),false);
+  assert.equal(await browser.evaluate('document.querySelector(".dc-sector-result").hasAttribute("hidden")'),true);
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-spark").length'),40);
+  await new Promise(resolve=>setTimeout(resolve,1400));
+  await browser.screenshot(path.resolve('temp/dream-gold-banner52.png'));
   await browser.screenshot(path.resolve('temp/dream-bonus-live34.png'));
   state.roundId='repeat-round';state.phase='WAITING';state.bets=[];state.repeatCost='125';state.balance='150';
   state.lastProof={...state.lastProof,roundId:'spectator-round',finished:Date.now(),spins:[state.sectors.indexOf(40)]};

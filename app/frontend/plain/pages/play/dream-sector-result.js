@@ -3,7 +3,7 @@
   const ns='http://www.w3.org/2000/svg';
   const holdMs=4000,fadeMs=220;
 
-  function create(stage,wheelView){
+  function create(stage,wheelView,{onBonusEnter=()=>{},onBonusExit=()=>{}}={}){
     const wheel=stage.querySelector('.dc-wheel');
     const shade=document.createElement('div');
     shade.className='dc-result-shade';
@@ -27,18 +27,23 @@
       <text x="150" y="79"></text><text class="dc-result-mult-label" x="150" y="97"></text>
     </g>`;
     stage.append(svg);
-    let lastKey='',holdTimer=0,fadeTimer=0;
+    const banner=document.createElement('div');banner.className='dc-bonus-banner';banner.hidden=true;banner.setAttribute('role','status');
+    banner.innerHTML='<b class="dc-bonus-value"></b><div class="dc-bonus-caption"><svg viewBox="0 0 310 80" aria-hidden="true"><text x="0" y="66" textLength="310" lengthAdjust="spacingAndGlyphs">MULTIPLIER</text></svg><span>МНОЖИТЕЛЬ АКТИВИРОВАН</span></div>';
+    stage.append(banner);
+    let lastKey='',holdTimer=0,fadeTimer=0,exitTimer=0;
 
     function clear(){
       clearTimeout(holdTimer);
       clearTimeout(fadeTimer);
+      clearTimeout(exitTimer);
+      banner.hidden=true;banner.classList.remove('is-visible');
       svg.classList.remove('is-visible');
       shade.classList.remove('is-visible');
       svg.setAttribute('hidden','');
       shade.hidden=true;
     }
 
-    function show({sectors,sectorIndex,key,duration=holdMs}){
+    function show({sectors,sectorIndex,key,duration=holdMs,silent=false}){
       if(!key||key===lastKey||duration<=0)return false;
       const slots=wheelView.layout(sectors);
       const index=slots.findIndex(slot=>slot.index===sectorIndex);
@@ -60,7 +65,17 @@
       }
       svg.setAttribute('aria-label','Выпало '+(typeof center.value==='string'?'множитель ':'')+String(center.value).replace('m','')+'x');
       svg.dataset.key=key;
-      svg.removeAttribute('hidden');
+      const special=typeof center.value==='string';
+      if(special){
+        const time=Math.min(duration,2600),value=center.value==='m7'?7:2;
+        banner.dataset.value=center.value;banner.dataset.key=key;banner.style.setProperty('--bonus-duration',time+'ms');
+        banner.querySelector('.dc-bonus-value').textContent=value+'x';
+        banner.setAttribute('aria-label','Множитель '+value+'x активирован');
+        banner.hidden=false;banner.classList.add('is-visible');
+        if(!silent&&!document.hidden)onBonusEnter(value);
+        exitTimer=setTimeout(()=>{if(!silent&&!document.hidden&&!banner.hidden)onBonusExit(value);},time*.76);
+        duration=time;
+      }else svg.removeAttribute('hidden');
       shade.hidden=false;
       svg.classList.add('is-visible');
       shade.classList.add('is-visible');
