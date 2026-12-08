@@ -10,6 +10,7 @@ test('Dream result reference styling keeps toast centred, reduces it ten percent
  await b.waitFor('getComputedStyle(document.querySelector(".dc-sector-result")).opacity==="1"');
  assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-result-shade")).backdropFilter'),'blur(1.5px)');
  assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-outcome")).minHeight'),'63px');
+ assert.equal(await b.evaluate('getComputedStyle(document.querySelector(".dc-outcome")).animationDuration'),'6s');
  assert.equal(await b.evaluate('(()=>{const a=document.querySelector(".dc-outcome").getBoundingClientRect(),w=document.querySelector(".dc-wheel").getBoundingClientRect();return Math.abs(a.x+a.width/2-w.x-w.width/2)<1&&Math.abs(a.y+a.height/2-w.y-w.height/2)<1&&Math.abs(a.width-w.width*.72)<1})()'),true);
  assert.match(await b.evaluate('getComputedStyle(document.querySelector("#dream")).backgroundImage'),/gradient/);
  await b.evaluate('document.querySelector(".dc-outcome").remove()');await b.screenshot(path.resolve('temp/dream-result-reference61.png'));

@@ -186,7 +186,7 @@
  }
  if(prefill){$('#dc-amount').value=fmt(DreamUI.suggestedStake(s.balance));prefill=false;}
  if(s.bets.length)trackRound(s.roundId);
- const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш -'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-wheel').append(toast);showRoundSector(s,res.roundId);setTimeout(()=>toast.remove(),5200);if(net<0n)sound?.loss();else sound?.reward(false);}
+ const res=s.lastResult;if(res&&trackedRounds.has(String(res.roundId))&&res.roundId!==notifiedRound){notifiedRound=res.roundId;try{sessionStorage.setItem('dream-result:'+owner(),notifiedRound);}catch{}const net=BigInt(res.payout)-BigInt(res.stake),toast=document.createElement('div');toast.className='dc-outcome '+(net<0n?'is-loss':'is-win');toast.setAttribute('role','status');toast.textContent=net<0n?'Проигрыш -'+fmt(-net)+' PF':net>0n?'Выигрыш +'+fmt(net)+' PF':'Ставка возвращена';$('.dc-wheel').append(toast);showRoundSector(s,res.roundId);setTimeout(()=>toast.remove(),6200);if(net<0n)sound?.loss();else sound?.reward(false);}
  if(s.lastProof?.finished&&(entryWaiting||s.lastProof.roundId!==current?.lastProof?.roundId))showRoundSector(s,s.lastProof.roundId);
  if(lastPhase==='SPINNING'&&s.phase!=='SPINNING')celebrate(s);
  if(current?.roundId!==s.roundId||feedback.startsWith('Нет соединения.'))feedback='';
