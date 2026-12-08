@@ -77,17 +77,6 @@
 #dream[data-theme=matte] .dc-cell-frame{stroke:#060607}
 #dream[data-theme=matte] .dc-hub{background:radial-gradient(circle at 35% 20%,#2b2b30,#101012 75%);border-color:#d6ad56;box-shadow:inset 0 2px 6px #ffffff08,inset 0 -3px 8px #0008,0 1px 3px #0009}
 #dream[data-theme=matte] .dc-cell .dc-matte-pill-shadow{fill:#000;stroke:none}#dream[data-theme=matte] .dc-rim>.dc-matte-metal-grain{stroke:url(#dc-matte-grain)}
-/* Standalone physical controls; shared containers carry no visible frame. */
-#dream[data-theme=matte] .dc-controls,
-#dream[data-theme=matte] .dc-status,
-#dream[data-theme=matte] .dc-balance,
-#dream[data-theme=matte] .dc-history,
-#dream[data-theme=matte] .dc-legend,
-#dream[data-theme=matte] .dc-mult[data-bonus-tier] {
-  background:transparent;
-  border-color:transparent;
-  box-shadow:none;
-}
 #dream[data-theme=matte] .dc-status strong { color:#eee7db; letter-spacing:.15px; }
 #dream[data-theme=matte] .dc-status small { color:#a99f91; }
 #dream[data-theme=matte] .dc-amount input {
@@ -165,7 +154,7 @@
   border-radius:0;
   box-shadow:none;
 }
-#dream[data-theme=matte] .dc-bet-row { border-bottom-color:#39342b; }
+#dream[data-theme=matte] .dc-bet-row { background:#1b191f;border-color:#51483b;border-radius:13px; }
 #dream[data-theme=matte] .dc-bet-chip { border-left-color:var(--bet-color); }
 #dream[data-theme=matte] .dc-cell[data-value=m7]>path { fill:url(#dc-matte-gold); stroke:#d4a84e; }
 #dream[data-theme=matte] .dc-cell[data-value=m7] .dc-bonus-band { fill:#30240d; stroke:#e3b959; }

@@ -211,3 +211,5 @@
 8 December chips44: Dream / Dream Matte -> Bets, My wins, History -> coloured sector square + stake, live multiplier label, settled net retained. Flapper continuous elastic contact. Automated frontend/wheel 4/4; manual Telegram pending.
 
 8 декабря load45 → отдельная MariaDB, подписанные HTTP, пул 2/20 → 10/50/100 игроков → 0 ошибок; 100 игроков 5070 HTTP, burst 100/100, повторы без дублей. Проверены все 740 ставок, выплаты/кошельки. Admission/fairness/odds/frontend 5/5, live-bets/frontend 2/2; в браузере старый snapshotAt не перезаписывает баланс. Отчёт DREAM_LOAD_2026-12-08.md. Блокировки и атомарность денежных операций сохранены. Рабочую БД не нагружали, ручной Telegram и нагрузка остальных режимов: не выполнено.
+
+8 декабря frames46 → Dream / Dream Matte → при ставках отсутствуют live-уведомления и летящие собственные суммы; обычная лента сохранена. Dream Matte → восстановлены рамки общих контейнеров и строк. Chromium frontend 1/1: слоя уведомлений нет, рамка видима, размеры и финансовые API-вызовы сохранены. Ручной Telegram: не выполнено; публикация заблокирована сетевыми таймаутами health.
