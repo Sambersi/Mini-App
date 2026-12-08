@@ -97,7 +97,7 @@
     else grouped.set(key,{...bet});
    }
    $('#dc-feed-list').replaceChildren();$('#dc-feed-list').dataset.feed=filter;
-   feedColumns.hidden=filter==='current';feedColumns.lastElementChild.textContent=filter==='wins'?'Выигрыш':'Результат';
+   feedColumns.dataset.feed=filter;feedColumns.hidden=filter==='current';feedColumns.lastElementChild.textContent=filter==='wins'?'Выигрыш':'Результат';
    series.dataset.bonuses=JSON.stringify([...feedItems.values()].find(b=>b.roundId===roundId&&b.bonuses?.length)?.bonuses||[]);
    for(const bet of grouped.values()){
     if(filter==='current'&&bet.roundId!==roundId)continue;
@@ -108,11 +108,11 @@
      container=group;
     }
     const key=filter==='current'?JSON.stringify([bet.playerRef||bet.name,bet.roundId]):'bet:'+bet.id;let row=[...container.children].find(r=>r.dataset.group===key);
-    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;title.hidden=filter==='wins';if(filter==='all')historyDetails.avatar(title,bet);const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);container.append(row);}
+    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;title.hidden=filter==='wins';if(filter!=='wins')historyDetails.avatar(title,bet);const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);container.append(row);}
     row.dataset.round=bet.roundId;row.dataset.multiplier=bet.multiplier||'1';
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;
     const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.style.setProperty('--bet-color',sectorColor(bet.sector));chip.dataset.betId=bet.id;chip.dataset.sector=bet.sector;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
-    const label=document.createElement('strong');label.className='dc-bet-sector';label.textContent=bet.sector+'x';const amountLabel=document.createElement('span');amountLabel.className='dc-bet-amount';amountLabel.textContent=DreamUI.compactStake(bet.amount)+' PF';amountLabel.title=fmt(bet.amount)+' PF';const result=document.createElement('span');result.className='dc-bet-result';result.textContent=bet.status==='accepted'?'':bet.status==='lost'?'−'+fmt(bet.amount)+' PF':(BigInt(bet.net)>=0n?'+':'')+fmt(bet.net)+' PF';result.hidden=bet.status==='accepted';chip.title=bet.status==='accepted'?'Ставка принята':bet.status==='lost'?'Проигрыш':'Выигрыш';chip.append(label,amountLabel,result);row.querySelector('.dc-player-bets').append(chip);
+    const label=document.createElement('strong');label.className='dc-bet-sector';label.textContent=bet.sector+'x';const amountLabel=document.createElement('span');amountLabel.className='dc-bet-amount';amountLabel.textContent=DreamUI.compactStake(bet.amount)+' PF';amountLabel.title=fmt(bet.amount)+' PF';const result=document.createElement('span');result.className='dc-bet-result';result.textContent=bet.status==='accepted'?'':bet.status==='lost'?'−'+fmt(bet.amount)+' PF':(BigInt(bet.net)>=0n?'+':'')+fmt(bet.net)+' PF';result.hidden=bet.status==='accepted';result.title=result.textContent;chip.title=bet.status==='accepted'?'Ставка принята':bet.status==='lost'?'Проигрыш':'Выигрыш';chip.append(label,amountLabel,result);row.querySelector('.dc-player-bets').append(chip);
     if(bet.mine)row.dataset.mine='true';
     const all=[...row.querySelectorAll('.dc-bet-chip')],active=all.some(c=>c.dataset.status==='accepted'),net=all.reduce((n,c)=>n+BigInt(c.dataset.net),0n),stake=all.reduce((n,c)=>n+BigInt(c.dataset.amount),0n),total=row.querySelector('.dc-player-total');
     total.textContent=active?'Сумма ставок: '+fmt(stake)+' PF':'Итого: '+(net>=0n?'+':'')+fmt(net)+' PF';row.classList.toggle('lost',!active&&net<0n);row.classList.toggle('won',!active&&net>=0n);

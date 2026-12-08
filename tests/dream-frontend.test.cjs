@@ -290,6 +290,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-pool-total")].every(n=>n.parentElement.matches("button.dc-sector"))'),true,'all stake counters belong only to the six betting buttons');
   assert.equal(await browser.evaluate('[...document.querySelectorAll(".dc-bet-row")].every(r=>r.querySelectorAll(".dc-bet-chip").length===1)'),true);
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-feed-tabs")).display'),'grid');
+  assert.equal(await browser.evaluate('(()=>{const row=document.querySelector(".dc-bet-row:has(.dc-bet-chip.lost)"),avatar=row.querySelector(".dc-player-avatar").getBoundingClientRect(),name=row.querySelector(".dc-player-nickname").getBoundingClientRect(),sector=row.querySelector(".dc-bet-sector").getBoundingClientRect(),amount=row.querySelector(".dc-bet-amount").getBoundingClientRect(),result=row.querySelector(".dc-bet-result").getBoundingClientRect();return avatar.right<name.left&&name.right<=sector.left&&sector.right<=amount.left&&amount.bottom<result.top})()'),true,'history follows avatar/name, multiplier, stacked stake/result reference');
   await browser.evaluate('document.querySelector(".dc-sectors").scrollIntoView()');
   await browser.screenshot(path.resolve('temp/dream-matte-buttons47.png'));
   await browser.evaluate('document.querySelector("[data-feed=wins]").click()');
@@ -303,6 +304,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   groupedFeed=true;currentFeed=true;state.multiplier='14';
   await browser.evaluate('document.querySelector("[data-feed=current]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1&&document.querySelectorAll(".dc-bet-chip").length===2');
+  assert.equal(await browser.evaluate('document.querySelectorAll("#dc-feed-list[data-feed=current] .dc-player-avatar").length'),1);
   assert.equal(await browser.evaluate(`document.querySelector('.dc-bet-chip[data-sector="5"] .dc-bet-amount').textContent`),'2к PF');
   assert.equal(await browser.evaluate('document.querySelector(".dc-feed-series").hidden'),false);
   await browser.waitFor('document.querySelector(".dc-feed-series").textContent.includes("×2 → ×7")');

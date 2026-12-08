@@ -230,3 +230,14 @@
 #dream[data-theme=matte] .dc-feed-columns:not([hidden]){display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:0 10px;margin:0 0 7px;font-size:10px;color:#8f8995}
 #dream[data-theme=matte] .dc-feed-columns>span:last-child{text-align:right}
 #dream[data-theme=matte]{--dc-edge-color:#09080e}
+#dream .dc-player-name .dc-player-nickname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;color:inherit}
+#dream[data-theme=matte] .dc-feed-columns[data-feed=all]{display:none}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-row{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 9px;min-height:68px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-row>.dc-player-name{grid-column:1;grid-row:1;display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-player-avatar{width:42px;height:42px;border:1px solid #4c4a4b;font-size:18px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-row>.dc-player-bets{grid-column:2;grid-row:1;width:clamp(128px,35vw,160px)}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-chip{grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;gap:0 8px;align-items:center}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-sector{grid-column:1;grid-row:1/3;width:42px;height:48px;font-size:15px;border:1px solid color-mix(in srgb,var(--bet-color) 70%,#fff);border-radius:8px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-amount{grid-column:2;grid-row:1;text-align:right;font-size:13px;font-weight:700}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-result{grid-column:2;grid-row:2;border-top:1px solid #ffffff14;padding-top:4px;margin-top:3px;font-size:12px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=all] .dc-bet-chip.accepted .dc-bet-amount{grid-row:1/3}

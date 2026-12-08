@@ -48,7 +48,7 @@
   function pump(){while(active<3&&jobs.length){active++;jobs.shift()().finally(()=>{active--;pump();});}}
   function photo(bet){const key=bet.playerRef||bet.name;if(cache.has(key))return cache.get(key);const job=new Promise(resolve=>{jobs.push(async()=>{try{const r=await fetch('/api/v2/dream/bets/'+encodeURIComponent(bet.id)+'/avatar',{signal:AbortSignal.timeout(8000)});resolve(r.ok&&r.status!==204?await r.blob():null);}catch{resolve(null);}});pump();});if(cache.size>=64)cache.delete(cache.keys().next().value);cache.set(key,job);return job;}
   function avatar(title,bet){
-   title.classList.add('dc-player-name');const mark=document.createElement('span');mark.className='dc-player-avatar';mark.setAttribute('aria-hidden','true');mark.textContent=Array.from(bet.name||'?')[0].toUpperCase();title.prepend(mark);
+   title.classList.add('dc-player-name');const name=document.createElement('span');name.className='dc-player-nickname';name.textContent=bet.name;const mark=document.createElement('span');mark.className='dc-player-avatar';mark.setAttribute('aria-hidden','true');mark.textContent=Array.from(bet.name||'?')[0].toUpperCase();title.replaceChildren(mark,name);
    photo(bet).then(blob=>{if(!blob||!mark.isConnected)return;const url=URL.createObjectURL(blob),img=document.createElement('img');img.alt='';img.onload=()=>{URL.revokeObjectURL(url);if(mark.isConnected)mark.replaceChildren(img);};img.onerror=()=>URL.revokeObjectURL(url);img.src=url;});
   }
   return {show,close,avatar};
