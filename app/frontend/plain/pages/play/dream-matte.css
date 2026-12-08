@@ -214,3 +214,7 @@
 #dream[data-theme=matte] .dc-bet-chip{flex:1;grid-template-columns:auto minmax(0,1fr);border:0;background:transparent;box-shadow:none;padding:0;min-width:0}
 #dream[data-theme=matte] .dc-bet-chip .dc-bet-amount{text-align:right;font-size:10px}
 #dream[data-theme=matte] .dc-bet-chip .dc-bet-result{text-align:right;font-size:9px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=current]{grid-template-columns:minmax(0,1fr)}
+#dream[data-theme=matte] #dc-feed-list[data-feed=current] .dc-bet-row{gap:5px;padding:7px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=current] .dc-player-bets{display:flex;flex-wrap:wrap;gap:5px}
+#dream[data-theme=matte] #dc-feed-list[data-feed=current] .dc-bet-chip{flex:0 1 auto;grid-template-columns:auto auto;gap:5px;padding:3px 6px 3px 3px;background:#16171b;border-radius:5px}

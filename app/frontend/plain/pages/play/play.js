@@ -59,15 +59,27 @@
   message(accepted?.mode==='repeat'?'Ставки повторены':accepted?.mode==='double'?'Ставки удвоены':'Ставка принята');
   request('state').then(render).catch(()=>{});
  }
- function resetFeed(){feedRequest++;feedCursor=null;lastFeed=0;$('#dc-feed-list').replaceChildren();$('#dc-feed-empty').hidden=false;$('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-more').hidden=true;}
+ const feedItems=new Map();
+ const series=document.createElement('p');series.className='dc-feed-series';series.hidden=true;$('#dc-feed-list').before(series);
+ function resetFeed(){feedItems.clear();series.hidden=true;feedRequest++;feedCursor=null;lastFeed=0;$('#dc-feed-list').replaceChildren();$('#dc-feed-empty').hidden=false;$('#dc-feed-empty').textContent='Ставок пока нет';$('#dc-feed-more').hidden=true;}
  async function feed(more=false){
   const seq=++feedRequest,filter=feedFilter,roundId=current?.roundId;lastFeed=Date.now();
   try{const data=await request('bets?filter='+filter+(more&&feedCursor?'&before='+feedCursor:''));if(seq!==feedRequest||filter==='current'&&current?.roundId!==roundId)return;
-   if(!more)$('#dc-feed-list').replaceChildren();feedCursor=data.next;
-   for(const bet of data.items){
+   if(!more)feedItems.clear();feedCursor=data.next;
+   for(const bet of data.items)if(filter!=='current'||bet.roundId===roundId)feedItems.set(String(bet.id),bet);
+   const grouped=new Map();
+   for(const bet of feedItems.values()){
+    const key=filter==='current'?JSON.stringify([bet.playerRef||bet.name,bet.roundId,bet.sector]):'bet:'+bet.id;
+    const previous=grouped.get(key);
+    if(previous){previous.amount=String(BigInt(previous.amount)+BigInt(bet.amount));previous.net=String(BigInt(previous.net||0)+BigInt(bet.net||0));}
+    else grouped.set(key,{...bet});
+   }
+   $('#dc-feed-list').replaceChildren();$('#dc-feed-list').dataset.feed=filter;
+   series.dataset.bonuses=JSON.stringify([...feedItems.values()].find(b=>b.roundId===roundId&&b.bonuses?.length)?.bonuses||[]);
+   for(const bet of grouped.values()){
     if(filter==='current'&&bet.roundId!==roundId)continue;
-    const key='bet:'+bet.id;let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
-    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);$('#dc-feed-list').append(row);}
+    const key=filter==='current'?JSON.stringify([bet.playerRef||bet.name,bet.roundId]):'bet:'+bet.id;let row=[...$('#dc-feed-list').children].find(r=>r.dataset.group===key);
+    if(!row){row=document.createElement('article');row.className='dc-bet-row';row.dataset.group=key;const title=document.createElement('strong');title.textContent=bet.name;title.hidden=filter==='wins';const chips=document.createElement('div');chips.className='dc-player-bets';const total=document.createElement('span');total.className='dc-player-total';const bonus=document.createElement('span');bonus.className='dc-round-bonuses';row.append(title,bonus,chips,total);$('#dc-feed-list').append(row);}
     row.dataset.round=bet.roundId;row.dataset.multiplier=bet.multiplier||'1';
     if(row.querySelector('[data-bet-id="'+bet.id+'"]'))continue;
     const chip=document.createElement('div');chip.className='dc-bet-chip '+bet.status;chip.style.setProperty('--bet-color',sectorColor(bet.sector));chip.dataset.betId=bet.id;chip.dataset.sector=bet.sector;chip.dataset.net=bet.net||'0';chip.dataset.amount=bet.amount;chip.dataset.status=bet.status;
@@ -82,10 +94,16 @@
  }
 
  function updateMultipliers(){
+  const activeMultiplier=BigInt(current?.multiplier||'1');
+  series.hidden=feedFilter!=='current'||activeMultiplier<=1n;
+  const bonuses=JSON.parse(series.dataset.bonuses||'[]');
+  const product=bonuses.reduce((n,x)=>n*BigInt(x),1n);
+  series.textContent=product===activeMultiplier&&bonuses.length?'Множители: '+bonuses.map(x=>'×'+x).join(' → ')+' · итого ×'+fmt(activeMultiplier):'Множитель ×'+fmt(activeMultiplier);
   for(const row of $('#dc-feed-list').children){
    const live=row.dataset.round===current?.roundId;
    const multiplier=BigInt(live?current.multiplier:row.dataset.multiplier||'1');
-   row.querySelector('.dc-round-bonuses').textContent='Множители ×'+fmt(multiplier);
+   row.querySelector('.dc-round-bonuses').textContent=multiplier>1n?'Множители ×'+fmt(multiplier):'';
+   row.querySelector('.dc-round-bonuses').hidden=feedFilter==='current'||multiplier<=1n;
    for(const chip of row.querySelectorAll('.dc-bet-chip')){
     const effective=BigInt(chip.dataset.sector)*multiplier;
     chip.querySelector('strong').textContent=fmt(effective)+'x';
