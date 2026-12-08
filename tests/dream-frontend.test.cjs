@@ -250,6 +250,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(calls.length,beforeCalls,'visual theme switch never submits a bet');
   state.bets=[{sector:2,amount:'500000'},{sector:2,amount:'500000'}];
   await browser.waitFor(`document.querySelector('[data-sector="2"] .dc-pool-total').textContent==="1кк"`);
+  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('[data-sector="2"] .dc-pool-total')).borderTopColor`),'rgb(182, 154, 97)');
+  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('[data-sector="2"] .dc-pool-total')).backgroundColor`),'rgb(32, 33, 39)');
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-stake-float").length'),0);
   await browser.screenshot(path.resolve('temp/dream-matte-mobile.png'));
   duplicateFeed=true;
