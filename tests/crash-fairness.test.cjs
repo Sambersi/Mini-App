@@ -1,0 +1,2 @@
+const test=require('node:test'),assert=require('node:assert/strict'),f=require('../src/services/crashFairness');
+test('Crash fixed vectors and timing',()=>{assert.equal(f.result('00'.repeat(32)),128);assert.equal(f.result('ab'.repeat(32)),110);assert.equal(f.result('ff'.repeat(32)),161);assert.equal(f.commitment('00'.repeat(32)),'60e05bd1b195af2f94112fa7197a5c88289058840ce7c6df9693756bc6250f55');assert.equal(f.multiplier(0),100);assert.equal(f.multiplier(8000),200);assert.equal(f.multiplier(800000),100000);});

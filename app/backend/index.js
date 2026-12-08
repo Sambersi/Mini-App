@@ -90,6 +90,9 @@ app.delete('/api/admin/session', techAccess.authorize, (req, res) => {
 });
 app.use('/api/admin/logs', techAccess.authorize);
 app.use('/api/v2/dream', require('./dreamRoutes')(require('../../db')));
+app.use('/api/crash', require('./crashRoutes')(require('../../db')));
+let crashTick=false;
+setInterval(async()=>{if(crashTick)return;crashTick=true;try{await require('../../db').advanceCrash();}catch(e){console.error('[CRASH]',e.code||'FAILED');}finally{crashTick=false;}},100).unref();
 let dreamTick=false;
 setInterval(async()=>{if(dreamTick)return;dreamTick=true;try{await require('../../db').advanceDream();}catch(e){console.error('[DREAM]',e.code||'FAILED');}finally{dreamTick=false;}},250).unref();
 app.use('/api/v2/skin-market', require('./skinRoutes').createSkinMarketRouter(require('../../db')));

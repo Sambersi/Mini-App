@@ -1,5 +1,9 @@
 # Базы данных myBot
 
+## Crash, схема 042
+
+crash_state хранит указатель активного раунда; crash_rounds — seed, commitment, исходную временную шкалу и результат; crash_bets — независимые руки, авто-вывод и подтверждённые выплаты. Финансы используют общие wallets, wallet_entries, wallet_operations и finance_log. Миграция 042 применяется предзапуском после 041; восстановление сервиса продолжает сохранённый раунд. Правила и API — CRASH.md.
+
 ## Хэш Dream и история, схема 041
 
 dream_randomness хранит immutable seed и commitment по round_id. Seed не выдаётся до завершения раунда. Индексы dream_round_finished и dream_bet_owner_page ускоряют proof и страницы своих ставок. Начатый до миграции раунд сохраняет прежний результат без выдуманного commitment. Детали — DREAM_FAIRNESS.md. Предзапуск применяет 041 после 040; старый runtime требует учёта версии схемы при откате.

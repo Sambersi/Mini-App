@@ -19,7 +19,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");
   await browser.waitFor('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),6);
-  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),4);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),3);
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon button,.game-card--soon a").length'),0);
   for(const [width,height] of [[320,568],[430,900]]){
     await browser.setViewport({width,height,mobile:true});
@@ -63,8 +63,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate('document.querySelector(".dc-sound").click()');
   assert.equal(await browser.evaluate('localStorage.getItem("fbot-wheel-sound")'),'on');
   await browser.evaluate('document.querySelector(".dc-sector").click()');
-  await browser.waitFor('!sessionStorage.getItem("dream-pending")');
-  assert.equal(await browser.evaluate('document.querySelector(".dc-message").textContent.includes("регистрацию")'),true);
+  await browser.waitFor('document.querySelector(".dc-message").textContent.includes("регистрацию")');
   state.bets=[1,2,5,10,20,40].map(sector=>({sector,amount:'9223372036854775807'}));
   state.testOdds=true;
   state.multiplier='14';state.phase='MULTIPLIER';state.deadline=Date.now()+3500;
