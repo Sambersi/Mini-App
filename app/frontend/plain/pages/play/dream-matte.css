@@ -219,4 +219,5 @@
 #dream[data-theme=matte] #dc-feed-list[data-feed=current] .dc-player-bets{display:flex;flex-wrap:wrap;gap:5px}
 #dream[data-theme=matte] #dc-feed-list[data-feed=current] .dc-bet-chip{flex:0 1 auto;grid-template-columns:auto auto;gap:5px;padding:3px 6px 3px 3px;background:#16171b;border-radius:5px}
 #dream[data-theme=matte] .dc-feed-round{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dream[data-theme=matte] .dc-feed-round>.dc-bet-row:last-child:nth-child(odd){grid-column:1/-1}
 #dream[data-theme=matte]{--dc-edge-color:#09080e}

@@ -275,6 +275,11 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(await browser.evaluate('getComputedStyle(document.querySelector(".dc-feed-tabs")).display'),'grid');
   await browser.evaluate('document.querySelector(".dc-sectors").scrollIntoView()');
   await browser.screenshot(path.resolve('temp/dream-matte-buttons47.png'));
+  await browser.evaluate('document.querySelector("[data-feed=wins]").click()');
+  await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1');
+  assert.equal(await browser.evaluate('(()=>{const card=document.querySelector(".dc-feed-round>.dc-bet-row"),group=card.parentElement;return Math.abs(card.getBoundingClientRect().width-group.getBoundingClientRect().width)<1})()'),true,'a single win fills the round width');
+  await browser.evaluate('document.querySelector(".dc-bets-panel").scrollIntoView()');
+  await browser.screenshot(path.resolve('temp/dream-wins-fill55.png'));
   groupedFeed=true;currentFeed=true;state.multiplier='14';
   await browser.evaluate('document.querySelector("[data-feed=current]").click()');
   await browser.waitFor('document.querySelectorAll(".dc-bet-row").length===1&&document.querySelectorAll(".dc-bet-chip").length===2');
