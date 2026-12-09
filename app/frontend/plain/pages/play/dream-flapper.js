@@ -36,16 +36,18 @@
   }return inside;
  }
  function createSolver(wheel,slots,onContact=()=>{}){
-  let g=geometry(settings.get(wheel)),angle=0,velocity=0,lastRotation=null,lastHit=null;
+  let g=geometry(settings.get(wheel)),angle=0,velocity=0,lastRotation=null,lastHit=null,idleTime=0,returnFrom=0;
   const pins=slots.map(slot=>({...slot,sin:Math.sin(slot.start*Math.PI/180),cos:Math.cos(slot.start*Math.PI/180)}));
   function update(){g=geometry(settings.get(wheel));}
   function step(rotation,dt=1/60,physics={}){
    dt=Math.min(.05,Math.max(0,dt));const before=lastRotation??rotation,direction=rotation<before?-1:1,steps=Math.min(240,Math.max(1,Math.ceil(dt*240),Math.ceil(Math.abs(rotation-before)/2))),h=dt/steps;
+   const moving=Math.abs(rotation-before)>1e-8;
+   if(moving){idleTime=0;}else{if(!idleTime)returnFrom=angle;idleTime+=dt;}
    let contact=null;
    for(let k=1;k<=steps;k++){
     velocity+=(-(physics.spring??420)*angle-(physics.damping??32)*velocity)*h;angle+=velocity*h;
     const rot=before+(rotation-before)*k/steps,a=rot*Math.PI/180,sin=Math.sin(a),cos=Math.cos(a);
-    for(const slot of pins){
+    for(const slot of moving?pins:[]){
      const x=500+(slot.sin*cos+slot.cos*sin)*g.p.pinOrbit,y=500-(slot.cos*cos-slot.sin*sin)*g.p.pinOrbit;
      if(Math.abs(x-g.pivot.x)>g.reach||Math.abs(y-g.pivot.y)>g.reach)continue;
      const circle={x,y};if(!insideCircle(g,angle,circle))continue;
@@ -57,10 +59,11 @@
     }
     if(Math.abs(angle)>28){angle=Math.sign(angle)*28;velocity=0;}
    }
+   if(!moving){const u=Math.min(1,idleTime/.3);angle=returnFrom*(1-u*u*(3-2*u));velocity=u===1?0:-returnFrom*6*u*(1-u)/.3;}
    lastRotation=rotation;wheel.querySelector('.dc-pointer').style.transform='rotate('+(angle+g.p.tilt).toFixed(3)+'deg)';
    return {angle,velocity,contact,geometry:g};
   }
-  return {step,update,reset(){angle=velocity=0;lastRotation=null;lastHit=null;}};
+  return {step,update,reset(){angle=velocity=0;lastRotation=null;lastHit=null;idleTime=0;returnFrom=0;}};
  }
  window.DreamFlapper={fields,defaults,normalize,geometry,apply,createSolver};
 })();

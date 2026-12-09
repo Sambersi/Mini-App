@@ -35,6 +35,15 @@ test('flapper uses a fixed rim pivot, a smaller proportional outline and lower-b
  assert.ok(hits>=15,'physical contacts occur across sector boundaries');assert.ok(min<-5&&max<8,'stable deflection with restrained rebound');
 });
 
+test('stopping on a pin releases the flapper and returns it exactly to its initial tilt',()=>{
+ const window={};for(const file of ['dream-flapper','dream-wheel-main'])vm.runInNewContext(fs.readFileSync(directory+'/'+file+'.js','utf8'),{window});
+ const pointer={style:{}},wheel={querySelector:()=>pointer},slots=window.DreamWheel.layout(sectors),solver=window.DreamFlapper.createSolver(wheel,slots);
+ solver.step(-slots[0].start-2,1/60);const rotation=-slots[0].start;
+ assert.ok(Math.abs(solver.step(rotation,1/60).angle)>5,'pin holds a deflection before stopping');
+ for(let i=0;i<24;i++)solver.step(rotation,1/60,{spring:20,damping:100});
+ assert.equal(pointer.style.transform,'rotate(0.000deg)','even extreme phase physics cannot leave it stuck');
+});
+
 test('Dream Lab is local, keeps its pivot fixed, supports precise controls and saved scenes',{skip:!findChrome(),timeout:60000},async()=>{
  const app=express();let apiCalls=0;
  app.use('/api',(q,r)=>{apiCalls++;r.sendStatus(500);});
