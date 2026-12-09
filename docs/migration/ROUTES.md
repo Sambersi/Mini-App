@@ -3,7 +3,7 @@
 ## Dream Catcher, 5 декабря 2026
 
 - «Играть» → Dream Catcher внутри `/v2/pages/play/`. GET `/api/v2/dream/state`, POST `/api/v2/dream/bets`: Telegram auth, ID только из req.auth; серверные таймеры и результат.
-- «Играть» → Dream Lab (`#dream-lab-open`) - локальная геометрическая лаборатория. Статическая сцена `/v2/pages/play/dream-lab-scene.html`, общий renderer/контакт Dream, настройки и JSON в браузере. Игровые API, ставки и кошелёк не вызываются; сохранённые сцены не применяются к игре.
+- «Играть» → Dream Lab (`#dream-lab-open`) - геометрическая лаборатория. Статическая сцена `/v2/pages/play/dream-lab-scene.html`, общий renderer/контакт Dream; варианты в серверной библиотеке, JSON-импорт/экспорт сохранён. Игровые API, ставки и кошелёк не вызываются; сохранённые варианты не применяются к игре.
 - Прямая ссылка `/v2/pages/play/dream-lab.html` - самостоятельный сайт Lab без Telegram/auth; общие статические JS/CSS. Библиотека вариантов на сервере: POST `/dream-lab-api/projects` создаёт проект, GET/PUT `/dream-lab-api/project` работают только по случайному ключу общего проекта (Bearer, ссылка в fragment). PUT требует revision; конфликты 409. Игровые API по-прежнему требуют Telegram auth; финансовых операций Lab нет.
 - Техпанель главного администратора → «Прочее» → «Лимиты кошелька PF»: GET/PUT `/api/admin/tech/wallet-limits`, личная техсессия и MAIN_ADMIN.
 - Ручные сценарии: DREAM_MANUAL_TESTS.md.
