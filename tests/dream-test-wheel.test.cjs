@@ -36,11 +36,13 @@ test('flapper stays bounded across frame rates and delayed frames and releases i
  for(const fps of [30,60,120]){
   let nextFrame=null,cancelled=false,ticks=0;
   const window={},pin={style:{},animate(){}};
-  vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-wheel-main.js','utf8'),{
+  const context={
    window,matchMedia:()=>({matches:false}),
    requestAnimationFrame:callback=>{nextFrame=callback;return 1;},
    cancelAnimationFrame:()=>{cancelled=true;},
-  });
+  };
+  vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-flapper.js','utf8'),context);
+  vm.runInNewContext(fs.readFileSync('app/frontend/plain/pages/play/dream-wheel-main.js','utf8'),context);
   const wheel={dataset:{sectors:JSON.stringify(sectors)},querySelector:()=>pin};
   window.DreamWheel.mount(wheel,sectors);
   const keyframes=window.DreamWheel.motion({roundId:'physics',spinId:'1',fromAngle:0,toAngle:280}).keyframes;

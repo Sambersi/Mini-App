@@ -1,0 +1,105 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),express=require('express');
+const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
+const sectors=require('../src/services/dreamCatcher').SECTORS;
+const directory='app/frontend/plain/pages/play';
+
+test('flapper uses a fixed rim pivot, a smaller proportional outline and lower-body contact',()=>{
+ const window={};vm.runInNewContext(fs.readFileSync(directory+'/dream-flapper.js','utf8'),{window});
+ vm.runInNewContext(fs.readFileSync(directory+'/dream-wheel-main.js','utf8'),{window});
+ const f=window.DreamFlapper,g=f.geometry(),p=g.p;
+ assert.equal(g.pivot.x,500);assert.equal(g.pivot.y,500-474);
+ assert.equal(p.height,72);assert.ok(Math.abs(p.width/p.height-60/105)<1e-12);
+ const contactY=500-p.pinOrbit;
+ assert.ok((contactY-g.pivot.y)/(g.tipY-g.pivot.y)>.5,'pins hit lower half');
+ assert.ok(g.tipY-contactY>2*p.pinRadius,'contact is deeper than the tip');
+ assert.throws(()=>f.normalize({pinRadius:100}));assert.throws(()=>f.normalize({height:NaN}));
+ const pointer={style:{}},wheel={querySelector:()=>pointer};let hits=0;
+ const solver=f.createSolver(wheel,window.DreamWheel.layout(sectors),()=>hits++);
+ let min=0,max=0;
+ for(let frame=0;frame<1200;frame++){
+  const state=solver.step(frame*.1,1/60);min=Math.min(min,state.angle);max=Math.max(max,state.angle);
+  assert.equal(state.geometry.pivot.x,g.pivot.x);assert.equal(state.geometry.pivot.y,g.pivot.y);
+  assert.ok(Number.isFinite(state.angle)&&Math.abs(state.angle)<=28);
+ }
+ assert.ok(hits>=15,'physical contacts occur across sector boundaries');assert.ok(min<-5&&max<8,'stable deflection with restrained rebound');
+});
+
+test('Dream Lab is local, keeps its pivot fixed, supports precise controls and saved scenes',{skip:!findChrome(),timeout:60000},async()=>{
+ const app=express();let apiCalls=0;
+ app.use('/api',(q,r)=>{apiCalls++;r.sendStatus(500);});
+ app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync(directory+'/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/src="dream-(?:flapper|lab)\.js/.test(s)?s:'')));
+ app.use('/v2',express.static(path.resolve('app/frontend/plain')));
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ const b=await openBrowser({viewport:{width:320,height:568,mobile:true},initScript:'Object.defineProperty(crypto,"randomUUID",{value:undefined});'});
+ const url='http://127.0.0.1:'+server.address().port+'/v2/pages/play/';
+ const scene='document.querySelector("#dream-lab iframe").contentWindow';
+ try{
+  await b.navigate(url);await b.waitFor('document.querySelector("#dream-lab")');
+  assert.equal(await b.evaluate('document.querySelector("#dream-lab iframe").hasAttribute("src")'),false,'lazy scene');
+  await b.evaluate('document.querySelector("#dream-lab-open").click()');
+  await b.waitFor(scene+'.document.querySelector(".dc-mount-anchor")');
+  await b.waitFor(scene+'.document.querySelector(".dl-debug polygon")');
+  assert.equal(await b.evaluate('document.querySelectorAll(".dl-control").length'),12);
+  assert.equal(await b.evaluate('document.querySelector("#dream-lab").scrollWidth<=innerWidth'),true);
+  // Compare SVG screen coordinates, including CSS transforms, not just stored settings.
+  const pivot=()=>b.evaluate(`(()=>{const w=${scene},d=w.document,p=d.querySelector('.dc-pointer circle'),a=d.querySelector('.dc-mount-anchor'),pt=n=>new w.DOMPoint(+n.getAttribute('cx'),+n.getAttribute('cy')).matrixTransform(n.getScreenCTM()),x=pt(p),y=pt(a);return {distance:Math.hypot(x.x-y.x,x.y-y.y),x:x.x,y:x.y}})()`);
+  const before=await pivot();assert.ok(before.distance<.05);
+  await b.evaluate('document.querySelector("[data-action=play]").click()');
+  await b.waitFor(`Math.abs(parseFloat(${scene}.document.querySelector('.dc-pointer').style.transform.slice(7)))>5`);
+  const after=await pivot();assert.ok(after.distance<.05);assert.ok(Math.hypot(after.x-before.x,after.y-before.y)<.01,'no whole-flapper translation');
+  await b.evaluate('document.querySelector("[data-action=pause]").click();const r=document.querySelector(".dl-rotation");r.value=120;r.dispatchEvent(new Event("input"))');
+  await b.waitFor('document.querySelector(".dl-transport output").textContent.startsWith("120.0")');
+  await b.evaluate('const p=document.querySelector(".dl-precision select");p.value="0.01";p.dispatchEvent(new Event("change"));const n=document.querySelector("input[type=number][data-param=height]");n.value="75.23";n.dispatchEvent(new Event("input"));');
+  await b.waitFor(`parseFloat(${scene}.document.querySelector('.dc-pointer').style.height)===7.523`);
+  assert.ok((await pivot()).distance<.05);
+  assert.equal(await b.evaluate('Number(document.querySelector(".dl-rotation").value)'),120,'geometry does not reset wheel angle');
+  for(const [name,value]of [['axisX',28],['axisY',27],['offsetX',2],['offsetY',1],['pinRadius',8],['pinOrbit',440]]){
+   await b.evaluate(`{const n=document.querySelector('input[type=number][data-param=${name}]');n.value=${value};n.dispatchEvent(new Event('input'))}`);
+  }
+  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cx')==='28'`);
+  assert.ok((await pivot()).distance<.05,'custom axis stays on its mounting point');
+  await b.evaluate('document.querySelector("[data-scene=save]").click()');
+  const saved=await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[0]');
+  assert.equal(saved.geometry.height,75.23);assert.equal(saved.rotation,120);assert.equal(saved.version,1);
+  await b.evaluate('document.querySelector("[data-scene=copy]").click();document.querySelector(".dl-scene-name").value="Copy 02";document.querySelector("[data-scene=rename]").click()');
+  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[1].name'),'Copy 02');
+  // Elastic adjustment must stop on cancel and window blur, preserving its final value.
+  await b.evaluate('{const e=document.querySelector(".dl-elastic");e.value=50;e.dispatchEvent(new Event("input"))}');
+  await b.waitFor('Number(document.querySelector("input[type=number][data-param=height]").value)>75.3');
+  await b.evaluate('document.querySelector(".dl-elastic").dispatchEvent(new Event("pointercancel"))');
+  const stopped=await b.evaluate('document.querySelector("input[type=number][data-param=height]").value');
+  await b.evaluate('new Promise(r=>setTimeout(r,150))');
+  assert.equal(await b.evaluate('document.querySelector("input[type=number][data-param=height]").value'),stopped);
+  assert.equal(await b.evaluate('document.querySelector(".dl-elastic").value'),'0');
+  await b.evaluate('{const e=document.querySelector(".dl-elastic");e.value=-50;e.dispatchEvent(new Event("input"));dispatchEvent(new Event("blur"))}');
+  assert.equal(await b.evaluate('document.querySelector(".dl-elastic").value'),'0');
+  // Preview remains pinned while the settings scroll on a small phone.
+  await b.evaluate('document.querySelector("#dream-lab").scrollTop=900');
+  assert.ok(Math.abs(await b.evaluate('document.querySelector(".dl-preview").getBoundingClientRect().top'))<1);
+  await b.screenshot(path.resolve('temp/dream-lab-mobile.png'));
+  await b.evaluate('document.querySelector(".dl-back").click()');
+  assert.equal(await b.evaluate('document.querySelector("#dream-lab").hidden'),true);
+  await b.navigate(url);await b.waitFor('document.querySelector("#dream-lab")');
+  await b.evaluate(`document.querySelector('#dream-lab-open').click();const s=document.querySelector('.dl-scenes select');s.value=${JSON.stringify(saved.id)};s.dispatchEvent(new Event('change'));document.querySelector('[data-scene=load]').click()`);
+  await b.waitFor(scene+'.document.querySelector(".dc-mount-anchor")');
+  assert.equal(await b.evaluate('Number(document.querySelector("input[type=number][data-param=height]").value)'),75.23);
+  // Reject an out-of-range import without changing existing scenes.
+  await b.evaluate(`(async()=>{const data=${JSON.stringify(saved)};data.geometry.pinRadius=999;const f=document.querySelector('.dl-import'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'bad.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));})()`);
+  await b.waitFor('document.querySelector(".dl-status").textContent.includes("pinRadius")');
+  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length'),2);
+  await b.evaluate(`const data=${JSON.stringify(saved)},f=document.querySelector('.dl-import'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'good.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));`);
+  await b.waitFor('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length===3');
+  await b.evaluate('window.originalURL=URL.createObjectURL;URL.createObjectURL=blob=>{window.exportedBlob=blob;return originalURL(blob)};HTMLAnchorElement.prototype.click=function(){};document.querySelector("[data-scene=export]").click()');
+  const exported=await b.evaluate('exportedBlob.text().then(JSON.parse)');assert.deepEqual(exported.geometry,saved.geometry);
+  await b.evaluate('document.querySelector("[data-scene=delete]").click()');
+  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length'),2);
+  await b.evaluate('document.querySelector("[data-scene=reset]").click();document.querySelector("[data-scene=delete]").click()');
+  assert.equal(await b.evaluate('Number(document.querySelector("input[type=number][data-param=height]").value)'),72);
+  assert.equal(await b.evaluate('document.querySelector(".dl-scenes select").options[0].value'),'baseline');
+  await b.setViewport({width:1280,height:800,mobile:false});
+  await b.screenshot(path.resolve('temp/dream-lab-desktop.png'));
+  assert.equal(apiCalls,0,'no money, state or betting API traffic');
+  assert.equal(b.events.filter(e=>e.method==='Runtime.exceptionThrown').length,0,'no browser exceptions');
+ }finally{await b.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+});

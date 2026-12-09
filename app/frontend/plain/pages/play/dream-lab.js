@@ -1,0 +1,56 @@
+(() => {
+ 'use strict';
+ const url=new URL('dream-lab-scene.html?v=20261209-lab65',document.currentScript.src).href,key='dream-lab-scenes-v1';
+ const labels={height:'Высота флаппера',width:'Ширина флаппера',offsetX:'Смещение крепления X',offsetY:'Смещение крепления Y',axisX:'Ось X внутри флаппера',axisY:'Ось Y внутри флаппера',tilt:'Начальный наклон',contactDepth:'Глубина контакта',pinRadius:'Радиус гвоздика',pinOrbit:'Радиус окружности гвоздиков',wheelScale:'Масштаб колеса',anchorRadius:'Радиус крепления на ободе'};
+ const root=document.createElement('section');root.id='dream-lab';root.hidden=true;
+ root.innerHTML='<header><button type="button" class="dl-back">← Назад</button><div><h1>Dream Lab</h1><small>Локальная лаборатория · без ставок и PF</small></div></header><div class="dl-layout"><div class="dl-preview"><iframe title="Геометрия Dream Catcher"></iframe><div class="dl-transport"><button data-action="play">Пуск</button><button data-action="pause">Пауза</button><button data-action="frame">Кадр +</button><button data-action="start">В начало</button><output>0°</output></div></div><div class="dl-panel"><p class="dl-note">Реальные компоненты Dream Catcher. Настройки действуют только здесь и не меняют игру. Размеры указаны в координатах колеса: диаметр 1000 px; на телефоне масштабируются вместе с колесом.</p><label>Поворот колеса<input class="dl-rotation" type="range" min="0" max="360" step="0.1" value="0"></label><label>Постоянная скорость, °/с<input class="dl-speed" type="number" min="-180" max="180" step="1" value="30"></label><label><input class="dl-debug-toggle" type="checkbox" checked> Ось, контур, контакт, сектора и траектория</label><div class="dl-precision"><label>Точность <select><option value="1">1</option><option value="0.1" selected>0,1</option><option value="0.01">0,01</option></select></label></div><div class="dl-parameters"></div><p class="dl-note">Нижний регулятор каждой настройки управляет скоростью изменения. Отпустите его — он вернётся в центр, изменение остановится.</p><div class="dl-scenes"><select aria-label="Сохранённая сцена"></select><input class="dl-scene-name" maxlength="64" value="Вариант 01" aria-label="Название сцены"><button data-scene="save">Сохранить</button><button data-scene="load">Загрузить</button><button data-scene="copy">Копия</button><button data-scene="rename">Переименовать</button><button data-scene="delete">Удалить</button><button data-scene="export">Экспорт JSON</button><button data-scene="import">Импорт JSON</button><button data-scene="reset">Исходная</button><input class="dl-import" type="file" accept="application/json,.json"></div><p class="dl-status" role="status"></p></div></div>';
+ document.body.append(root);
+ const $=s=>root.querySelector(s),frame=$('iframe'),controls=new Map(),elastic=new Map();let params={...DreamFlapper.defaults},rotation=0,speed=30,debug=true,precision=.1,scenes=[],selected='baseline',ready=false,raf=0,last=0;
+ const send=extra=>{if(ready)frame.contentWindow.postMessage({type:'dream-lab-command',...extra},location.origin);};
+ const sceneId=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+ const status=text=>$('.dl-status').textContent=text;
+ function validate(scene){if(scene?.version!==1||typeof scene.name!=='string'||!scene.name.trim()||scene.name.length>64||!scene.geometry||Object.keys(DreamFlapper.fields).some(k=>typeof scene.geometry[k]!=='number'))throw Error('Неверный формат сцены');return {version:1,id:String(scene.id||sceneId()),name:scene.name.trim(),geometry:DreamFlapper.normalize(scene.geometry),rotation:Number.isFinite(scene.rotation)?Math.max(-1e6,Math.min(1e6,scene.rotation)):0,speed:Number.isFinite(scene.speed)?Math.max(-180,Math.min(180,scene.speed)):30,debug:scene.debug!==false};}
+ try{const value=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(value))scenes=value.slice(0,80).map(validate);}catch{scenes=[];}
+ const persist=()=>{try{localStorage.setItem(key,JSON.stringify(scenes));status('Сохранено на этом устройстве.');}catch{status('Не удалось сохранить: хранилище устройства недоступно.');}};
+ function options(){const select=$('.dl-scenes select');select.replaceChildren();for(const scene of [{id:'baseline',name:'Исходная · эталон'},...scenes]){const option=document.createElement('option');option.value=scene.id;option.textContent=scene.name;select.append(option);}select.value=selected;}
+ function capture(name){return {version:1,id:selected==='baseline'?sceneId():selected,name:name.trim(),geometry:{...params},rotation,speed,debug};}
+ function updateFields(){for(const [name,c]of controls){c.number.value=Number(params[name].toFixed(2));c.range.value=params[name];}$('.dl-rotation').value=((rotation%360)+360)%360;$('.dl-speed').value=speed;$('.dl-debug-toggle').checked=debug;}
+ function applyScene(scene){params=DreamFlapper.normalize(scene.geometry);rotation=scene.rotation;speed=scene.speed;debug=scene.debug;updateFields();send({params,rotation,speed,debug,running:false});}
+ function set(name,value){const [,min,max]=DreamFlapper.fields[name],n=Math.max(min,Math.min(max,value));if(!Number.isFinite(n))return;params[name]=Math.round(n/precision)*precision;params[name]=Math.max(min,Math.min(max,params[name]));controls.get(name).number.value=Number(params[name].toFixed(2));controls.get(name).range.value=params[name];send({params});}
+ function elasticFrame(time){const dt=last?Math.min(.05,(time-last)/1000):0;last=time;for(const [name,data]of elastic){const [,min,max]=DreamFlapper.fields[name];data.raw+=Math.sign(data.value)*Math.pow(Math.abs(data.value)/100,3)*(max-min)*.2*dt;data.raw=Math.max(min,Math.min(max,data.raw));set(name,data.raw);}if(elastic.size)raf=requestAnimationFrame(elasticFrame);else{raf=0;last=0;}}
+ function stopElastic(){for(const c of controls.values())c.elastic.value=0;elastic.clear();cancelAnimationFrame(raf);raf=0;last=0;}
+ for(const [name,[value,min,max,unit]]of Object.entries(DreamFlapper.fields)){
+  const row=document.createElement('div');row.className='dl-control';row.innerHTML='<div class="dl-control-top"><label></label><input type="number"></div><input type="range"><div class="dl-tune"><button type="button">−</button><input class="dl-elastic" type="range" min="-100" max="100" step="1" value="0"><button type="button">+</button></div>';
+  row.querySelector('label').textContent=labels[name]+' · '+unit;const limits=document.createElement('small');limits.textContent=min+'…'+max;limits.style.cssText='display:block;opacity:.65;margin-top:3px';row.querySelector('label').append(limits);
+  const number=row.querySelector('input[type=number]'),range=row.querySelector('input[type=range]'),rubber=row.querySelector('.dl-elastic');
+  for(const input of [number,range]){input.min=min;input.max=max;input.step=.1;input.value=value;input.setAttribute('aria-label',labels[name]);input.dataset.param=name;input.addEventListener('input',()=>set(name,Number(input.value)));}
+  rubber.setAttribute('aria-label','Скорость изменения: '+labels[name]);rubber.addEventListener('input',()=>{elastic.set(name,{value:Number(rubber.value),raw:elastic.get(name)?.raw??params[name]});if(!raf)raf=requestAnimationFrame(elasticFrame);});
+  for(const event of ['pointerup','pointercancel','keyup','blur'])rubber.addEventListener(event,stopElastic);
+  const buttons=row.querySelectorAll('button');buttons[0].onclick=()=>set(name,params[name]-precision);buttons[1].onclick=()=>set(name,params[name]+precision);
+  controls.set(name,{number,range,elastic:rubber});$('.dl-parameters').append(row);
+ }
+ $('.dl-precision select').onchange=e=>{precision=Number(e.target.value);for(const c of controls.values())c.number.step=c.range.step=precision;};
+ $('.dl-rotation').oninput=e=>{rotation=Number(e.target.value);send({rotation,running:false});};$('.dl-speed').onchange=e=>{speed=Math.max(-180,Math.min(180,Number(e.target.value)||0));send({speed});};$('.dl-debug-toggle').onchange=e=>{debug=e.target.checked;send({debug});};
+ $('.dl-scenes select').onchange=e=>selected=e.target.value;
+ root.addEventListener('click',e=>{const button=e.target.closest('button');if(!button)return;
+  if(button.classList.contains('dl-back')){stopElastic();send({active:false,running:false});root.hidden=true;return;}
+  const action=button.dataset.action;
+  if(action==='play')send({running:true});if(action==='pause')send({running:false});if(action==='start'){rotation=0;send({reset:true,running:false});}if(action==='frame'){rotation+=speed/60;send({rotation,running:false});}
+  const op=button.dataset.scene;if(!op)return;stopElastic();
+  try{
+   const name=$('.dl-scene-name').value.trim(),scene=scenes.find(s=>s.id===selected);
+   if(op==='save'||op==='copy'){const next=validate(capture(name));if(op==='copy')next.id=sceneId();const i=scenes.findIndex(s=>s.id===next.id);if(i<0){if(scenes.length>=80)throw Error('Достигнут лимит 80 сцен');scenes.push(next);}else scenes[i]=next;selected=next.id;persist();options();}
+   if(op==='load'){if(selected==='baseline')applyScene({geometry:DreamFlapper.defaults,rotation:0,speed:30,debug:true});else if(scene){applyScene(scene);$('.dl-scene-name').value=scene.name;}status('Сцена загружена только в лабораторию.');}
+   if(op==='rename'&&scene){scene.name=validate({...scene,name}).name;persist();options();}
+   if(op==='delete'&&scene){scenes=scenes.filter(s=>s!==scene);selected='baseline';persist();options();}
+   if(op==='reset'){selected='baseline';applyScene({geometry:DreamFlapper.defaults,rotation:0,speed:30,debug:true});options();status('Исходный эталон восстановлен.');}
+   if(op==='export'){const data=validate(capture(name)),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='dream-lab-scene.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   if(op==='import')$('.dl-import').click();
+  }catch(error){status(error.message);}
+ });
+ $('.dl-import').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>524288)throw Error('Файл слишком большой');const scene=validate(JSON.parse(await file.text()));scene.id=sceneId();if(scenes.length>=80)throw Error('Достигнут лимит сцен');scenes.push(scene);selected=scene.id;persist();options();applyScene(scene);$('.dl-scene-name').value=scene.name;}catch(error){status(error.message);}finally{e.target.value='';}};
+ addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==frame.contentWindow)return;if(event.data?.type==='dream-lab-ready'){ready=true;send({params,rotation,speed,debug,active:!root.hidden});}if(event.data?.type==='dream-lab-state'){rotation=event.data.rotation;$('.dl-rotation').value=((rotation%360)+360)%360;$('.dl-transport output').textContent=rotation.toFixed(1)+'° · '+event.data.angle.toFixed(1)+'°'+(event.data.contact?' · контакт':'');}});
+ addEventListener('blur',stopElastic);document.addEventListener('visibilitychange',()=>{if(document.hidden){stopElastic();send({running:false});}});
+ document.getElementById('dream-lab-open').onclick=()=>{root.hidden=false;if(!frame.hasAttribute('src'))frame.src=url;else send({active:true,params,rotation,speed,debug,running:false});root.scrollTop=0;};
+ options();
+})();

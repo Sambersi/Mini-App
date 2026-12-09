@@ -84,50 +84,31 @@
     wheel.querySelector('.dc-disc svg').append(materialDefs);
     wheel.querySelector('.dc-disc svg').insertAdjacentHTML('beforeend','<circle class="dc-matte-grain" cx="500" cy="500" r="432" fill="url(#dc-matte-grain)"/><circle class="dc-matte-surface" cx="500" cy="500" r="432" fill="url(#dc-matte-light)"/>');
     const walls=slots.map(cell=>{const a=point(cell.start,170),b=point(cell.start,sectorRadius);return `<path class="dc-sector-wall" d="M${pair(a)} L${pair(b)}" stroke="#544765" stroke-width="4"/><path d="M${pair(a)} L${pair(b)}" class="dc-sector-edge" stroke="#e9def199" stroke-width="1"/>`;}).join('');
-    const pins=slots.map(cell=>{const p=point(cell.start,frameRadius);return `<circle cx="${p[0]}" cy="${p[1]}" r="5.5" fill="url(#dc-pin-metal)" stroke="#4b4239" stroke-width="1.5"/>`;}).join('');
+    const pins=slots.map(cell=>{const p=point(cell.start,frameRadius);return `<circle data-angle="${cell.start}" cx="${p[0]}" cy="${p[1]}" r="5.5" fill="url(#dc-pin-metal)" stroke="#4b4239" stroke-width="1.5"/>`;}).join('');
     const disc=wheel.querySelector('.dc-disc svg');
     disc.querySelector('defs').insertAdjacentHTML('beforeend','<radialGradient id="dc-pin-metal" cx=".35" cy=".25" r=".75"><stop stop-color="#f0e5d1"/><stop offset=".55" stop-color="#aaa094"/><stop offset="1" stop-color="#65594d"/></radialGradient>');
     disc.insertAdjacentHTML('beforeend',walls+`<circle class="dc-cell-frame" cx="500" cy="500" r="${frameRadius}" fill="none" stroke="#0c0b0e" stroke-width="${frameWidth}"/><g class="dc-pins">${pins}</g>`);
     wheel.querySelector('.dc-rim').innerHTML=`<defs><linearGradient id="dc-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ddd3b1"/><stop offset=".22" stop-color="#bc9d5d"/><stop offset=".5" stop-color="#76573a"/><stop offset=".7" stop-color="#d1ba82"/><stop offset="1" stop-color="#a17e4b"/></linearGradient></defs><circle cx="500" cy="500" r="474" fill="none" stroke="#412009" stroke-width="48"/><circle cx="500" cy="500" r="474" fill="none" stroke="url(#dc-gold)" stroke-width="43"/><circle cx="500" cy="500" r="495" fill="none" stroke="#d2bc8e" stroke-width="3"/><circle cx="500" cy="500" r="452" fill="none" stroke="#cbb081" stroke-width="5"/>`;
     wheel.querySelector('.dc-rim').insertAdjacentHTML('beforeend','<circle class="dc-matte-metal-grain" cx="500" cy="500" r="474" fill="none" stroke="url(#dc-matte-grain)" stroke-width="43" opacity=".5"/><g class="dc-rim-lights">'+Array.from({length:54},(_,i)=>{const p=point(i*360/54,474);return `<circle cx="${p[0]}" cy="${p[1]}" r="4" style="animation-delay:${i%6*.2}s"/>`;}).join('')+'</g>');
 
+    window.DreamFlapper?.apply(wheel);
   }
   function animateFlapper(wheel,animation,onTick=()=>{}){
-    const pin=wheel.querySelector('.dc-pointer'),slots=layout(mountedSectors);
+    const pin=wheel.querySelector('.dc-pointer');
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>{pin.style.transform='';};
-    const keyframes=animation.effect.getKeyframes();
-    const rotations=keyframes.map(frame=>Number(/rotate\(([-\d.]+)deg\)/.exec(frame.transform)?.[1]||0));
-    const duration=Number(animation.effect.getTiming().duration);
-    let raf=0,angle=0,velocity=0,last=0,lastBoundary=null,lastRotation=null;
+    const solver=window.DreamFlapper.createSolver(wheel,layout(mountedSectors),onTick);
+    const keyframes=animation.effect.getKeyframes(),rotations=keyframes.map(f=>Number(/rotate\(([-\d.]+)deg\)/.exec(f.transform)?.[1]||0)),duration=Number(animation.effect.getTiming().duration);
+    let raf=0,last=0,stopped=false;
     function tick(time){
-      if(animation.playState==='idle'||animation.playState==='finished'){pin.style.transform='';return;}
-      const dt=last?Math.max(.001,Math.min(.05,(time-last)/1000)):1/60;last=time;
-      const progress=Math.max(0,Math.min(rotations.length-1,Number(animation.currentTime)/duration*(rotations.length-1)));
-      const index=Math.min(rotations.length-2,Math.floor(progress));
-      const rotation=rotations[index]+(rotations[index+1]-rotations[index])*(progress-index);
-      const local=((-rotation-slots[0].start)%360+360)%360+slots[0].start;
-      const boundary=slots.findIndex(cell=>local>=cell.start&&local<cell.end);
-      let distance=180;
-      for(const cell of slots)distance=Math.min(distance,Math.abs(((local-cell.start+540)%360)-180));
-      const speed=lastRotation===null?0:Math.max(0,(rotation-lastRotation)/dt);lastRotation=rotation;
-      if(lastBoundary!==null&&boundary!==lastBoundary)onTick();
-      if(lastBoundary!==null&&boundary!==lastBoundary)velocity=Math.max(-120,velocity-Math.min(100,speed*.10));
-      lastBoundary=boundary;
-      const contact=distance<1.3?-18*(1-distance/1.3):0;
-      const steps=Math.ceil(dt*240),step=dt/steps;
-      for(let i=0;i<steps;i++){
-        velocity+=(-420*(angle-contact)-32*velocity)*step;
-        angle+=velocity*step;
-        if(angle<-24){angle=-24;velocity=Math.max(0,velocity);}
-        if(angle>4){angle=4;velocity=Math.min(0,velocity);}
-      }
-      pin.style.transform='rotate('+angle.toFixed(3)+'deg)';raf=requestAnimationFrame(tick);
+      if(stopped||animation.playState==='idle')return;
+      const dt=last?Math.min(.05,(time-last)/1000):1/60;last=time;
+      const progress=Math.max(0,Math.min(rotations.length-1,Number(animation.currentTime)/duration*(rotations.length-1))),i=Math.min(rotations.length-2,Math.floor(progress));
+      const rotation=rotations[i]+(rotations[i+1]-rotations[i])*(progress-i),state=solver.step(rotation,dt);
+      if(animation.playState==='finished'&&Math.abs(state.angle)<.03&&Math.abs(state.velocity)<.1)return;
+      raf=requestAnimationFrame(tick);
     }
-    raf=requestAnimationFrame(tick);return ()=>{
-      cancelAnimationFrame(raf);
-      if(Math.abs(angle)>.2)pin.animate([{transform:'rotate('+angle+'deg)'},{transform:'rotate('+(-angle*.15)+'deg)',offset:.6},{transform:'rotate(0deg)'}],{duration:280,easing:'ease-out'});
-      pin.style.transform='';
-    };
+    raf=requestAnimationFrame(tick);return ()=>{stopped=true;cancelAnimationFrame(raf);pin.style.transform='';};
   }
+
   window.DreamWheel = {mount,angles,animateFlapper,layout,motion,position,color:(value,theme)=>theme==='matte'?mattePalette[value]:palette[value]};
 })();
