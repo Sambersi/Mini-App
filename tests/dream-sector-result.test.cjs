@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),express=req
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 const sectors=require('../src/services/dreamCatcher').SECTORS;
 
-test('Dream result SVG preserves real neighbours, fixed geometry, four-second lifetime and cleanup',{skip:!findChrome()},async()=>{
+test('Dream result SVG preserves real neighbours, fixed geometry, six-second lifetime and cleanup',{skip:!findChrome()},async()=>{
  const app=express();
  app.get('/',(req,res)=>res.send(`<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/v2/pages/play/play.css">
  <section id="dream"><div class="dc-inner"><div class="dc-stage" style="flex:none;height:360px">
@@ -65,9 +65,9 @@ test('Dream result SVG preserves real neighbours, fixed geometry, four-second li
   await browser.evaluate('result.show({sectors,sectorIndex:2,key:"hold"});window.started=performance.now()');
   await browser.waitFor('getComputedStyle(document.querySelector(".dc-sector-result")).opacity==="1"');
   assert.equal(await browser.evaluate('result.show({sectors,sectorIndex:2,key:"hold"})'),false);
-  await browser.waitFor('!document.querySelector(".dc-sector-result").classList.contains("is-visible")',5000);
+  await browser.waitFor('!document.querySelector(".dc-sector-result").classList.contains("is-visible")',7000);
   const elapsed=await browser.evaluate('performance.now()-started');
-  assert.ok(elapsed>=3900&&elapsed<4800,'fade begins after four seconds');
+  assert.ok(elapsed>=5900&&elapsed<6800,'fade begins after six seconds');
   await browser.waitFor('document.querySelector(".dc-sector-result").hasAttribute("hidden")');
   await browser.evaluate('result.show({sectors,sectorIndex:7,key:"exit"});result.clear()');
   assert.equal(await browser.evaluate('document.querySelector(".dc-result-shade").hidden'),true);

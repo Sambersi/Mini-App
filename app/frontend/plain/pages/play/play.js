@@ -155,7 +155,7 @@
   const sectorIndex=proof.spins[proof.spins.length-1];
   const finished=proof.finished||(s.lastResult?.roundId===roundId?s.lastResult.finished:null);
   if(!finished)return;
-  const duration=4000-Math.max(0,s.serverNow-finished);
+  const duration=6000-Math.max(0,s.serverNow-finished);
   sectorResult.show({sectors:s.sectors,sectorIndex,key:'round:'+roundId,duration});placeOutcome();
  }
  function shakeBonus(){if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;clearTimeout(shakeTimer);root.classList.remove('dc-bonus-shake');void root.offsetWidth;root.classList.add('dc-bonus-shake');shakeTimer=setTimeout(()=>root.classList.remove('dc-bonus-shake'),1000);try{window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');}catch{}};
@@ -166,7 +166,7 @@
   root.querySelectorAll('.dc-spark').forEach(n=>n.remove());
   const sparkCount=bonus?40:28;
   for(let i=0;i<sparkCount;i++){const n=document.createElement('i');n.className='dc-spark';if(bonus){const angle=i/sparkCount*Math.PI*2;n.style.left=(50+Math.sin(angle)*43)+'%';n.style.top=(50+Math.cos(angle)*43)+'%';}n.style.setProperty('--sx',(Math.random()*70-35)+'px');n.style.setProperty('--sy',(-18-Math.random()*(bonus?85:45))+'px');n.style.animationDelay=(Math.random()*.2)+'s';$('.dc-wheel').append(n);}
-  effectTimer=setTimeout(()=>{$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.is-winner,.dc-spark').forEach(n=>{if(n.classList.contains('dc-spark'))n.remove();else n.classList.remove('is-winner');});$('.dc-wheel').classList.remove('dc-bonus-burst');},2000);
+  effectTimer=setTimeout(()=>{$('.dc-disc').classList.remove('is-result');root.querySelectorAll('.is-winner,.dc-spark').forEach(n=>{if(n.classList.contains('dc-spark'))n.remove();else n.classList.remove('is-winner');});$('.dc-wheel').classList.remove('dc-bonus-burst');},6000);
  }
  function clock(){if(!current)return;const left=Math.max(0,Math.ceil((current.deadline-Date.now()-offset)/1000));const labels={WAITING:['Ожидание игроков','Сделайте первую ставку, чтобы начать раунд'],BETTING:['Приём ставок','Нажмите на число - сумма спишется сразу'],SPINNING:['Колесо вращается','Ставки закрыты'],MULTIPLIER:['Множитель активирован','Ждём следующее вращение · ставки закрыты'],SETTLEMENT:['Расчёт выплат','Ставки закрыты']};const l=labels[current.phase];$('#dc-title').textContent=l[0];$('#dc-subtitle').textContent=(current.testOdds?'Тестовые шансы · ':'')+(feedback||l[1]);
   const closed=!connected||busy||pending!==null||!['WAITING','BETTING'].includes(current.phase)||current.phase==='BETTING'&&!left;

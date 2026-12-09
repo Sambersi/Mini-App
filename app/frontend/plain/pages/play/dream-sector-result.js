@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const ns='http://www.w3.org/2000/svg';
-  const holdMs=4000,fadeMs=220;
+  const holdMs=6000,fadeMs=220;
 
   function create(stage,wheelView,{onBonusEnter=()=>{},onBonusExit=()=>{}}={}){
     const wheel=stage.querySelector('.dc-wheel');
