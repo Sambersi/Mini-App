@@ -255,3 +255,5 @@
 9 December hold66: result toast, sector figure and winner highlight remain for 6 seconds; all coloured history stake labels are white. Browser frontend/style passed 2/2; six-second result lifetime passed 1/1 after updating the test timeout. Manual Telegram check pending.
 
 9 December lab67: Games -> Dream Lab. Full classic spin with start/contact/end sounds; same button stops it. Tabs: size, position/axis (Y=0), pins/contact, draggable phase timeline, per-phase spring/damping. Small resets and undo/redo for geometry/profile/physics; scenes retain profile, old scenes load defaults. Upper shape above pivot +10%, lower contact unchanged. Local browser/model checks 6/6 plus Dream frontend 1/1; actual Telegram sound/touch/performance pending. No wallet/API calls.
+
+9 December site68: Open /v2/pages/play/dream-lab.html in an ordinary anonymous browser. Lab opens without Telegram or API traffic; desktop panel is wider. Save a scene and export JSON to share; import on another browser. Browser check 1/1 covers public static router, desktop/mobile, spin/stop/export, back/reopen and no exceptions. Actual friend device/network/audio pending.
