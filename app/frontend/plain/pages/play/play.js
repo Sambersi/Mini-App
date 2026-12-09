@@ -24,7 +24,7 @@
  const sound=typeof wheelSound==='undefined'?null:wheelSound;
  const syncSound=()=>{const enabled=sound?.isEnabled()!==false;$('.dc-sound').classList.toggle('is-muted',!enabled);$('.dc-sound').setAttribute('aria-pressed',String(enabled));$('.dc-sound').setAttribute('aria-label',enabled?'Выключить звук':'Включить звук');};syncSound();root.addEventListener('pointerdown',()=>sound?.unlock());
  const character=window.DreamCharacter.create($('.dc-wheel'),()=>animation?.currentTime);
- let entryToken=0,entryWaiting=false;const entry=window.DreamEntry.create(root,()=>$('.dc-back').click(),()=>document.getElementById(root.dataset.theme==='matte'?'dream-matte-open':'dream-open').click());
+ let entryToken=0,entryWaiting=false;const entry=window.DreamEntry.create(root,()=>$('.dc-back').click(),()=>document.getElementById('dream-open').click());
  const maxStake=()=>Math.min(500000,Math.max(0,Number(current?.balance??500000)));
  const clampStake=value=>Math.min(maxStake(),Math.max(100,value));
  const readStake=()=>Number($('#dc-amount').value.replace(/\s/g,''));
@@ -239,9 +239,9 @@
 
  try{pending=JSON.parse(sessionStorage.getItem('dream-pending'));if(pending&&pending.owner!==owner()){pending=null;storePending();message('Проверьте прошлые ставки в разделе «История».');}}catch{}
  if(pending)recoverBet();
- for(const id of ['dream-open','dream-matte-open'])document.getElementById(id).addEventListener('click',()=>{
-  root.dataset.theme=id==='dream-matte-open'?'matte':'classic';
-  $('.dc-head h1').textContent=id==='dream-matte-open'?'Dream Matte':'Dream Catcher';
+ document.getElementById('dream-open').addEventListener('click',()=>{
+  root.dataset.theme='matte';
+  $('.dc-head h1').textContent='Dream Catcher';
   for(const button of root.querySelectorAll('.dc-sector[data-sector]'))button.style.setProperty('--dc',sectorColor(button.dataset.sector));
   historySignature='';
   root.querySelectorAll('.dc-outcome').forEach(n=>n.remove());feedback='';$('#dc-subtitle').setAttribute('role','status');

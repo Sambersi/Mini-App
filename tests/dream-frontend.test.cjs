@@ -19,7 +19,9 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.navigate('http://127.0.0.1:'+server.address().port+'/v2/pages/play/');await browser.waitFor("document.querySelector('#dream')");
   await browser.waitFor('[...document.images].every(i=>i.complete&&i.naturalWidth>0)');
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card").length'),6);
-  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),3);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--dream").length'),1);
+  assert.equal(await browser.evaluate('document.getElementById("dream-matte-open")'),null);
+  assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon").length'),4);
   assert.equal(await browser.evaluate('document.querySelectorAll(".game-card--soon button,.game-card--soon a").length'),0);
   for(const [width,height] of [[320,568],[430,900]]){
     await browser.setViewport({width,height,mobile:true});
@@ -30,6 +32,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.evaluate("document.querySelector('#dream-open').click()");await browser.waitFor("!document.querySelector('.dc-sector').disabled");
   await browser.waitFor('document.querySelector(".dc-character").classList.contains("is-ready")');
   assert.equal(await browser.evaluate('document.querySelectorAll(".dc-sector").length'),6);
+  assert.equal(await browser.evaluate('document.querySelector("#dream").dataset.theme'),'matte');
   assert.equal(await browser.evaluate('document.querySelector(".dc-back span").textContent'),'Назад');
   await browser.evaluate(`document.querySelector('#dc-history [data-spin-id="1"]').click()`);
   await browser.waitFor('document.querySelector(".dc-history-proof .dc-proof-status").dataset.state==="ok"');
@@ -264,7 +267,7 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   assert.equal(calls[5].mode,'double');assert.equal(calls[5].expectedBets,1);
   const beforeTheme=await browser.evaluate('[".dc-stage",".dc-wheel",".dc-sectors",".dc-controls"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})');
   const beforeCalls=calls.length;
-  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-matte-open").click()');
+  await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
   await browser.waitFor('document.querySelector("#dream").dataset.theme==="matte"&&document.querySelector(".dc-entry-loader").hidden');
   assert.deepEqual(await browser.evaluate('[".dc-stage",".dc-wheel",".dc-sectors",".dc-controls"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})'),beforeTheme);
   assert.match(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),/dc-matte-color-5/);
@@ -318,8 +321,8 @@ test('Dream mobile selection, multiplier payouts, server lock, history and repla
   await browser.waitFor('document.querySelector(".dc-feed-series").hidden');
   groupedFeed=false;duplicateFeed=false;
   await browser.evaluate('document.querySelector(".dc-back").click();document.querySelector("#dream-open").click()');
-  await browser.waitFor('document.querySelector("#dream").dataset.theme==="classic"&&document.querySelector(".dc-entry-loader").hidden');
-  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),'rgb(154, 32, 207)');
+  await browser.waitFor('document.querySelector("#dream").dataset.theme==="matte"&&document.querySelector(".dc-entry-loader").hidden');
+  assert.match(await browser.evaluate(`getComputedStyle(document.querySelector('.dc-cell[data-value="5"]>path')).fill`),/dc-matte-color-5/);
   state.snapshotAt=1;state.balance='777777';
   await new Promise(resolve=>setTimeout(resolve,1800));
   assert.notEqual(await browser.evaluate('document.querySelector("#dc-balance").textContent.replace(/\\s/g,"")'),'777777','older snapshot cannot overwrite confirmed balance');

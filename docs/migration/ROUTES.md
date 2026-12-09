@@ -439,6 +439,8 @@
 7 декабря: «Играть» → #dream-matte-open открывает Dream Matte через общий play.js, data-theme=matte и dream-matte.css. #dream-open выбирает исходное оформление. Обе карточки используют существующий /api/v2/dream/*, общий раунд, кошелёк и ставки.
 
 8 декабря details57: зарегистрированный неархивный зритель → GET /api/v2/dream/bets/:id/avatar (JPEG/204, владелец определяется по ставке, token/Telegram id не раскрываются); GET /api/v2/dream/spins/:id/proof (истёкшее вращение; seed/weights/spins только после завершения всего раунда). Оба endpoint только читают, работают за общей Telegram-подписью. Верхние результаты открывают dialog с независимым пересчётом хэша и HMAC; тестовые веса обозначаются явно.
+
+9 декабря canonical64: на странице «Играть» только одна карточка Dream Catcher (#dream-open), открывает матовое оформление. #dream-matte-open удалён из UI. Loader retry использует #dream-open. API и общая игровая сессия не менялись; отдельного старого backend-режима не было.
 # Crash — 8 декабря 2026
 
 «Играть» → третья карточка Crash. Telegram-подпись → `/api/crash`: GET state, GET bets (current/mine/wins/all, before), GET rounds/:id/proof; POST bets/cancel/cashout с roundId, hand и attempt. Финансовые операции изолированы от Dream. Подробный контракт — ../CRASH.md; ручные сценарии — CRASH_MANUAL_TESTS.md.
