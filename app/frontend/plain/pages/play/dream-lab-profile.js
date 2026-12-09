@@ -8,5 +8,6 @@
   const spring=value.spring??[420,420,420,420],damping=value.damping??[32,32,32,32];if(spring.length!==4||damping.length!==4||spring.some(v=>!Number.isFinite(v)||v<20||v>1500)||damping.some(v=>!Number.isFinite(v)||v<1||v>100))throw Error('Неверная упругость');return {custom:value.custom===true,times,speeds,spring:[...spring],damping:[...damping]};
  }
  function position(seconds,input){const p=normalize(input);let sum=0;for(let i=1;i<6;i++){const duration=p.times[i]-p.times[i-1],t=Math.max(0,Math.min(duration,seconds-p.times[i-1])),a=p.speeds[i-1],b=p.speeds[i];sum+=(a+b)*t/2+(a-b)*duration/(2*Math.PI)*Math.sin(Math.PI*t/duration);}return sum;}
- window.DreamLabProfile={defaults,normalize,position};
+ const api={defaults,normalize,position};
+ if(typeof module==='object'&&module.exports)module.exports=api;else window.DreamLabProfile=api;
 })();

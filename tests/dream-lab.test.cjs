@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),express=require('express');
 const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
+const {mountLibrary}=require('./helpers/dream-lab-library.cjs');
 const sectors=require('../src/services/dreamCatcher').SECTORS;
 const directory='app/frontend/plain/pages/play';
 
@@ -45,9 +46,9 @@ test('stopping on a pin releases the flapper and returns it exactly to its initi
 });
 
 test('Dream Lab is local, keeps its pivot fixed, supports precise controls and saved scenes',{skip:!findChrome(),timeout:60000},async()=>{
- const app=express();let apiCalls=0;
+ const app=express();const cleanupLibrary=mountLibrary(app);let apiCalls=0;
  app.use('/api',(q,r)=>{apiCalls++;r.sendStatus(500);});
- app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync(directory+'/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/src="dream-(?:flapper|lab|lab-profile)\.js/.test(s)?s:'')));
+ app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync(directory+'/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/src="dream-(?:flapper|lab|lab-profile|lab-library)\.js/.test(s)?s:'')));
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  const b=await openBrowser({viewport:{width:320,height:568,mobile:true},initScript:'Object.defineProperty(crypto,"randomUUID",{value:undefined});window.labAudio={start:0,tick:0,reward:0};window.wheelSound={unlock(){},isEnabled(){return true},setEnabled(){},start(){labAudio.start++},tick(){labAudio.tick++},reward(){labAudio.reward++}};'});
@@ -59,6 +60,8 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   await b.evaluate('document.querySelector("#dream-lab-open").click()');
   await b.waitFor(scene+'.document.querySelector(".dc-mount-anchor")');
   await b.waitFor(scene+'.document.querySelector(".dl-debug polygon")');
+  await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  await b.evaluate('window.readScenes=()=>fetch("/dream-lab-api/project",{headers:{Authorization:"Bearer "+localStorage.getItem("dream-lab-project-v1")}}).then(r=>r.json())');
   assert.equal(await b.evaluate('document.querySelectorAll(".dl-control").length'),12);
   await b.evaluate('{document.querySelector("[data-tab=size]").click();const h=document.querySelector("input[data-param=height]");h.value=80;h.dispatchEvent(new Event("input"));h.closest(".dl-control").querySelector(".dl-reset").click()}');
   assert.equal(await b.evaluate('Number(document.querySelector("input[data-param=height]").value)'),72);
@@ -109,11 +112,12 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   }
   await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cy')==='27'`);
   assert.ok((await pivot()).distance<.05,'custom axis stays on its mounting point');
-  await b.evaluate('document.querySelector("[data-scene=save]").click()');
-  const saved=await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[0]');
+  await b.evaluate('document.querySelector("[data-library=save]").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  const saved=await b.evaluate('readScenes().then(d=>d.scenes[0])');
   assert.equal(saved.geometry.height,75.23);assert.equal(saved.rotation,120);assert.equal(saved.version,1);
-  await b.evaluate('document.querySelector("[data-scene=copy]").click();document.querySelector(".dl-scene-name").value="Copy 02";document.querySelector("[data-scene=rename]").click()');
-  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[1].name'),'Copy 02');
+  await b.evaluate('document.querySelector("[data-library=copy]").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  await b.evaluate('document.querySelector(".dl-scene-name").value="Copy 02";document.querySelector("[data-library=save]").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  assert.equal(await b.evaluate('readScenes().then(d=>d.scenes[1].name)'),'Copy 02');
   // Elastic adjustment must stop on cancel and window blur, preserving its final value.
   await b.evaluate('{const e=document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic");e.value=50;e.dispatchEvent(new Event("input"))}');
   await b.waitFor('Number(document.querySelector("input[type=number][data-param=height]").value)>75.3');
@@ -128,30 +132,33 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   await b.evaluate('document.querySelector("#dream-lab").scrollTop=900');
   assert.ok(Math.abs(await b.evaluate('document.querySelector(".dl-preview").getBoundingClientRect().top'))<1);
   await b.screenshot(path.resolve('temp/dream-lab-mobile.png'));
+  await b.evaluate('document.querySelector("[data-library=save]").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
   await b.evaluate('document.querySelector(".dl-back").click()');
   assert.equal(await b.evaluate('document.querySelector("#dream-lab").hidden'),true);
   await b.navigate(url);await b.waitFor('document.querySelector("#dream-lab")');
-  await b.evaluate(`document.querySelector('#dream-lab-open').click();const s=document.querySelector('.dl-scenes select');s.value=${JSON.stringify(saved.id)};s.dispatchEvent(new Event('change'));document.querySelector('[data-scene=load]').click()`);
+  await b.evaluate('document.querySelector("#dream-lab-open").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  await b.evaluate('window.readScenes=()=>fetch("/dream-lab-api/project",{headers:{Authorization:"Bearer "+localStorage.getItem("dream-lab-project-v1")}}).then(r=>r.json())');
+  await b.evaluate(`[...document.querySelectorAll('[data-open]')].find(b=>b.dataset.open===${JSON.stringify(saved.id)}).click()`);
   await b.waitFor(scene+'.document.querySelector(".dc-mount-anchor")');
   assert.equal(await b.evaluate('Number(document.querySelector("input[type=number][data-param=height]").value)'),75.23);
   // Reject an out-of-range import without changing existing scenes.
-  await b.evaluate(`(async()=>{const data=${JSON.stringify(saved)};data.geometry.pinRadius=999;const f=document.querySelector('.dl-import'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'bad.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));})()`);
-  await b.waitFor('document.querySelector(".dl-status").textContent.includes("pinRadius")');
-  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length'),2);
-  await b.evaluate(`const data=${JSON.stringify(saved)},f=document.querySelector('.dl-import'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'good.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));`);
-  await b.waitFor('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length===3');
-  await b.evaluate('window.originalURL=URL.createObjectURL;URL.createObjectURL=blob=>{window.exportedBlob=blob;return originalURL(blob)};HTMLAnchorElement.prototype.click=function(){};document.querySelector("[data-scene=export]").click()');
+  await b.evaluate(`(async()=>{const data=${JSON.stringify(saved)};data.geometry.pinRadius=999;const f=document.querySelector('.dl-library-file'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'bad.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));})()`);
+  await b.waitFor('document.querySelector(".dl-library-message").textContent.includes("pinRadius")');
+  assert.equal(await b.evaluate('readScenes().then(d=>d.scenes.length)'),2);
+  await b.evaluate(`const data=${JSON.stringify(saved)},f=document.querySelector('.dl-library-file'),dt=new DataTransfer();dt.items.add(new File([JSON.stringify(data)],'good.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change'));`);
+  await b.waitFor('readScenes().then(d=>d.scenes.length===3)');
+  await b.evaluate('window.originalURL=URL.createObjectURL;URL.createObjectURL=blob=>{window.exportedBlob=blob;return originalURL(blob)};HTMLAnchorElement.prototype.click=function(){};document.querySelector("[data-library=export]").click()');
   const exported=await b.evaluate('exportedBlob.text().then(JSON.parse)');assert.deepEqual(exported.geometry,saved.geometry);
-  await b.evaluate('document.querySelector("[data-scene=delete]").click()');
-  assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1")).length'),2);
-  await b.evaluate('document.querySelector("[data-scene=reset]").click();document.querySelector("[data-scene=delete]").click()');
+  await b.evaluate('document.querySelector("[data-library=delete]").click()');await b.evaluate('document.querySelector(".dl-library-decision button").click()');await b.waitFor('!document.querySelector("[data-library=save]").disabled');
+  assert.equal(await b.evaluate('readScenes().then(d=>d.scenes.length)'),2);
+  await b.evaluate('document.querySelector("[data-library=baseline]").click()');
   assert.equal(await b.evaluate('Number(document.querySelector("input[type=number][data-param=height]").value)'),72);
-  assert.equal(await b.evaluate('document.querySelector(".dl-scenes select").options[0].value'),'baseline');
+  assert.equal(await b.evaluate('document.querySelectorAll(".dl-library-items .is-active").length'),0);
   await b.setViewport({width:1280,height:800,mobile:false});
   await b.evaluate('document.querySelector("[data-tab=phases]").click()');
   await b.screenshot(path.resolve('temp/dream-lab-phases.png'));
   await b.screenshot(path.resolve('temp/dream-lab-desktop.png'));
   assert.equal(apiCalls,0,'no money, state or betting API traffic');
   assert.equal(b.events.filter(e=>e.method==='Runtime.exceptionThrown').length,0,'no browser exceptions');
- }finally{await b.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+ }finally{await b.close();server.closeAllConnections();await new Promise(r=>server.close(r));cleanupLibrary();}
 });

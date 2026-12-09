@@ -43,6 +43,7 @@ const app = express();
 const PORT = process.env.PORT || 25067;
 
 app.use(cors());
+app.use('/dream-lab-api',require('../../src/http/dreamLabLibrary').createDreamLabLibraryRouter({directory:path.join(__dirname,'../../data/dream-lab-projects')}));
 app.use(express.json());
 const authenticate=telegramAuth({botToken:process.env.BOT_TOKEN});
 const publicApi=(req)=>req.method==='GET'&&['/health','/v2/links'].includes(req.path);

@@ -65,5 +65,6 @@
   }
   return {step,update,reset(){angle=velocity=0;lastRotation=null;lastHit=null;idleTime=0;returnFrom=0;}};
  }
- window.DreamFlapper={fields,defaults,normalize,geometry,apply,createSolver};
+ const api={fields,defaults,normalize,geometry,apply,createSolver};
+ if(typeof module==='object'&&module.exports)module.exports=api;else window.DreamFlapper=api;
 })();
