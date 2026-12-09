@@ -4,6 +4,16 @@ const {findChrome,openBrowser}=require('./helpers/chrome.cjs');
 const sectors=require('../src/services/dreamCatcher').SECTORS;
 const directory='app/frontend/plain/pages/play';
 
+test('phase curves integrate smoothly and upper flapper grows independently of its contact end',()=>{
+ const window={};for(const file of ['dream-lab-profile','dream-flapper'])vm.runInNewContext(fs.readFileSync(directory+'/'+file+'.js','utf8'),{window});
+ const f=window.DreamFlapper,a=f.geometry({topScale:100}),b=f.geometry();
+ assert.equal(a.tipY,b.tipY);assert.equal(a.pivot.y,b.pivot.y);assert.ok(Math.abs(Math.min(...b.outline.map(p=>p.y))/Math.min(...a.outline.map(p=>p.y))-1.1)<1e-10);
+ const p=window.DreamLabProfile,profile=p.normalize();assert.equal(profile.spring.length,4);
+ assert.throws(()=>p.normalize({...profile,times:[0,2,1,3,4,5]}));assert.throws(()=>p.normalize({...profile,spring:[-1,420,420,420]}));
+ for(let t=.02;t<9;t+=.02){const v=(p.position(t+.001,profile)-p.position(t-.001,profile))/.002;assert.ok(v>=-.001&&v<=501);}
+ assert.equal(p.position(9,profile),p.position(12,profile));
+});
+
 test('flapper uses a fixed rim pivot, a smaller proportional outline and lower-body contact',()=>{
  const window={};vm.runInNewContext(fs.readFileSync(directory+'/dream-flapper.js','utf8'),{window});
  vm.runInNewContext(fs.readFileSync(directory+'/dream-wheel-main.js','utf8'),{window});
@@ -28,10 +38,10 @@ test('flapper uses a fixed rim pivot, a smaller proportional outline and lower-b
 test('Dream Lab is local, keeps its pivot fixed, supports precise controls and saved scenes',{skip:!findChrome(),timeout:60000},async()=>{
  const app=express();let apiCalls=0;
  app.use('/api',(q,r)=>{apiCalls++;r.sendStatus(500);});
- app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync(directory+'/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/src="dream-(?:flapper|lab)\.js/.test(s)?s:'')));
+ app.get('/v2/pages/play/',(q,r)=>r.send(fs.readFileSync(directory+'/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/src="dream-(?:flapper|lab|lab-profile)\.js/.test(s)?s:'')));
  app.use('/v2',express.static(path.resolve('app/frontend/plain')));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
- const b=await openBrowser({viewport:{width:320,height:568,mobile:true},initScript:'Object.defineProperty(crypto,"randomUUID",{value:undefined});'});
+ const b=await openBrowser({viewport:{width:320,height:568,mobile:true},initScript:'Object.defineProperty(crypto,"randomUUID",{value:undefined});window.labAudio={start:0,tick:0,reward:0};window.wheelSound={unlock(){},isEnabled(){return true},setEnabled(){},start(){labAudio.start++},tick(){labAudio.tick++},reward(){labAudio.reward++}};'});
  const url='http://127.0.0.1:'+server.address().port+'/v2/pages/play/';
  const scene='document.querySelector("#dream-lab iframe").contentWindow';
  try{
@@ -41,7 +51,38 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   await b.waitFor(scene+'.document.querySelector(".dc-mount-anchor")');
   await b.waitFor(scene+'.document.querySelector(".dl-debug polygon")');
   assert.equal(await b.evaluate('document.querySelectorAll(".dl-control").length'),12);
+  await b.evaluate('{document.querySelector("[data-tab=size]").click();const h=document.querySelector("input[data-param=height]");h.value=80;h.dispatchEvent(new Event("input"));h.closest(".dl-control").querySelector(".dl-reset").click()}');
+  assert.equal(await b.evaluate('Number(document.querySelector("input[data-param=height]").value)'),72);
+  await b.evaluate('document.querySelector("[data-tab=phases]").click()');
+  assert.equal(await b.evaluate('document.querySelector(".dl-timeline").hidden'),false);
+  await b.evaluate('window.labTicks=0;addEventListener("message",e=>{if(e.data?.type==="dream-lab-tick")labTicks++});document.querySelector("[data-action=spin]").click()');
+  await b.waitFor('labTicks>5');
+  await b.evaluate('document.querySelector("[data-action=spin]").click()');
+  await b.waitFor('document.querySelector("[data-action=spin]").textContent==="Полный прокрут"');
+  const stoppedRotation=await b.evaluate(scene+'.document.querySelector(".dc-disc").style.transform');
+  await b.evaluate('new Promise(r=>setTimeout(r,150))');
+  assert.equal(await b.evaluate(scene+'.document.querySelector(".dc-disc").style.transform'),stoppedRotation);
+  await b.evaluate('document.querySelector("[data-action=spin]").click()');
+  await b.waitFor('document.querySelector("[data-action=spin]").textContent==="Остановить"');
+  await b.waitFor('document.querySelector("[data-action=spin]").textContent==="Полный прокрут"',11000);
+  await b.evaluate('{const n=document.querySelector("[data-kind=time]");n.value=2;n.dispatchEvent(new Event("change",{bubbles:true}))}');
+  assert.equal(await b.evaluate('document.querySelector(".dl-custom").checked'),true);
+  await b.evaluate('{const seek=document.querySelector(".dl-seek");seek.value=4;seek.dispatchEvent(new Event("input"))}');
+  await b.waitFor('document.querySelector(".dl-timeline output").textContent.startsWith("4.00")');
+  assert.equal(await b.evaluate('labAudio.start'),2);assert.ok(await b.evaluate('labAudio.tick>5&&labAudio.reward===1'));
+  await b.evaluate('document.querySelector(".dl-profile-reset").click()');
   assert.equal(await b.evaluate('document.querySelector("#dream-lab").scrollWidth<=innerWidth'),true);
+  assert.equal(await b.evaluate('document.querySelector("input[data-param=axisX]")'),null);
+  await b.evaluate('document.querySelector("[data-tab=position]").click();document.querySelector("input[data-param=axisY]").closest(".dl-control").querySelector(".dl-control-top").lastElementChild.click()');
+  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cy')==='0'`);
+  await b.evaluate('document.querySelector(".dl-undo").click()');
+  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cy')==='25'`);
+  await b.evaluate('document.querySelector(".dl-redo").click()');
+  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cy')==='0'`);
+  await b.evaluate('document.querySelector(".dl-undo").click();document.querySelector("[data-tab=physics]").click();{const p=document.querySelector("[data-physics=spring]");p.value=900;p.dispatchEvent(new Event("change",{bubbles:true}))}');
+  assert.equal(await b.evaluate('Number(document.querySelector("[data-physics=spring]").value)'),900);
+  await b.evaluate('document.querySelector(".dl-undo").click()');
+  assert.equal(await b.evaluate('Number(document.querySelector("[data-physics=spring]").value)'),420);
   // Compare SVG screen coordinates, including CSS transforms, not just stored settings.
   const pivot=()=>b.evaluate(`(()=>{const w=${scene},d=w.document,p=d.querySelector('.dc-pointer circle'),a=d.querySelector('.dc-mount-anchor'),pt=n=>new w.DOMPoint(+n.getAttribute('cx'),+n.getAttribute('cy')).matrixTransform(n.getScreenCTM()),x=pt(p),y=pt(a);return {distance:Math.hypot(x.x-y.x,x.y-y.y),x:x.x,y:x.y}})()`);
   const before=await pivot();assert.ok(before.distance<.05);
@@ -50,14 +91,14 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   const after=await pivot();assert.ok(after.distance<.05);assert.ok(Math.hypot(after.x-before.x,after.y-before.y)<.01,'no whole-flapper translation');
   await b.evaluate('document.querySelector("[data-action=pause]").click();const r=document.querySelector(".dl-rotation");r.value=120;r.dispatchEvent(new Event("input"))');
   await b.waitFor('document.querySelector(".dl-transport output").textContent.startsWith("120.0")');
-  await b.evaluate('const p=document.querySelector(".dl-precision select");p.value="0.01";p.dispatchEvent(new Event("change"));const n=document.querySelector("input[type=number][data-param=height]");n.value="75.23";n.dispatchEvent(new Event("input"));');
+  await b.evaluate('document.querySelector("[data-tab=size]").click();const p=document.querySelector(".dl-precision select");p.value="0.01";p.dispatchEvent(new Event("change",{bubbles:true}));const n=document.querySelector("input[type=number][data-param=height]");n.value="75.23";n.dispatchEvent(new Event("input"));');
   await b.waitFor(`parseFloat(${scene}.document.querySelector('.dc-pointer').style.height)===7.523`);
   assert.ok((await pivot()).distance<.05);
   assert.equal(await b.evaluate('Number(document.querySelector(".dl-rotation").value)'),120,'geometry does not reset wheel angle');
-  for(const [name,value]of [['axisX',28],['axisY',27],['offsetX',2],['offsetY',1],['pinRadius',8],['pinOrbit',440]]){
+  for(const [name,value]of [['axisY',27],['offsetX',2],['offsetY',1],['pinRadius',8],['pinOrbit',440]]){
    await b.evaluate(`{const n=document.querySelector('input[type=number][data-param=${name}]');n.value=${value};n.dispatchEvent(new Event('input'))}`);
   }
-  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cx')==='28'`);
+  await b.waitFor(`${scene}.document.querySelector('.dc-pointer circle').getAttribute('cy')==='27'`);
   assert.ok((await pivot()).distance<.05,'custom axis stays on its mounting point');
   await b.evaluate('document.querySelector("[data-scene=save]").click()');
   const saved=await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[0]');
@@ -65,15 +106,15 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   await b.evaluate('document.querySelector("[data-scene=copy]").click();document.querySelector(".dl-scene-name").value="Copy 02";document.querySelector("[data-scene=rename]").click()');
   assert.equal(await b.evaluate('JSON.parse(localStorage.getItem("dream-lab-scenes-v1"))[1].name'),'Copy 02');
   // Elastic adjustment must stop on cancel and window blur, preserving its final value.
-  await b.evaluate('{const e=document.querySelector(".dl-elastic");e.value=50;e.dispatchEvent(new Event("input"))}');
+  await b.evaluate('{const e=document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic");e.value=50;e.dispatchEvent(new Event("input"))}');
   await b.waitFor('Number(document.querySelector("input[type=number][data-param=height]").value)>75.3');
-  await b.evaluate('document.querySelector(".dl-elastic").dispatchEvent(new Event("pointercancel"))');
+  await b.evaluate('document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic").dispatchEvent(new Event("pointercancel"))');
   const stopped=await b.evaluate('document.querySelector("input[type=number][data-param=height]").value');
   await b.evaluate('new Promise(r=>setTimeout(r,150))');
   assert.equal(await b.evaluate('document.querySelector("input[type=number][data-param=height]").value'),stopped);
-  assert.equal(await b.evaluate('document.querySelector(".dl-elastic").value'),'0');
-  await b.evaluate('{const e=document.querySelector(".dl-elastic");e.value=-50;e.dispatchEvent(new Event("input"));dispatchEvent(new Event("blur"))}');
-  assert.equal(await b.evaluate('document.querySelector(".dl-elastic").value'),'0');
+  assert.equal(await b.evaluate('document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic").value'),'0');
+  await b.evaluate('{const e=document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic");e.value=-50;e.dispatchEvent(new Event("input"));dispatchEvent(new Event("blur"))}');
+  assert.equal(await b.evaluate('document.querySelector("input[data-param=height]").closest(".dl-control").querySelector(".dl-elastic").value'),'0');
   // Preview remains pinned while the settings scroll on a small phone.
   await b.evaluate('document.querySelector("#dream-lab").scrollTop=900');
   assert.ok(Math.abs(await b.evaluate('document.querySelector(".dl-preview").getBoundingClientRect().top'))<1);
@@ -98,6 +139,8 @@ test('Dream Lab is local, keeps its pivot fixed, supports precise controls and s
   assert.equal(await b.evaluate('Number(document.querySelector("input[type=number][data-param=height]").value)'),72);
   assert.equal(await b.evaluate('document.querySelector(".dl-scenes select").options[0].value'),'baseline');
   await b.setViewport({width:1280,height:800,mobile:false});
+  await b.evaluate('document.querySelector("[data-tab=phases]").click()');
+  await b.screenshot(path.resolve('temp/dream-lab-phases.png'));
   await b.screenshot(path.resolve('temp/dream-lab-desktop.png'));
   assert.equal(apiCalls,0,'no money, state or betting API traffic');
   assert.equal(b.events.filter(e=>e.method==='Runtime.exceptionThrown').length,0,'no browser exceptions');
