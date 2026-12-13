@@ -199,3 +199,5 @@
 126. Переделал список вариантов Dream Lab: понятное открытие и сохранение, название в редакторе, серверные проекты по общей ссылке и защита параллельных правок.
 
 127. Added twelve vector game covers and a comparison gallery; installed pair 01 for Dream Catcher and Crash.
+
+128. Replaced Dream/Crash covers with cinematic F-and-wheel and UFO-abduction artwork.
