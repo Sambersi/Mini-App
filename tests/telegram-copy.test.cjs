@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {extract} = require('../.agents/skills/mybot-telegram-copy/scripts/import.cjs');
+const {extract,entityDraft} = require('../.agents/skills/mybot-telegram-copy/scripts/import.cjs');
 const {createEmojiImport, collect} = require('../src/telegram/emojiImport');
 const {richDraft} = require('../.agents/skills/mybot-telegram-copy/scripts/rich.cjs');
 const id = '987654321012345678';
@@ -10,6 +10,29 @@ const args = ['-100123','42','2026-10-03T00:00:00+03:00'];
 const date = Date.parse(args[2])/1000;
 const icon = {type:'custom_emoji',text:'🔤',document_id:'stickers/a.tgs'};
 const msg = {type:'message',from_id:'user42',date_unixtime:String(date),text_entities:[icon]};
+test('recover styled icons only on verified match and preserve overlapping UTF-16 ranges',()=>{
+  const data={id:123,messages:[{...msg,text_entities:[{type:'bold',text:'💸'},' ',icon]}]};
+  const captures=[{date,ids:['123',id]}];
+  const result=extract(data,...args,captures,{'123':'💸',[id]:'🔤'});
+  assert.deepEqual(entityDraft(result.drafts[0].parts),{text:'💸 🔤',entities:[
+    {type:'bold',offset:0,length:2},
+    {type:'custom_emoji',offset:0,length:2,custom_emoji_id:'123'},
+    {type:'custom_emoji',offset:3,length:2,custom_emoji_id:id}
+  ]});
+  assert.equal(extract(data,...args,captures,{'123':'🔔'}).summary.unresolved,1);
+  assert.throws(()=>entityDraft([{type:'mention_name',text:'sample'}]));
+});
+test('catalog retains distinct variants, numeric strings and fallback characters',()=>{
+  const icons=require('../src/telegram/customEmoji.json');
+  const entries=Object.values(icons);
+  assert.ok(entries.length>=115);
+  for(const entry of entries){
+    assert.match(entry.id,/^[1-9]\d+$/);
+    assert.ok(entry.fallback);
+  }
+  assert.equal(new Set(entries.map(e=>e.id)).size,entries.length);
+  assert.equal(new Set(['gameG','gameA','gameM','gameE'].map(k=>icons[k].id)).size,4);
+});
 test('scope, nested rich formatting, repeated media and distinct IDs with identical fallback',()=>{
   const rich_message = {blocks:[{type:'divider'},{type:'paragraph',text:{type:'bold',text:{type:'concat',
     text:[icon,{...icon,document_id:'stickers/b.tgs'}]}}}]};
