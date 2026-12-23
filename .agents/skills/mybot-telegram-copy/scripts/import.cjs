@@ -60,7 +60,7 @@ function extract(data, chatId, author, since, captures = []) {
     const parts = (Array.isArray(raw) ? raw : [raw ?? '']).map(normalize);
     if (!parts.some(p => typeof p.text !== 'string' || p.text.trim())) { empty++; continue; }
     const key = JSON.stringify(parts);
-    if (!drafts.has(key)) drafts.set(key, {parts, sources:[]});
+    if (!drafts.has(key)) drafts.set(key, {parts, rich:Boolean(m.rich_message), sources:[]});
     drafts.get(key).sources.push({id:m.id, reply:m.reply_to_message_id,
       photo:Boolean(m.photo), forwarded:Boolean(m.forwarded_from || m.forwarded_from_id), date:m.date_unixtime});
   }
@@ -73,6 +73,12 @@ if (require.main === module) {
     const [file, chat, author, since, capture] = process.argv.slice(2);
     const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     const result = extract(data, chat, author, since, capture ? JSON.parse(fs.readFileSync(capture,'utf8')) : []);
+    const {richDraft} = require('./rich.cjs');
+    result.richDrafts = result.drafts.filter(d => d.rich).map(d => {
+      const ids = d.sources.map(s => s.id);
+      try { return {ids, rich_message:richDraft(d.parts)}; }
+      catch { return {ids, needsReview:true}; }
+    });
     const base = path.resolve(__dirname, '../../../../temp');
     fs.mkdirSync(base, {recursive:true});
     const dir = fs.mkdtempSync(path.join(base, 'telegram-copy-'));

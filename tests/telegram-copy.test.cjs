@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {extract} = require('../.agents/skills/mybot-telegram-copy/scripts/import.cjs');
 const {createEmojiImport, collect} = require('../src/telegram/emojiImport');
+const {richDraft} = require('../.agents/skills/mybot-telegram-copy/scripts/rich.cjs');
 const id = '987654321012345678';
 const args = ['-100123','42','2026-10-03T00:00:00+03:00'];
 const date = Date.parse(args[2])/1000;
@@ -21,6 +22,14 @@ test('scope, nested rich formatting, repeated media and distinct IDs with identi
   assert.equal(r.summary.selected,2);
   assert.equal(r.emoji[id].count,2);
   assert.equal(r.drafts[0].parts[1].text.text.text[1].custom_emoji_id,'123');
+  assert.deepEqual(richDraft(r.drafts[0].parts).blocks[1].text.text[0],
+    {type:'custom_emoji',custom_emoji_id:id,alternative_text:'🔤'});
+});
+test('preserve structured heading, divider and command',()=>{
+  const command={type:'bot_command',text:{type:'plain',text:'/help'}};
+  const r=richDraft([{type:'heading',level:3,text:command},{type:'divider'}]);
+  assert.deepEqual(r.blocks,[{type:'heading',size:3,text:{type:'bot_command',text:'/help',bot_command:'/help'}},{type:'divider'}]);
+  assert.throws(()=>richDraft([{type:'table'}]));
 });
 test('nested and caption IDs only, no text or mention',()=>{
   const e={type:'custom_emoji',custom_emoji_id:id};
