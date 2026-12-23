@@ -208,6 +208,7 @@ if (agent) {
 }
 
 const bot = new Telegraf(process.env.BOT_TOKEN, botOptions);
+bot.use(require('./src/telegram/emojiImport').createEmojiImport());
 const {installStarsHandlers}=require('./src/telegram/starsHandlers');
 const {processTelegramPayment,recoverTelegramPayments,isAccountArchived}=require('./db');
 installStarsHandlers(bot,{processPayment:processTelegramPayment,findPlayer:getUserById,notifyDonation:sendDonationNotification});

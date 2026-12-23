@@ -201,3 +201,4 @@
 127. Added twelve vector game covers and a comparison gallery; installed pair 01 for Dream Catcher and Crash.
 
 128. Replaced Dream/Crash covers with cinematic F-and-wheel and UFO-abduction artwork.
+129. Подготовлены скилл переноса оформления Telegram и сбор ID эмодзи из пересылок.

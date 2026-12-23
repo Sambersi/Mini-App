@@ -1,0 +1,4 @@
+interface:
+  display_name: "Тексты myBot"
+  short_description: "Перенос текстов Telegram и кастомных эмодзи в myBot"
+  default_prompt: "Используй $mybot-telegram-copy для переноса игровых сообщений из экспорта Telegram."
