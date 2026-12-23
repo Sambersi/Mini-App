@@ -32,7 +32,7 @@ const {
   const LOG_CHAT_T_ID = process.env.LOG_CHAT_T_ID;
   
 // Функция для выполнения перевода
-async function performTransfer(ctx,sender,recipient,amountInput){return cardOperation(ctx,{kind:'transfer',recipientId:String(recipient.id),amountText:amountInput});}
+async function performTransfer(ctx,sender,recipient,amountInput){return cardOperation(ctx,{kind:'transfer',senderName:sender.username,recipientId:String(recipient.id),amountText:amountInput});}
 
 // Обработчик команды "передать"
 async function sendHandler(ctx) {

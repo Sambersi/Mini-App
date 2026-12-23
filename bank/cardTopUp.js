@@ -1,3 +1,4 @@
+const copy = require('../src/telegram/playerCopy');
 const {createCardOperations}=require('../src/telegram/cardOperations');
 const {performCardFinance}=require('../db');
 //cardTopUp.js
@@ -51,13 +52,7 @@ async function topUpHandler(ctx) {
         const cardBalance = (await getCardBalance(userId)); // Получаем баланс карты
         
         // Формируем текст сообщения с балансом карты
-        const messageText = `ℹ️ <b>Как использовать команду:</b>
-Введите сумму для пополнения карты:
-<code>пополнить [сумма]</code>
-
-💰 Ваш текущий баланс:
-• Основной баланс: ${userBalance.toLocaleString('ru-RU')} PF
-• Баланс карты: ${cardBalance.toLocaleString('ru-RU')} PF`;
+        const messageText = copy.instructions(cardBalance, userBalance);
         
         // Отправляем сообщение с кнопкой
         await ctx.replyWithHTML(messageText, {
@@ -79,11 +74,7 @@ async function showWithdrawInstruction(ctx) {
         const cardBalance = (await getCardBalance(userId)); // Получаем баланс карты
         
         // Формируем текст сообщения
-        const messageText = `ℹ️ <b>Как использовать команду:</b>
-Введите сумму для снятия с карты:
-<code>снять [сумма]</code>
-
-💳 Ваш текущий баланс карты: ${cardBalance.toLocaleString('ru-RU')} PF`;
+        const messageText = copy.instructions(cardBalance);
         
         // Отправляем сообщение с кнопкой
         await ctx.replyWithHTML(messageText, {

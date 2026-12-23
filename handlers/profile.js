@@ -1,3 +1,4 @@
+const copy = require('../src/telegram/playerCopy');
 const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 //profile.js
 // Импортируем необходимые функции
@@ -86,7 +87,7 @@ async function profileHandler(ctx) {
       const banExpiresAt = bannedDetails?.banned_until
         ? new Date(bannedDetails.banned_until * 1000).toLocaleString()
         : 'Навсегда';
-      banInfo = `\n⚠️ <b>Забанен:</b> Причина: ${banReason}, До: ${banExpiresAt}\n`;
+      banInfo = `\n⚠️ <b>Забанен:</b> Причина: ${copy.escape(banReason)}, До: ${banExpiresAt}\n`;
     }
 
     // Получаем список статусов пользователя из БД
@@ -101,59 +102,12 @@ async function profileHandler(ctx) {
       }
     }
 
-    // Убедимся, что все необходимые поля существуют (если их нет, установим значения по умолчанию)
-    const dfBalance = user.df_balance ?? 0; // Баланс DF
-    const npfShares = user.npf_shares ?? 0; // Количество акций NPF
-    const containerType1 = user.container_type_1 ?? 0; // Количество контейнеров CLASSIC
-    const containerType2 = user.container_type_2 ?? 0; // Количество контейнеров PREMIUM
-    const containerType3 = user.container_type_3 ?? 0; // Количество контейнеров GOLD
-    const cardBalance = user.card_balance ?? 0; // Баланс на карте
-    const numericId = user.numeric_id ?? 'Не найден'; // Numeric ID пользователя
-    const balance = user.balance ?? 0; // Основной баланс PF
-    const candyCount = user.candy ?? 0; // Количество конфет
-    const ticketsCount = user.tickets ?? 0; // Количество билетиков — ✅ ДОБАВЛЕНО
-
-    // Рассчитываем возраст аккаунта
-    const accountAge = calculateAccountAge(user.registration_date);
-
-    // Форматируем дату регистрации
-    const registrationDateFormatted = formatDate(new Date(user.registration_date * 1000));
-
-    // Получаем список рефералов пользователя
     const referrals = await getReferralsByReferrerId(user.id);
-    const referralsCount = referrals.length;
-
-    // Статистика раундов
-    const roundWins = user.round_wins ?? 0; // Выиграно раундов
-    const roundLosses = user.round_losses ?? 0; // Проиграно раундов
-
-    // Формируем текст профиля
-    let profileText = `
-👤 <b>Ник:</b> ${createUserLink(userId, user.username, true)}
-🆔 <code>${numericId}</code>
-${activePrefix ? `${activePrefix}` : ''}
-${statuses.length > 0 ? `🌟 <b>Статус:</b> ${statuses.join(' + ')}\n` : `🪪 Player\n`}
-💰  <b >Баланс: </b > ${balance.toLocaleString('ru-RU')}  <b >PF </b >
-💳  <b >На карте: </b > ${cardBalance.toLocaleString('ru-RU')}  <b >PF </b >
-🍩  <b >Баланс DF: </b > ${dfBalance.toLocaleString('ru-RU')}  <b >DF </b >
-🎫  <b >Tickets: </b > ${ticketsCount}  <b >шт </b >
-🍬  <b >Конфет: </b > ${candyCount}  <b >шт </b >
-💼  <b >Акции NPF: </b > ${npfShares}  <b >шт </b >
-📦 <b >Контейнеры: </b >
-🧱  <b >CLASSIC: </b > ${containerType1}  <b >шт </b >
-💎  <b >PREMIUM: </b > ${containerType2}  <b >шт </b >
-⭐️  <b >GOLD: </b > ${containerType3}  <b >шт </b >
-👥 <b>Кол-во рефералов:</b> ${referralsCount}
-📊  <b >Статистика игры в DOUBLE PLUS: </b >
-✅  <b >Выиграно раундов: </b > ${roundWins}  <b >раз </b >
-❌  <b >Проиграно раундов: </b > ${roundLosses}  <b >раз </b >
-⏳ <b>Дата регистрации:</b> ${registrationDateFormatted}
-🗓️ <b>Возраст аккаунта:</b> ${accountAge}
-${banInfo}
-`.trim();
-
-    // Удаляем лишние переносы строк, если статусов или префикса нет
-    profileText = profileText.replace(/\n\s*\n/g, '\n\n').trim();
+    const profileText = copy.profile({
+      user, statuses, prefix:activePrefix.trim(), referrals:referrals.length, banInfo,
+      age:calculateAccountAge(user.registration_date),
+      registrationDate:formatDate(new Date(user.registration_date * 1000))
+    });
 
     // Создаем клавиатуру с кнопками
     const keyboard = {

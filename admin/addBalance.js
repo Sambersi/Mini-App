@@ -253,12 +253,7 @@ async function addBalanceHandler(ctx) {
 
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
-    const userMessage = `
-<b>📮 Пополнение баланса!</b>
-\n📥 Ваш баланс был пополнен <b>АДМИНИСТРАТОРОМ</b> на сумму ${amount.toLocaleString('ru-RU')} PF.
-💰 Ваш текущий баланс: ${newBalance.toLocaleString('ru-RU')} PF.
-    `.trim();
-
+    const userMessage = require('../src/telegram/playerCopy').adminCredit(amount, newBalance);
     await sendUserNotification(ctx, user.id, userMessage); 
 
     // Логирование в новую систему логов (finance_log)
