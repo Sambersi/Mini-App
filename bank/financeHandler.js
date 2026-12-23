@@ -1,3 +1,4 @@
+const bankCopy = require('../src/telegram/bankCopy');
 // bank/financeHandler.js
 const { Markup } = require('telegraf');
 const { cardInfoHandler } = require('../handlers/cardInfo');
@@ -44,22 +45,8 @@ async function requireAccountLevel(ctx, minLevel, featureName) {
 async function financeHandler(ctx) {
   const level = await getUserAccountLevel(ctx);
 
-  const rows = [
-    [Markup.button.callback('💳 Карта', 'finance_open_card')],
-    [Markup.button.callback('🏦 Банк', 'finance_open_bank')],
-    [Markup.button.callback('🪙 Крипта', 'finance_open_crypto')],
-    [Markup.button.callback('🖼 Рынок скинов', 'finance_open_skin_market')],
-  ];
-
-  await ctx.reply(
-    `🏦 Финансы\n` +
-    `Ваш уровень: ${level}\n\n` +
-    `💳 Карта — с 0 уровня\n` +
-    `🏦 Банк — с 5 уровня\n` +
-    `🪙 Крипта — с 10 уровня\n` +
-    `🖼 Рынок скинов — с 15 уровня`,
-    Markup.inlineKeyboard(rows)
-  );
+  const {text, rows} = bankCopy.finance(level, FINANCE_ACCESS_LEVEL);
+  await ctx.reply(text, {parse_mode:'HTML', ...Markup.inlineKeyboard(rows)});
 }
 
 async function handleFinanceCardAction(ctx) {

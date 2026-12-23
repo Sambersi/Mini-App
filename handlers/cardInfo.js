@@ -1,3 +1,5 @@
+const ui = require('../src/telegram/messageCopy');
+const bankCopy = require('../src/telegram/bankCopy');
 // handlers/cardInfo.js
 
 const {
@@ -17,19 +19,6 @@ const { Markup } = require('telegraf');
 function generateCardNumber() {
   const digits = Array.from({ length: 16 }, () => Math.floor(Math.random() * 10));
   return digits.join('').replace(/(.{4})/g, '$1 ').trim();
-}
-
-// Вспомогательная функция для получения смайлика редкости скина
-function getRarityEmoji(rarity) {
-  const rarityEmojis = {
-    ORDINARY: '🔵',
-    EPIC: '🟣',
-    LEGENDARY: '🟡',
-    EXCLUSIVE: '⚫',
-    'EXCLUSIVE+': '💎',
-  };
-
-  return rarityEmojis[rarity] || '🔵';
 }
 
 // Функция для форматирования чисел с разделителями тысяч
@@ -61,24 +50,8 @@ async function safeDeleteMessage(ctx, messageId) {
   }
 }
 
-// Клавиатура меню карты: 2 колонки
-// Колонка 1: Операции, Мои скины, Меню финансов
-// Колонка 2: Инфо, Скин шоп, Закрыть
 function createCardMenuKeyboard() {
-  return Markup.inlineKeyboard([
-    [
-      Markup.button.callback('⚙️ Операции', 'manage_card'),
-      Markup.button.callback('ℹ️ Инфо', 'card_info'),
-    ],
-    [
-      Markup.button.callback('🖼 Мои скины', 'my_skins'),
-      Markup.button.callback('🎨 Скин шоп', 'skin_shop'),
-    ],
-    [
-      Markup.button.callback('💼 Меню финансов', 'finance_menu'),
-      Markup.button.callback('❌ Закрыть', 'close_card_menu'),
-    ],
-  ]);
+  return Markup.inlineKeyboard(bankCopy.cardRows());
 }
 
 // Главное меню карты
@@ -125,20 +98,12 @@ async function cardInfoHandler(ctx) {
       }
     }
 
-    const skinRarityEmoji = skinInfo ? getRarityEmoji(skinInfo.rarity) : null;
-
     try {
       if (!fs.existsSync(cardImagePath)) {
         return ctx.reply('❌ Не удалось сгенерировать изображение карты.');
       }
 
-      const caption = `
-🪪 <b>Данные вашей карты:</b>
-
-👤 Имя владельца: ${user.username}
-💳 Номер карты: <code>${cardDetails.card_number}</code>
-${skinInfo ? `${skinRarityEmoji} Скин: ${skinInfo.name}` : ''}
-`.trim();
+      const caption = bankCopy.card(user.username, cardDetails.card_number, user.account_level ?? 1, skinInfo?.name);
 
       await ctx.replyWithPhoto(
         { source: cardImagePath },
@@ -217,18 +182,11 @@ async function handleManageCardButton(ctx) {
   await safeAnswerCbQuery(ctx);
 
   try {
-    const commandsList = `
-📋 <b>Операции по карте:</b>
-
-- пополнить [сумма] - пополнить баланс карты
-- снять [сумма] - снять деньги с карты
-- передать/перевод [id/номер_карты] [сумма], либо ответом на сообщение игрока - перевести деньги другому пользователю
-`.trim();
-
+    const commandsList = bankCopy.commands();
     const keyboard = Markup.inlineKeyboard([
-      [Markup.button.callback('💳 Пополнить', 'show_topup_instruction')],
-      [Markup.button.callback('💸 Снять', 'show_withdraw_instruction')],
-      [Markup.button.callback('🔙 Назад', 'back_to_card_menu')],
+      [ui.button('deposit','Пополнить','show_topup_instruction')],
+      [ui.button('withdraw','Снять','show_withdraw_instruction')],
+      [ui.button('back','Назад','back_to_card_menu')],
     ]);
 
     await ctx.replyWithHTML(commandsList, keyboard);

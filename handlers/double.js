@@ -1,3 +1,5 @@
+const gameCopy = require('../src/telegram/gameCopy');
+const {icon} = require('../src/telegram/messageCopy');
 const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // handlers/double.js
 const { Markup } = require('telegraf');
@@ -62,13 +64,13 @@ async function doubleHandler(ctx) {
         return order[a.multiplier] - order[b.multiplier];
       });
 
-      let message = `▫️ Текущие ставки в чате: ${totalBank.toLocaleString('ru-RU')} PF\n\n`;
+      let message = `${icon('bullet')} Текущие <b>ставки</b> в чате: <b>${totalBank.toLocaleString('ru-RU')} PF</b>\n\n`;
       for (const bet of sortedBets) {
         const userLink = createUserLink(bet.userId, bet.username);
-        message += `${userLink} - ${bet.totalAmount.toLocaleString('ru-RU')} PF на ${bet.multiplier}\n`;
+        message += `${userLink} — <b>${bet.totalAmount.toLocaleString('ru-RU')} PF</b> на ${bet.multiplier}\n`;
       }
       const remainingTime = Math.max(0, Math.ceil((doubleGame.round.endTime - Date.now()) / 1000));
-      message += `\n🔒 Хеш игры: ${hash}\n⏳ До конца раунда: ${remainingTime} сек.`;
+      message += `\n${icon('countdown')} До конца раунда: ${remainingTime} сек.\n\n${icon('hash')} Хеш игры: ${hash}`;
       return ctx.reply(message, { parse_mode: 'HTML' });
     }
 
@@ -117,7 +119,7 @@ async function doubleHandler(ctx) {
     const betResult = await doubleGame.handleBet(userId, username, multiplier, finalAmount, chatId, ctx.chat.title, ctx.update.update_id);
 
     if (betResult.success) {
-      return ctx.reply(`✔️ ${userLink}, ваша ставка ${finalAmount.toLocaleString('ru-RU')} PF на ${multiplier} принята.`, { parse_mode: 'HTML' });
+      return ctx.reply(...gameCopy.receipt(userLink, finalAmount, multiplier));
     } else {
       return ctx.reply(`❕ ${betResult.message || 'Не удалось принять ставку.'}`, { parse_mode: 'HTML' });
     }

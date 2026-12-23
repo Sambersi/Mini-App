@@ -1,4 +1,7 @@
 "use strict";
+const gameCopy = require('../src/telegram/gameCopy');
+const {icon, button} = require('../src/telegram/messageCopy');
+
 const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { createCanvas, loadImage } = require('canvas');
 const path = require('path');
@@ -106,20 +109,20 @@ class DiceGame {
 
         const buttons = [];
         const addedAmounts = new Set();
-        const addBtn = (amt, text) => {
+        const addBtn = (amt, key, text) => {
             if (amt >= 100 && amt <= 4000000 && !addedAmounts.has(amt)) {
                 addedAmounts.add(amt);
-                buttons.push([Markup.button.callback(text, `dice_accept_auto_${amt}`)]);
+                buttons.push([button(key, text, `dice_accept_auto_${amt}`)]);
             }
         };
 
-        addBtn(baseAmount, `✅ Согласиться (${baseAmount.toLocaleString('ru-RU')} PF)`);
-        addBtn(baseAmount * 2, `⬆️ Удвоить (${(baseAmount * 2).toLocaleString('ru-RU')} PF)`);
-        addBtn(Math.floor(baseAmount / 2), `⬇️ Уменьшить (${Math.floor(baseAmount / 2).toLocaleString('ru-RU')} PF)`);
+        addBtn(baseAmount, 'win', `Согласиться (${baseAmount.toLocaleString('ru-RU')} PF)`);
+        addBtn(baseAmount * 2, 'double', `Удвоить (${(baseAmount * 2).toLocaleString('ru-RU')} PF)`);
+        addBtn(Math.floor(baseAmount / 2), 'decrease', `Уменьшить (${Math.floor(baseAmount / 2).toLocaleString('ru-RU')} PF)`);
 
         for (const amt of recentAmounts) {
             if (buttons.length >= 10) break;
-            addBtn(amt, `🎲 Играть на ${amt.toLocaleString('ru-RU')} PF`);
+            addBtn(amt, 'play', `Играть на ${amt.toLocaleString('ru-RU')} PF`);
         }
 
         if (buttons.length === 0) addBtn(1000, `✅ Сыграть на 1 000 PF`);
@@ -128,7 +131,7 @@ class DiceGame {
             const keyboard = Markup.inlineKeyboard(buttons);
             const msg = await bot.telegram.sendMessage(
                 chatId,
-                `🤖 <b>Давно не было игр!</b>\nПредлагаю сыграть в дайс на <b>${baseAmount.toLocaleString('ru-RU')} PF</b>.\nУ вас есть 30 секунд, чтобы согласиться или выбрать другую сумму!`,
+                gameCopy.suggestion(baseAmount),
                 { parse_mode: 'HTML', ...keyboard }
             );
 
@@ -173,15 +176,11 @@ class DiceGame {
         if (round && !round.participants['F_BOT']) {
             round.participants['F_BOT'] = { username: 'F BOT', amount: round.roundAmount, isBot: true };
             round.state = 'HAS_BOT';
-            await bot.telegram.sendMessage(
-                chatId,
-                `🤖 <b>F BOT</b> автоматически присоединился к раунду! Ожидаем других игроков или начинаем игру.`,
-                { parse_mode: 'HTML' }
-            );
+
         }
 
         this.resetInactivity(chatId);
-        return result;
+        return {...result, seconds: Math.max(0, Math.ceil(((round?.endTime ?? Date.now()) - Date.now()) / 1000))};
     }
 
     async startRound(chatId, bot, firstBetAmount, updateId) {
@@ -225,7 +224,7 @@ class DiceGame {
 
         bot.telegram.sendMessage(
             chatId,
-            `<b>🎲 Новый раунд дайса начался!</b>\n\n<b>💰 Ставки принимаются в размере:</b> ${firstBetAmount.toLocaleString('ru-RU')} PF.\n<b>⏳ Время на регистрацию:</b> 30 секунд.`,
+            gameCopy.roundStart(firstBetAmount),
             { parse_mode: 'HTML', ...participateButton }
         );
 
@@ -335,7 +334,7 @@ class DiceGame {
 
                 if(!saved?.replayed){
                     try{
-                        await bot.telegram.sendMessage(chatId, `⏳ <b>Время продлено!</b> Новый игрок присоединился. До итогов осталось ${Math.ceil(remainingTime / 1000)} сек.`, { parse_mode: 'HTML' });
+                        await bot.telegram.sendMessage(chatId, gameCopy.extension(Math.ceil(remainingTime / 1000)), { parse_mode: 'HTML' });
                     }catch(error){
                         if(!usesDiceRuntime)throw error;
                         console.error('[DiceGame] Extension notice:',error.code||error.name);
@@ -374,7 +373,7 @@ class DiceGame {
             await this.endRound(bot, chatId, roundId);
         }, Math.max(0,round.endTime-Date.now()));
 
-        await bot.telegram.sendMessage(chatId, `🤖 <b>F BOT</b> принимает вызов! У других игроков есть 10 секунд, чтобы присоединиться.`, { parse_mode: 'HTML' });
+        await bot.telegram.sendMessage(chatId, gameCopy.challenge(), { parse_mode: 'HTML' });
 
         return { success: true };
     }
@@ -395,14 +394,10 @@ class DiceGame {
         if (realPlayers.length === 1 && !participants['F_BOT']) {
             if (Math.random() < 0.5) {
                 round.state = 'WAITING_FOR_BOT';
-                const creatorId = realPlayers[0];
-                const creatorUsername = participants[creatorId]?.username || 'Неизвестный';
-                const creatorLink = createUserLink(creatorId, creatorUsername);
-
-                const keyboard = Markup.inlineKeyboard([Markup.button.callback('🤖 Сыграть с F BOT', `play_with_bot_${roundId}`)]);
+                const keyboard = Markup.inlineKeyboard([button('play','Запустить игру с F BOT', `play_with_bot_${roundId}`)]);
                 await bot.telegram.sendMessage(
                     chatId,
-                    `🤖 <b>F BOT</b> заметил, что вам скучно одному, ${creatorLink}!\nСыграть с ним на ${round.roundAmount.toLocaleString('ru-RU')} PF?`,
+                    gameCopy.offer(round.roundAmount),
                     { parse_mode: 'HTML', ...keyboard }
                 );
 
@@ -495,22 +490,22 @@ class DiceGame {
 
     async sendRoundResult(bot,chatId,roundId,roundAmount,{participants,results,totalBank,winners,prizePerWinner,commissionRate,credited}) {
         const realWinners=winners.filter(id=>id!=='F_BOT');
-        let finalMessage = `<b>🎲 Итоги раунда дайса</b> (${roundAmount.toLocaleString('ru-RU')} PF):\n`;
+        let finalMessage = `<b>${icon('dice')} Итоги раунда дайса</b> (${roundAmount.toLocaleString('ru-RU')} PF):\n`;
         for (const userId in participants) {
             const { username } = participants[userId];
             const { totalPoints } = results[userId];
-            finalMessage += userId === 'F_BOT' ? `🤖 <b>F BOT</b> - ${totalPoints}\n` : `${createUserLink(userId, username)} - ${totalPoints}\n`;
+            finalMessage += userId === 'F_BOT' ? `${icon('bot')} <b>F BOT</b> - ${totalPoints}\n` : `${createUserLink(userId, username)} - ${totalPoints}\n`;
         }
-        finalMessage += `\n💰 Банк: ${totalBank.toLocaleString('ru-RU')} PF\n`;
+        finalMessage += `\n${icon('pot')} Банк: ${totalBank.toLocaleString('ru-RU')} PF\n`;
 
         if (winners.includes('F_BOT') && realWinners.length === 0) {
-            finalMessage += `🏆 Победитель: 🤖 <b>F BOT</b>\n💰 F BOT забрал весь банк: ${totalBank.toLocaleString('ru-RU')} PF!\n`;
+            finalMessage += `${icon('winner')} Победитель: ${icon('bot')} <b>F BOT</b>\n${icon('pot')} F BOT забрал весь банк: ${totalBank.toLocaleString('ru-RU')} PF!\n`;
         } else if (realWinners.length === 1) {
-            finalMessage += `🏆 Победитель: ${createUserLink(realWinners[0], participants[realWinners[0]].username)}\n<b>🤑 Выигрыш:</b> ${prizePerWinner.toLocaleString('ru-RU')} PF\n💶 Комиссия: ${commissionRate}%\n`;
+            finalMessage += `${icon('winner')} Победитель: ${createUserLink(realWinners[0], participants[realWinners[0]].username)}\n<b>${icon('prize')} Выигрыш:</b> ${prizePerWinner.toLocaleString('ru-RU')} PF\n${icon('commission')} Комиссия: ${commissionRate}%\n`;
         } else if (realWinners.length > 1) {
-            finalMessage += `🏆 Победители (${realWinners.length}):\n`;
+            finalMessage += `${icon('winner')} Победители (${realWinners.length}):\n`;
             for (const w of realWinners) finalMessage += `- ${createUserLink(w, participants[w].username)}\n`;
-            finalMessage += `\n<b>Каждый выиграл:</b> ${prizePerWinner.toLocaleString('ru-RU')} PF\n💶 Комиссия: ${commissionRate}%\n`;
+            finalMessage += `\n<b>Каждый выиграл:</b> ${prizePerWinner.toLocaleString('ru-RU')} PF\n${icon('commission')} Комиссия: ${commissionRate}%\n`;
         }
 
         if(credited!==undefined&&credited<prizePerWinner){
@@ -564,9 +559,9 @@ class DiceGame {
                     round.state='WAITING_FOR_BOT';
                     const creatorId=Object.keys(round.participants).find(id=>id!=='F_BOT');
                     if(creatorId){
-                        const keyboard=Markup.inlineKeyboard([Markup.button.callback('🤖 Сыграть с F BOT',`play_with_bot_${roundId}`)]);
+                        const keyboard=Markup.inlineKeyboard([button('play','Запустить игру с F BOT',`play_with_bot_${roundId}`)]);
                         await bot.telegram.sendMessage(chatId,
-                            `🤖 <b>F BOT</b> предлагает ${createUserLink(creatorId,round.participants[creatorId].username)} сыграть на ${round.roundAmount.toLocaleString('ru-RU')} PF.`,
+                            gameCopy.offer(round.roundAmount),
                             {parse_mode:'HTML',...keyboard});
                         round.botOfferSent=true;
                     }

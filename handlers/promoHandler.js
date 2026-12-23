@@ -63,6 +63,7 @@ const STEP_SUMMARY = 8;
 // ВАЖНО: в шаблоне только плейсхолдер {promo_link} БЕЗ лейбла.
 // Лейбл "🔗 Ссылка:" добавляется кодом только когда ссылка включена.
 // =====================================================
+const promoCopy = require('../src/telegram/promoCopy');
 const POST_TEMPLATES = [
   {
     name: '🎉 Стандартный',
@@ -83,7 +84,8 @@ const POST_TEMPLATES = [
   {
     name: '📝 Пустой (только ссылка)',
     text: `{promo_link}`
-  }
+  },
+  ...promoCopy.templates
 ];
 
 // =====================================================
@@ -397,7 +399,8 @@ async function buildPostCaption(session) {
 // НОВОЕ: ОТПРАВКА ГОТОВОГО ПОСТА (ФОТО ПРОМО + ТЕКСТ)
 // =====================================================
 async function sendPostToChat(ctx, chatId, session) {
-  const caption = (await buildPostCaption(session));
+  const html = await buildPostCaption(session);
+  const caption = String(chatId) === String(session.channel?.id) ? promoCopy.channelText(html) : html;
   const hasPhoto = session.photoPath && fs.existsSync(session.photoPath);
 
   if (hasPhoto && caption.length <= 1024) {
@@ -798,7 +801,14 @@ async function handlePromoPostCallback(ctx) {
     if (!template) return ctx.answerCbQuery('❌ Шаблон не найден.', true);
 
     // Сохраняем СЫРОЙ шаблон с плейсхолдером — ссылка подставится при сборке
-    session.text = template.text;
+    let deadline;
+    if (template.timed) {
+      const promo = await getPromoByName(session.promoName);
+      if (!promo?.expires_at || Number(promo.expires_at) <= Date.now()/1000)
+        return ctx.answerCbQuery('Нужен промокод с действующим сроком.', {show_alert:true});
+      deadline = formatMoscowTime(promo.expires_at);
+    }
+    session.text = template.text ?? promoCopy.promoText(template, deadline);
     await showPostReadyMenu(ctx, session);
     promoPostSessions.set(userId, session);
     return ctx.answerCbQuery();

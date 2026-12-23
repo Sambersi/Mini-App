@@ -1,3 +1,4 @@
+const ui = require('./src/telegram/messageCopy');
 const { formatPlayerLink: createUserLink } = require('./utils/userLink');
 const {createPartnerDecisionHandler}=require('./src/telegram/partnerDecision');
 const {decidePartnerRequest}=require('./db');
@@ -244,8 +245,7 @@ async function showPartnerMenu(ctx) {
     if (!(await isPartner(userId))) {
         return ctx.reply('❌ У вас нет статуса "Партнёр". Доступ запрещен.');
     }
-    const user = (await getUserById(userId));
-    const text = `🤝 <b>Панель Партнёра</b>\n\n👤 ${user?.username || 'Неизвестный'}\n🆔 Numeric ID: <code>${user?.numeric_id || '—'}</code>\n\nВыберите действие:`;
+    const text = ui.partnerPanel();
     const keyboard = Markup.inlineKeyboard([
         [Markup.button.callback('📝 Запрос на промокод', 'partner_create_req')],
         [Markup.button.callback('💰 Запросить валюту', 'partner_currency_req')],

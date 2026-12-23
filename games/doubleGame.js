@@ -1,3 +1,5 @@
+const gameCopy = require('../src/telegram/gameCopy');
+const {icon} = require('../src/telegram/messageCopy');
 const { formatPlayerLink: createUserLink } = require('../utils/userLink');
 // games/doubleGame.js — финальная цельная версия
 "use strict";
@@ -279,7 +281,7 @@ class DoubleGame {
       const chats = (await this._chatsWithBets());
       await this._sendToChats(bot, chats,
         (cid) => `five_sec_${hash}_${cid}`,
-        (cid) => bot.telegram.sendMessage(cid, '⏳ До конца раунда осталось менее пяти секунд, ставки не принимаются.', { parse_mode: 'HTML' })
+        (cid) => bot.telegram.sendMessage(cid, gameCopy.closed(), { parse_mode: 'HTML' })
       );
     });
   }
@@ -291,7 +293,7 @@ class DoubleGame {
       await this._sendToChats(bot, chats,
         (cid) => `game_notify_${hash}_${cid}`,
         (cid) => bot.telegram.sendPhoto(cid, { source: fs.createReadStream(imgPath('GAME.jpg')) }, {
-          caption: `  🎮 Выпал множитель GAME!\n   ⏳ Через 5 секунд бот вам даст выбрать ячейку с секретным множителем!     🔒 Хеш игры: ${hash}`,
+          caption: gameCopy.secret(hash),
           parse_mode: 'HTML',
         })
       );
@@ -426,9 +428,9 @@ ${list.join('\n') || 'Никто не сделал ставку на GAME'}
           if ((await getDoubleNotification(key))) return;
           try {
             if (d.img && fs.existsSync(d.img)) {
-              await bot.telegram.sendPhoto(d.chatId, { source: fs.createReadStream(d.img) }, { caption: d.text, parse_mode: 'HTML' });
+              await bot.telegram.sendPhoto(d.chatId, { source: fs.createReadStream(d.img) }, { caption: d.text, parse_mode: 'HTML', ...gameCopy.resultButtons(hash) });
             } else {
-              await bot.telegram.sendMessage(d.chatId, d.text, { parse_mode: 'HTML' });
+              await bot.telegram.sendMessage(d.chatId, d.text, { parse_mode: 'HTML', ...gameCopy.resultButtons(hash) });
             }
             (await markDoubleNotificationSent(key, hash));
           } catch (e) {
@@ -471,9 +473,9 @@ ${list.join('\n') || 'Никто не сделал ставку на GAME'}
         const image = imgPath(delivery.image);
         try {
           if (fs.existsSync(image)) {
-            await bot.telegram.sendPhoto(delivery.chatId, {source:fs.createReadStream(image)}, {caption:delivery.text,parse_mode:'HTML'});
+            await bot.telegram.sendPhoto(delivery.chatId, {source:fs.createReadStream(image)}, {caption:delivery.text,parse_mode:'HTML',...gameCopy.resultButtons(round.hash)});
           } else {
-            await bot.telegram.sendMessage(delivery.chatId, delivery.text, {parse_mode:'HTML'});
+            await bot.telegram.sendMessage(delivery.chatId, delivery.text, {parse_mode:'HTML',...gameCopy.resultButtons(round.hash)});
           }
         } catch (error) {
           const telegramCode = error.response?.error_code;
@@ -533,9 +535,9 @@ ${list.join('\n') || 'Никто не сделал ставку на GAME'}
         const userLink = createUserLink(userId, userData.username);
         if (isWin && winAmount > 0) {
           if (multiplier === 'GAME') {
-            msg += `✅ ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на GAME [${selectedMult}] → приз ${winAmount.toLocaleString('ru-RU')} PF\n`;
+            msg += `${icon('win')} ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на GAME [${selectedMult}] → приз ${winAmount.toLocaleString('ru-RU')} PF\n`;
           } else {
-            msg += `✅ ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на ${multiplier} → приз ${winAmount.toLocaleString('ru-RU')} PF\n`;
+            msg += `${icon('win')} ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на ${multiplier} → приз ${winAmount.toLocaleString('ru-RU')} PF\n`;
           }
           for (const d of group.details) {
             if (d.amount >= 100000 && Math.random() < 0.25) {
@@ -560,13 +562,13 @@ ${list.join('\n') || 'Никто не сделал ставку на GAME'}
           // === КОНЕЦ БАНКА РЕФЕРОВОДА ===
 
         } else {
-          msg += `❌ ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на ${multiplier} проиграла\n`;
+          msg += `${icon('loss')} ${userLink} ставка ${group.amount.toLocaleString('ru-RU')} PF на ${multiplier} проиграла\n`;
         }
       }
     }
 
-    if (result === 'GAME') msg += `\n<b>☑️ Результаты GAME:</b> L:${finalMultipliers.left} R:${finalMultipliers.right}\n`;
-    msg += `\n🔒 Хеш: ${hash} | Проверка: ${result.replace('x', '')}|${salt}`;
+    if (result === 'GAME') msg += `\n<b>${icon('success')} Результаты GAME:</b> L:${finalMultipliers.left} R:${finalMultipliers.right}\n`;
+    msg += `\n${icon('hash')} Хеш: ${hash} | Проверка: ${result.replace('x', '')}|${salt}`;
 
     const img = result === 'GAME'
       ? imgPath(`${finalMultipliers.left.replace('x', '')}l_${finalMultipliers.right.replace('x', '')}p.png`)

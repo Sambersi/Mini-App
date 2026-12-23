@@ -1,3 +1,5 @@
+const ui = require('../src/telegram/messageCopy');
+const bankCopy = require('../src/telegram/bankCopy');
 // handlers/accountLevel.js
 
 const { Markup } = require('telegraf');
@@ -105,26 +107,11 @@ function buildAccountLevelMessage(level, balance, extraText = '') {
   const rewards = getAccountLevelRewards();
   const costs = getAccountLevelUpgradeCosts();
 
-  let text = `
-📈 <b>Уровень аккаунта</b>
-
-Текущий уровень: <b>${level}</b>
-Баланс: <b>${formatNumber(balance)} PF</b>
-`.trim();
-
-  if (level >= MAX_LEVEL) {
-    text += `\n\n✅ Максимальный уровень достигнут.`;
-  } else {
-    const nextLevel = level + 1;
-    const cost = costs[nextLevel] ?? 0;
-    const reward = rewards[nextLevel]?.reward || '—';
-
-    text += `
-
-Следующий уровень: <b>${nextLevel}</b>
-Стоимость: <b>${formatNumber(cost)} PF</b>
-Награда: ${reward}`;
-  }
+  let text = bankCopy.levelText({
+    level, balance:formatNumber(balance),
+    cost:level >= MAX_LEVEL ? null : formatNumber(costs[level+1] ?? 0),
+    reward:rewards[level+1]?.reward || '—'
+  });
 
   if (extraText) {
     text += `\n\n${extraText}`;
@@ -150,11 +137,11 @@ function buildAccountLevelKeyboard(level, balance) {
       ? `account_level_confirm_${nextLevel}`
       : 'account_level_noop';
 
-    rows.push([Markup.button.callback(buttonText, callbackData)]);
+    rows.push([canUpgrade ? ui.button('upgrade',buttonText.replace(/^⬆️ /,''),callbackData) : Markup.button.callback(buttonText,callbackData)]);
   }
 
-  rows.push([Markup.button.callback('📊 Сетка прокачки', 'account_level_grid')]);
-  rows.push([Markup.button.callback('🔙 Меню финансов', 'finance_menu')]);
+  rows.push([ui.button('levels','Сетка прокачки', 'account_level_grid')]);
+  rows.push([ui.button('back','Меню финансов', 'finance_menu')]);
 
   return Markup.inlineKeyboard(rows);
 }
@@ -402,7 +389,7 @@ async function performAccountLevelUpgrade(ctx, targetLevel) {
 
     await showAccountLevelMenu(
       ctx,
-      `✅ Уровень вашего аккаунта успешно повышен до <b>${targetLevel}</b>!${rewardMessage}`
+      `${ui.icon('win')} Уровень вашей карты успешно повышен <b>до ${targetLevel}!</b>${rewardMessage}`
     );
   } catch (error) {
     console.error(`[LEVEL] Ошибка при повышении уровня аккаунта для пользователя ${userId}:`, error);

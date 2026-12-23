@@ -1,3 +1,4 @@
+const ui = require('../src/telegram/messageCopy');
 const { formatPlayerLink } = require('../utils/userLink');
 // admin/kickManagement.js
 
@@ -331,10 +332,7 @@ async function kickUserHandler(ctx) {
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
     // 7. Отправляем сообщение кикнутому пользователю в ЛС
-    const userMessage = `
-⚠️ Вы были кикнуты модератором/администратором из чата.
-📕 Причина: ${reason}
-`.trim();
+    const userMessage = ui.kick(reason);
 
     await ctx.telegram.sendMessage(userToKick.id, userMessage, { parse_mode: 'HTML' }).catch((error) => {
       console.error(`Не удалось отправить сообщение пользователю ${userToKick.id}:`, error);

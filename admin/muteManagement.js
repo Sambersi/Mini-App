@@ -1,3 +1,4 @@
+const ui = require('../src/telegram/messageCopy');
 const { formatPlayerLink, formatPlayerLink: createUserLink } = require('../utils/userLink');
 const { addMute, removeMute, isUserMuted, getMuteList } = require('../db');
 const { getUserByNumericId, getUserStatuses, logModeration } = require('../db');
@@ -314,13 +315,7 @@ async function muteUserHandler(ctx) {
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
     // Отправляем сообщение замьюченному пользователю в ЛС
-    const userMessage = `
-🔇 Вы были замьючены модератором.
-📕 Причина: ${reason}
-⏳ Время мута: ${formattedTime}
-📍 Чат: ${chatName}
-${formattedTime !== 'Навсегда' ? '\n\n🆘 "Репорт" - в случае возникновения вопросов!' : ''}
-    `.trim();
+    const userMessage = ui.mute(reason, formattedTime, chatName);
 
     await ctx.telegram.sendMessage(userToMute.id, userMessage, { parse_mode: 'HTML' }).catch((error) => {
       console.error(`Не удалось отправить сообщение пользователю ${userToMute.id}:`, error);
@@ -470,8 +465,7 @@ async function unmuteUserHandler(ctx) {
     await ctx.reply(adminMessage, { parse_mode: 'HTML' });
 
     // Отправляем сообщение размьюченному пользователю в ЛС
-    const userMessage = `✅ Вы были размьючены модератором.
-📍 Чат: ${chatName}`;
+    const userMessage = ui.unmute(chatName);
     await ctx.telegram.sendMessage(userToUnmute.id, userMessage, { parse_mode: 'HTML' }).catch((error) => {
       console.error(`Не удалось отправить сообщение пользователю ${userToUnmute.id}:`, error);
     });

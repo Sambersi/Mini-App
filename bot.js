@@ -1,3 +1,5 @@
+const messageCopy = require('./src/telegram/messageCopy');
+const gameCopy = require('./src/telegram/gameCopy');
 const { formatPlayerLink, refreshPlayerMentions } = require('./utils/userLink');
 //bot.js(тестовый)
 console.log("ШАГ 1: bot.js достигнут.");
@@ -689,14 +691,8 @@ async function checkUserStatus(ctx) {
           await ctx.reply(adminMessage, { parse_mode: 'HTML' });
       
       // Отправляем сообщение заблокированному пользователю
-      const userMessage = `
-      📛 <b>Вы были забанены администратором.</b>
-      📕 <b>Причина:</b> ${reason}
-      ${banUntil === null 
-        ? '⏳ <b>Время бана:</b> Навсегда' 
-        : `⏳ <b>Время бана:</b> ${banHours} часов\n\n🆘 <b>"Репорт [текст вопроса]"</b> - в случае возникновения вопросов!`}
-      `.trim();
-      
+      const userMessage = messageCopy.ban(reason, banUntil === null ? null : banHours);
+
       await ctx.telegram.sendMessage(userToBan.id, userMessage, { parse_mode: 'HTML' }).catch((error) => {
         console.error(`Не удалось отправить сообщение пользователю ${userToBan.id}:`, error);
       });
@@ -762,8 +758,8 @@ async function checkUserStatus(ctx) {
           await ctx.reply(adminMessage, { parse_mode: 'HTML' });
       
       // Отправляем сообщение разблокированному пользователю
-      const userMessage = '📛 <b>Вы были разблокированы администратором.</b>\n\n🆘 <b>Если у Вас остались вопросы по поводу блокировки — используйте "Репорт".</b>';
-      
+      const userMessage = messageCopy.unban();
+
       await ctx.telegram.sendMessage(userToUnban.id, userMessage, {
         parse_mode: 'HTML'
       }).catch((error) => {
@@ -3133,7 +3129,7 @@ bot.action(/^dice_accept_auto_(\d+)$/, async (ctx) => {
               const userLink = createUserLink(userId, username);
               await ctx.telegram.sendMessage(
                   chatId,
-                  `🎲 ${userLink} принял автоматическое предложение и создал комнату на <b>${amount.toLocaleString('ru-RU')} PF</b>!`,
+                  gameCopy.accepted(userLink, amount, result.seconds),
                   { parse_mode: 'HTML' }
               );
           } else {
@@ -4249,13 +4245,30 @@ bot.action(/status_list_(.+)/, async (ctx) => {
   }
 });
 
+bot.action(/^dbpick_([12])_([a-f0-9]{32})$/, async ctx => {
+  if (!await checkUserStatus(ctx)) return;
+  await handleCallbackWithErrorHandling(ctx, async () => {
+    if (!await isDoubleChat(String(ctx.chat.id))) return ctx.answerCbQuery('DOUBLE PLUS отключён.');
+    const rows = gameCopy.previousChoices(await getDoubleBetsByRound(ctx.match[2]),ctx.from.id,ctx.chat.id,ctx.match[1]);
+    if (!rows.length) return ctx.answerCbQuery('У вас нет подходящих ставок в этом раунде.');
+    await ctx.answerCbQuery();
+    await ctx.reply('Выберите ставку для текущего раунда. Нажатие спишет указанную сумму с вашего баланса.', {
+      reply_markup:{inline_keyboard:rows}
+    });
+  });
+});
+
 // Обработчик callback-запросов для кнопок ставок
 bot.action(/^bet_(x\d+|GAME)_(\d+)$/, async (ctx) => {
   if (await checkUserStatus(ctx)) {
     await handleCallbackWithErrorHandling(ctx, async () => {
-      const [, multiplier, amount] = ctx.match;
+      const [, multiplier, rawAmount] = ctx.match;
+      const amount = Number(rawAmount);
+      if (!Number.isSafeInteger(amount) || amount <= 0) return ctx.answerCbQuery('Неверная сумма.');
+      if (!await isDoubleChat(String(ctx.chat.id))) return ctx.answerCbQuery('DOUBLE PLUS отключён.');
       const userId = ctx.from.id;
       const userFromDb = await getUserById(userId.toString());
+      if (!userFromDb || !doubleGame.round) return ctx.answerCbQuery('Ставки сейчас недоступны.');
       const username = userFromDb?.username || 'Неизвестный';
 
       // Проверка cooldown
@@ -4293,8 +4306,7 @@ bot.action(/^bet_(x\d+|GAME)_(\d+)$/, async (ctx) => {
 
         // Отправляем сообщение в чат с подтверждением ставки
         const userLink = createUserLink(userId, username);
-        const confirmationMessage = `✔️ ${userLink}, ваша ставка ${amount.toLocaleString('ru-RU')} PF на ${multiplier} принята.`;
-        return ctx.reply(confirmationMessage, { parse_mode: 'HTML' });
+        return ctx.reply(...gameCopy.receipt(userLink, amount, multiplier));
       } else {
         return ctx.answerCbQuery(`❌ ${betResult.message || 'Не удалось принять ставку.'}`);
       }

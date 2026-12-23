@@ -1,3 +1,4 @@
+const ui = require('../src/telegram/messageCopy');
 const { formatPlayerLink } = require('../utils/userLink');
 // admin/blacklistManagement.js
 // Импортируем нужные функции из db.js, включая новые
@@ -314,16 +315,7 @@ const {
   console.log(adminMessage);
   await ctx.reply(adminMessage, { parse_mode: 'HTML' });
   
-  const userMessage = `
-  📛 <b>Вы были забанены администратором.</b>
-  👤 <b>Администратор:</b> ${adminLink}
-  📕 <b>Причина:</b> ${reason}
-  ${banUntil === null
-    ? '⏳ <b>Время бана:</b> Навсегда'
-    : `⏳ <b>Время бана:</b> ${banHours} часов`}
-  
-  🆘 <b>"Репорт [текст вопроса]"</b> - в случае возникновения вопросов!
-  `.trim();
+  const userMessage = ui.ban(reason, banUntil === null ? null : banHours);
   
   await ctx.telegram.sendMessage(userToBan.id, userMessage, { parse_mode: 'HTML' }).catch((error) => {
     console.error(`Не удалось отправить сообщение пользователю ${userToBan.id}:`, error);
@@ -437,12 +429,7 @@ const {
    console.log(adminMessage);
    await ctx.reply(adminMessage, { parse_mode: 'HTML' });
    
-   const userMessage = `
-  ✅ <b>Вы были разблокированы администратором.</b>
-  👤 <b>Администратор:</b> ${adminLink}
-  
-  🆘 <b>Если у Вас остались вопросы по поводу блокировки — используйте "Репорт".</b>
-  `.trim();
+   const userMessage = ui.unban();
   
    await ctx.telegram.sendMessage(userToUnban.id, userMessage, {
      parse_mode: 'HTML'

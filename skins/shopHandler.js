@@ -1,3 +1,5 @@
+const ui = require('../src/telegram/messageCopy');
+const bankCopy = require('../src/telegram/bankCopy');
 const {addSkinQuote}=require('../src/services/skinQuote');
 const {createSkinCheckout}=require('../src/telegram/skinCheckout');
 //shopHandler.js
@@ -25,18 +27,12 @@ const rarityEmojis = {
 async function formatShopMessage(skins, currentPage, totalPages) {
   const startIdx = currentPage * 5;
   const endIdx = Math.min((currentPage + 1) * 5, skins.length);
-  let message = '🛒 <b>Магазин скинов</b>\n\n';
-
-  message += 'Доступные скины для покупки:\n\n';
-  for (let i = startIdx; i < endIdx; i++) {
-    const skin = skins[i];
-    const rarityEmoji = rarityEmojis[skin.rarity] || '❓'; // Смайлик для редкости
-    const stockInfo = (await getSkinStock(skin.id));
-    message += `${rarityEmoji} ${skin.name} - ${formatNumberWithDots(skin.price)} ${skin.currency_type} [${stockInfo.stock}/${stockInfo.max_stock} шт.]\n• Редкость: ${skin.rarity} \n\n`;
-  }  
-  message += `▫️Страница ${currentPage + 1}/${totalPages}\n`;
-  message += '\n🧭 Используйте кнопки ниже для навигации:';
-  return message;
+  const lines = [];
+  for (const skin of skins.slice(startIdx,endIdx)) {
+    const stock = await getSkinStock(skin.id);
+    lines.push(bankCopy.skinLine(skin,formatNumberWithDots(skin.price),stock));
+  }
+  return bankCopy.shop(lines,currentPage+1,totalPages);
 }
 
 // Форматирование сообщения для покупки скина
@@ -57,25 +53,25 @@ async function formatBuySkinMessage(skin, currentIndex, totalSkins, isOwned) {
 function createShopKeyboard(currentPage, totalPages) {
   const paginationButtons = [];
   if (currentPage > 0) {
-    paginationButtons.push(Markup.button.callback('⬅️ Назад', `page_${currentPage - 1}`));
+    paginationButtons.push(ui.button('shopPrevious','Назад', `page_${currentPage - 1}`));
   }
   if (currentPage < totalPages - 1) {
-    paginationButtons.push(Markup.button.callback('➡️ Вперед', `page_${currentPage + 1}`));
+    paginationButtons.push(ui.button('shopNext','Вперед', `page_${currentPage + 1}`));
   }
 
   const mainButtons = [
-    Markup.button.callback('📦 Мои скины', 'my_skins'),
-    Markup.button.callback('🛒 Выбрать скин', 'select_skin_to_buy'),
+    ui.button('skin','Мои скины', 'my_skins'),
+    ui.button('choose','Выбрать скин', 'select_skin_to_buy'),
   ];
 
   const closeButtons = [
-    Markup.button.callback('❌ Закрыть', 'close_shop'),
+    ui.button('close','Закрыть', 'close_shop'),
   ];
 
   // Расположим кнопки в несколько рядов
   return Markup.inlineKeyboard([
     mainButtons,            // Первый ряд: "Мои скины", "Выбрать скин"
-    paginationButtons,      // Второй ряд: навигация "Назад", "Вперед"
+    ...(paginationButtons.length ? [paginationButtons] : []),      // Второй ряд: навигация "Назад", "Вперед"
     closeButtons            // Третий ряд: "Закрыть"
   ]);
 }

@@ -1,4 +1,5 @@
 'use strict';
+const {icon} = require('./playerCopy');
 const { formatPlayerLink } = require('../../utils/userLink');
 
 const escapeHtml = value => String(value).replace(/[&<>]/g, character => ({
@@ -27,11 +28,11 @@ function buildDoubleResults({roundId, result, salt, finalMultipliers, outcomes, 
     const stake = `${player} ставка ${format(total)} PF на ${multiplier}`;
     const credit = creditsByGroup.get(key);
     if (!credit) {
-      lines.push(`❌ ${stake} проиграла`);
+      lines.push(`${icon('loss')} ${stake} проиграла`);
       continue;
     }
     const choice = selected ? ` [${finalMultipliers[selected]}]` : '';
-    lines.push(`✅ ${stake}${choice} → приз ${format(credit.gross)} PF`);
+    lines.push(`${icon('win')} ${stake}${choice} → приз ${format(credit.gross)} PF`);
     if (BigInt(credit.burned) > 0n) {
       lines.push(`Начислено ${format(credit.credited)} PF · сверх лимита ${format(credit.burned)} PF`);
     }
@@ -42,8 +43,8 @@ function buildDoubleResults({roundId, result, salt, finalMultipliers, outcomes, 
     ? `${finalMultipliers.left.slice(1)}l_${finalMultipliers.right.slice(1)}p.png`
     : `${result}.jpg`;
   return [...chats].map(([chatId, lines]) => {
-    if (result === 'GAME') lines.push('', `<b>☑️ Результаты GAME:</b> L:${finalMultipliers.left} R:${finalMultipliers.right}`);
-    lines.push('', `🔒 Хеш: ${escapeHtml(roundId)} | Проверка: ${result.replace('x', '')}|${escapeHtml(salt)}`);
+    if (result === 'GAME') lines.push('', `<b>${icon('success')} Результаты GAME:</b> L:${finalMultipliers.left} R:${finalMultipliers.right}`);
+    lines.push('', `${icon('hash')} Хеш: ${escapeHtml(roundId)} | Проверка: ${result.replace('x', '')}|${escapeHtml(salt)}`);
     return {chatId, text: lines.join('\n'), image};
   });
 }

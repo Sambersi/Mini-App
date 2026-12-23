@@ -1,3 +1,4 @@
+const ui = require('../src/telegram/messageCopy');
 const { formatPlayerLink, formatPlayerLink: createUserLink } = require('../utils/userLink');
 
 const { asyncArray: __asyncDbArray } = require("../src/utils/asyncArray");
@@ -1533,7 +1534,7 @@ async function sendMessageToUserHandler(ctx) {
       const userLink = createUserLink(user.id, user.username);
 
       // Отправляем сообщение пользователю
-      await ctx.telegram.sendMessage(user.id, `✉️ Сообщение от администратора:\n\n${messageText}`, {
+      await ctx.telegram.sendMessage(user.id, `${ui.icon('adminMessage')} Сообщение от администратора:\n\n${messageText}`, {
           parse_mode: 'HTML',
       });
 

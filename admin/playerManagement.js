@@ -1,3 +1,4 @@
+const ui = require('../src/telegram/messageCopy');
 // admin/playerManagement.js
 "use strict";
 
@@ -394,11 +395,8 @@ async function handlePlayerManagementMessage(ctx) {
 
     // Уведомление игроку
     try {
-      const durText = banData.duration === null ? 'Навсегда' : `${banData.duration} ч.`;
       await ctx.telegram.sendMessage(targetUserId,
-        `📛 <b>Вы были забанены администратором.</b>\n` +
-        `📕 Причина: ${banData.reason}\n` +
-        `⏳ Время бана: ${durText}`,
+        ui.ban(banData.reason, banData.duration),
         { parse_mode: 'HTML' }
       );
     } catch (e) { /* игрок заблокировал бота */ }
@@ -1351,7 +1349,7 @@ async function doUnban(ctx) {
 
   try {
     await ctx.telegram.sendMessage(session.targetUserId,
-      `✅ <b>Вы были разблокированы администратором.</b>`,
+      ui.unban(),
       { parse_mode: 'HTML' }
     );
   } catch (e) { /* ignore */ }
@@ -1450,7 +1448,7 @@ async function doUnmute(ctx, chatId) {
   try {
     const chatName = KNOWN_CHATS[chatId] || chatId;
     await ctx.telegram.sendMessage(session.targetUserId,
-      `✅ Вы были размьючены администратором.\n📍 Чат: ${chatName}`,
+      ui.unmute(chatName, 'администратором'),
       { parse_mode: 'HTML' }
     );
   } catch (e) { /* ignore */ }
